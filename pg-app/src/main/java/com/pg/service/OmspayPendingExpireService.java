@@ -28,7 +28,6 @@ import java.util.Optional;
 public class OmspayPendingExpireService {
 
     private static final Logger log = LoggerFactory.getLogger(OmspayPendingExpireService.class);
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
@@ -67,7 +66,8 @@ public class OmspayPendingExpireService {
         int days = Math.max(1, maxAgeDays);
         int limit = Math.min(200, Math.max(1, batchSize));
 
-        LocalDateTime now = LocalDateTime.now(SEOUL);
+        /* created_at = 표준(TH) 벽시계 — 서울 now 와 비교하면 조기 만료 오탐 */
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Bangkok"));
         LocalDateTime staleBefore = now.minusMinutes(minutes);
         LocalDateTime notOlderThan = now.minusDays(days);
 

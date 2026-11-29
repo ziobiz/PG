@@ -6,13 +6,47 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.45';
+  var CURRENT_LIVE = '8.46';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.46',
+      kind: 'minor',
+      date: '2026-11-29',
+      items: {
+        KO: [
+          '요청(08) 30분 만료: created_at(표준 TH)과 서울 now 비교로 수 분 만에 실패 처리되던 오탐 수정',
+          '만료 시각을 원장 표준 벽시계 기준으로 맞춤 (PAYSO 등)'
+        ],
+        EN: [
+          'Fix pending 30m expire false fail: Seoul now vs TH created_at caused expiry in minutes',
+          'Expire cutoff uses ledger standard wall clock (PAYSO etc.)'
+        ],
+        JP: [
+          '请求(08)30分満了の誤判定修正: 標準THのcreated_atとソウルnow比較で数分で失敗になっていた',
+          '満了判定を台帳標準壁時計基準に (PAYSO等)'
+        ],
+        CH: [
+          '修复请求(08)30分钟超时误判：标准TH的created_at与首尔now比较导致数分钟内失败',
+          '超时截止改用台账标准墙钟（PAYSO等）'
+        ],
+        TH: [
+          'แก้หมดเวลาคำขอ(08) 30 นาทีผิด: เทียบ created_at (TH) กับ now โซล ทำให้ล้มในไม่กี่นาที',
+          'ใช้นาฬิกาผนังมาตรฐานบัญชีเป็นเกณฑ์ (PAYSO ฯลฯ)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['PAYSO 요청 직후 수 분 내 실패로 안 바뀌는지', '실제 30분 무응답 후에만 만료되는지'] }],
+        EN: [{ title: 'Check', steps: ['PAYSO pending is not failed within minutes', 'Expires only after ~30m without approval'] }],
+        JP: [{ title: '確認', steps: ['PAYSO请求直後に数分で失敗にならない', '約30分無応答後のみ満了'] }],
+        CH: [{ title: '确认', steps: ['PAYSO 请求后数分钟内不会误失败', '约 30 分钟无批准才超时'] }],
+        TH: [{ title: 'ตรวจ', steps: ['PAYSO ไม่ล้มในไม่กี่นาทีหลังเริ่ม', 'หมดเวลาเมื่อไม่มีอนุมัติประมาณ 30 นาที'] }]
+      }
+    },
     {
       version: '8.45',
       kind: 'minor',

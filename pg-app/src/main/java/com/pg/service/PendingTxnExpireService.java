@@ -26,7 +26,6 @@ import java.util.Optional;
 public class PendingTxnExpireService {
 
     private static final Logger log = LoggerFactory.getLogger(PendingTxnExpireService.class);
-    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     public static final String REASON_CODE = "PENDING_PAYMENT_EXPIRED";
 
     private final PgTrnsctnRepository pgTrnsctnRepository;
@@ -35,6 +34,7 @@ public class PendingTxnExpireService {
     private final KsnetSaleRecordService ksnetSaleRecordService;
     private final TazapaySaleRecordService tazapaySaleRecordService;
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
+    private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
 
     /** 기본 30분 — OMSPAY 기존 정책과 동일. */
     @Value("${app.pendingExpire.staleMinutes:${app.omspay.pendingExpire.staleMinutes:30}}")
@@ -51,13 +51,15 @@ public class PendingTxnExpireService {
                                    PaysoSaleRecordService paysoSaleRecordService,
                                    KsnetSaleRecordService ksnetSaleRecordService,
                                    TazapaySaleRecordService tazapaySaleRecordService,
-                                   MerchantOutboundNotifyService merchantOutboundNotifyService) {
+                                   MerchantOutboundNotifyService merchantOutboundNotifyService,
+                                   HqLedgerSysSettingsService hqLedgerSysSettingsService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.omspayPendingExpireService = omspayPendingExpireService;
         this.paysoSaleRecordService = paysoSaleRecordService;
         this.ksnetSaleRecordService = ksnetSaleRecordService;
         this.tazapaySaleRecordService = tazapaySaleRecordService;
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
+        this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
     }
 
     @Transactional
@@ -67,7 +69,12 @@ public class PendingTxnExpireService {
         int days = Math.max(1, maxAgeDays);
         int limit = Math.min(300, Math.max(1, batchSize));
 
-        LocalDateTime now = LocalDateTime.now(SEOUL);
+        /*
+         * created_at 은 원장 표준(보통 TH) 벽시계 naive.
+         * 서울 LocalDateTime.now() 와 비교하면 TH 저장 직후부터 +2h 로 보여 수 분 만에 만료되는 오탐이 난다.
+         */
+        ZoneId ledgerWall = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
+        LocalDateTime now = LocalDateTime.now(ledgerWall);
         LocalDateTime staleBefore = now.minusMinutes(minutes);
         LocalDateTime notOlderThan = now.minusDays(days);
 
