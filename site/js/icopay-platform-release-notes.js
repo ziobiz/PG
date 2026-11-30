@@ -6,13 +6,47 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.46';
+  var CURRENT_LIVE = '8.47';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.47',
+      kind: 'minor',
+      date: '2026-11-30',
+      items: {
+        KO: [
+          '결제대행사 검색: 거래 van(실처리 PG)만 필터 — 가맹 바인딩 OR로 OMSPAY·CRYPTO 등이 섞이던 오탐 수정',
+          '결제내역·일별집계·원가/대행 거래목록 공통 적용 (PAYSO JPDP 등 계열 코드→van PAYSO 매칭 유지)'
+        ],
+        EN: [
+          'PG search: filter by transaction van only — fix merchant-binding OR that mixed OMSPAY/CRYPTO into PAYSO results',
+          'Applied to pay list, daily summary, and agency cost txn lists (family codes like PAYSO JPDP still match van PAYSO)'
+        ],
+        JP: [
+          '決済代行検索: 取引vanのみで絞込 — 加盟バインドORでOMSPAY・CRYPTOが混ざる誤表示を修正',
+          '決済履歴・日別集計・原価/代行一覧に共通適用 (PAYSO JPDP等はvan PAYSOに対応)'
+        ],
+        CH: [
+          '支付机构搜索：仅按交易 van 过滤 — 修复因商户绑定 OR 混入 OMSPAY/CRYPTO 的误显示',
+          '支付明细、按日汇总、成本/机构交易列表统一适用（PAYSO JPDP 等仍匹配 van PAYSO）'
+        ],
+        TH: [
+          'ค้นหาผู้ให้บริการ: กรองเฉพาะ van ของธุรกรรม — แก้ OR จาก binding ที่ปน OMSPAY/CRYPTO ในผล PAYSO',
+          'ใช้กับรายการชำระ สรุปรายวัน และรายการต้นทุน/เอเจนซี (รหัสตระกูลเช่น PAYSO JPDP ยังจับ van PAYSO)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제내역에서 결제대행사=PAYSO JPDP · 상태=성공 검색', '목록에 OMSPAY·CRYPTO 행이 없는지', 'PAYSO(van) 성공 건만 보이는지'] }],
+        EN: [{ title: 'Check', steps: ['Pay list: PG=PAYSO JPDP + status=Success', 'No OMSPAY/CRYPTO rows', 'Only PAYSO van successes'] }],
+        JP: [{ title: '確認', steps: ['決済履歴で代行=PAYSO JPDP・状態=成功', 'OMSPAY・CRYPTO行がない', 'van=PAYSOの成功のみ'] }],
+        CH: [{ title: '确认', steps: ['支付明细选 PAYSO JPDP + 成功', '无 OMSPAY/CRYPTO 行', '仅 van=PAYSO 成功'] }],
+        TH: [{ title: 'ตรวจ', steps: ['รายการชำระ: PG=PAYSO JPDP + สำเร็จ', 'ไม่มีแถว OMSPAY/CRYPTO', 'เห็นเฉพาะ van=PAYSO ที่สำเร็จ'] }]
+      }
+    },
     {
       version: '8.46',
       kind: 'minor',

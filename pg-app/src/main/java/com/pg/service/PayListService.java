@@ -14,7 +14,6 @@ import com.pg.entity.MerchantProfile;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgUnit;
 import com.pg.entity.PgTrnsctn;
-import com.pg.integration.pg.PgVendor;
 import com.pg.entity.SplitPayInstallment;
 import com.pg.entity.SettlementSetting;
 import com.pg.repository.CommissionPolicyRepository;
@@ -2049,30 +2048,8 @@ public class PayListService {
 
     private void addPgAgencyPredicate(List<Predicate> parts, jakarta.persistence.criteria.Root<PgTrnsctn> root,
                                       jakarta.persistence.criteria.CriteriaBuilder cb, String pgCdRaw) {
-        if (pgCdRaw == null || pgCdRaw.isBlank()) {
-            return;
-        }
-        String pgCd = pgCdRaw.trim();
-        List<String> byBinding = merchantPgBindingRepository.findMerchantCodesByPgCd(pgCd);
-        List<Predicate> ors = new ArrayList<>();
-        ors.add(cb.equal(root.get("van"), pgCd));
-        if (PgVendor.OX.equals(PgVendor.normalizePgCdKey(pgCd))) {
-            ors.add(cb.like(cb.upper(root.get("van")), "OX%"));
-        }
-        /* PAYSO 패밀리: PAYSO · PAYSO JPDP · PAYSO_% · PAYSOLUTIONS% */
-        if (PgVendor.isPaysoFamily(pgCd) || "PAYSO".equalsIgnoreCase(pgCd)) {
-            ors.add(cb.like(cb.upper(cb.trim(cb.coalesce(root.get("van"), cb.literal("")))), "PAYSO%"));
-            ors.add(cb.like(cb.upper(cb.trim(cb.coalesce(root.get("van"), cb.literal("")))), "PAYSOLUTIONS%"));
-        }
-        /* 크립토 결제내역: van=CRYPTO 또는 origin=CRYPTO */
-        if (PgVendor.isCryptoFamily(pgCd) || "CRYPTO".equalsIgnoreCase(pgCd)) {
-            ors.add(cb.like(cb.upper(cb.trim(cb.coalesce(root.get("van"), cb.literal("")))), "CRYPTO%"));
-            ors.add(cb.equal(cb.upper(cb.trim(cb.coalesce(root.get("origin"), cb.literal("")))), "CRYPTO"));
-        }
-        if (!byBinding.isEmpty()) {
-            ors.add(root.get("merchantId").in(byBinding));
-        }
-        parts.add(cb.or(ors.toArray(Predicate[]::new)));
+        /* van(실처리 PG)만 — 가맹 바인딩 OR 금지(다른 van 혼입 오탐) */
+        com.pg.util.PgAgencyVanMatchUtil.addVanMatchPredicate(parts, root, cb, pgCdRaw);
     }
 
     private void addCurrencyFilterPredicate(List<Predicate> parts, jakarta.persistence.criteria.Root<PgTrnsctn> root,

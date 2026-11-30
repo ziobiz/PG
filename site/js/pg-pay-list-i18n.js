@@ -516,12 +516,12 @@
       packN('통합 결제내역: 칠페이 API 동기화·노티 적재·URL직접결제 등 전 출처를 한 그리드에 표시합니다. 앞쪽 컬럼(거래일~Settled)은 칠페이 거래내역 시트와 대응합니다.', 'Integrated payment history shows all sources (ChillPay API sync, inbound notify, URL pay, etc.) in one grid. Leading columns align with the ChillPay transaction sheet.', '統合決済履歴は、ChillPay API 同期・ノティ取込・URL 直決済など全ソースを一つのグリッドに表示します。先頭列は ChillPay 取引シートに対応します。', '综合支付历史在一个表格中展示所有来源（ChillPay API 同步、入账通知、URL 支付等）。前列与 ChillPay 交易表对应。', 'ประวัติการชำระเงินรวมแสดงทุกแหล่ง (ซิงค์ ChillPay API, แจ้งเวียน, URL ฯลฯ) ในตารางเดียว คอลัมน์หน้าสอดคล้องกับชีต ChillPay'),
       packN('[순서] 내림차순·오름차순은 상단 [새로고침] 왼쪽 메뉴에서 고르며, 누르는 즉시 목록을 다시 조회합니다.', '[Sort] Choose Descending/Ascending in the menu left of [Refresh]; the list reloads immediately.', '[並び順][再読込]左のメニューで降順・昇順を選ぶと、すぐに一覧を再取得します。', '[排序] 在顶部 [刷新] 左侧菜单选择升/降序，点击后立即重新查询。', '[เรียงลำดับ] เลือกจาก/มากไปน้อยทางเมนูซ้ายของ [รีเฟรช] แล้วรายการจะโหลดใหม่ทันที'),
       packN('[후속조치]는 본사설정 > 전산설정관리에서 기능을 켠 경우에만 동작합니다 (NOTI 환경설정과 동일).', '[Follow-up] actions run only when enabled in HQ Settings > Ledger system settings (same as NOTI).', '[後続対応]は本社設定＞全算設定で有効化した場合のみ動作します（NOTI と同様）。', '[后续处理] 仅在「本社设置 > 账务系统设置」开启时生效（与 NOTI 相同）。', '[ดำเนินการต่อ] ทำงานเมื่อเปิดในตั้งค่าระบบบัญชีเท่านั้น (เหมือน NOTI)'),
-      packN('멀티 PG 가맹: 후속조치는 행마다 실제 결제된 대행사 기준입니다(ChillPay·JPAY 버튼 구성이 다를 수 있음). 시간 창은 전산설정 표준시입니다.', 'Multi-PG merchants: follow-up buttons follow the agency that processed each row (ChillPay vs JPAY sets may differ). Time windows use ledger standard timezone.', 'マルチPG加盟: 後続措置は行ごとに実際の決済代行基準(ChillPayとJPAYでボタンが異なる場合あり)。時間は全算標準時。', '多机构商户：后续按钮按该行实际支付机构（ChillPay 与 JPAY 可能不同）。时间窗口用账务标准时区。', 'ร้านหลาย PG: ปุ่มดำเนินการตามผู้ให้บริการของแถวนั้น (ChillPay/JPAY ต่างกันได้) ช่วงเวลาใช้โซนมาตรฐานบัญชี'),
       packN('취소 건에 대한 정산 수수료 및 부가세는 정산 주기에 따라 반영됩니다.', 'Settlement fees and VAT for cancelled items follow the settlement cycle.', '取消取引の精算手数料・消費税は精算サイクルに従って反映されます。', '取消交易的结算手续费与增值税按结算周期反映。', 'ค่าธรรมเนียมและ VAT ของรายการยกเลิกสะท้อนตามรอบชำระบัญชี'),
       packN('정산 주기 및 정산 수수료는 가맹점별로 상이할 수 있습니다.', 'Settlement cycle and fees may differ per merchant.', '精算サイクル・手数料は加盟店ごとに異なる場合があります。', '结算周期与手续费可能因商户而异。', 'รอบและค่าธรรมเนียมอาจต่างกันในแต่ละร้าน'),
       packN('상단 한 줄: 건수(0이어도 항상 표시)·통화별 총거래·승인·환불·실패·수수료·담보·부가세·추정결산. 금액이 0인 항목·통화는 표시하지 않습니다(건수 제외). 「환불」은 상태 30·42만, 「실패」는 99·F0만. 아래: 상태 pill. 본사·총본사는 통화별 병기.', 'Top row: count (always shown, even 0) and per-currency metrics. Items/currencies with zero amount are hidden (except count). Refund=30·42 only; fail=99·F0. Below: status pills. HQ shows multiple currencies.', '上段: 件数(0でも常時表示)・通貨別各指標。金額0の項目・通貨は非表示(件数除く)。返金=30・42、失敗=99・F0。下段: pill。', '首行：件数(0 也显示)及各币种指标；金额为 0 的项/币种不显示(件数除外)。退款=30·42，失败=99·F0。下方 pill。', 'แถวบน: จำนวน(แสดงแม้ 0) และยอดตามสกุล — ซ่อนรายการ/สกุลที่ยอด 0 (ยกเว้นจำนวน) คืนเงิน=30·42 ล้มเหลว=99·F0'),
       packN('VIEW SETTING에서 「단말기」(PC·iPhone·Android 등)·「위치」(예: KR | Seoul, 영어 고정) 열을 켤 수 있습니다. 결제개요와 동일 항목입니다.', 'In VIEW SETTING you can enable Device (PC/iPhone/Android) and Location (e.g. KR | Seoul, English only)—same as Payment overview.', 'VIEW SETTING で「端末」(PC・iPhone・Android 等)・「位置」(例 KR | Seoul、英語固定)列を表示できます。決済概要と同じ項目です。', '可在 VIEW SETTING 中开启「终端」(PC/iPhone/Android) 与「位置」(如 KR | Seoul，固定英文)，与支付概览相同。', 'เปิดคอลัมน์「อุปกรณ์」และ「ตำแหน่ง」(เช่น KR | Seoul ภาษาอังกฤษ) ใน VIEW SETTING — เหมือนภาพรวมการชำระ'),
-      packN('총본사(ADMIN 포함): VIEW SETTING·헬로에 「주문번호(PG)」(PG 발번 Order/Txn, 기본 OFF)·「카드번호」가 있습니다. PAYSO 등은 승인 후 마스킹 카드가 결제내역에 적재됩니다.', 'Root HQ (incl. ADMIN): VIEW SETTING/Hello includes Order no. (PG) (PG-issued Order/Txn, default OFF) and Card no. PAYSO etc. store masked card on the payment history after approval.', '総本部(ADMIN含む): VIEW SETTING・Helloに「注文番号(PG)」(PG発番Order/Txn、既定OFF)・「カード番号」があります。PAYSO等は承認後マスクカードを決済履歴に格納します。', '总总部(含 ADMIN)：VIEW SETTING/Hello 含「订单号(PG)」(PG 签发 Order/Txn，默认关)与「卡号」。PAYSO 等在批准后将掩码卡号写入支付明细。', 'HQ ราก (รวม ADMIN): VIEW SETTING/Hello มี「เลขคำสั่ง(PG)」(Order/Txn จาก PG, ปิดเป็นค่าเริ่ม) และ「เลขบัตร」— PAYSO ฯลฯ เก็บบัตรหลังอนุมัติ')
+      packN('총본사(ADMIN 포함): VIEW SETTING·헬로에 「주문번호(PG)」(PG 발번 Order/Txn, 기본 OFF)·「카드번호」가 있습니다. PAYSO 등은 승인 후 마스킹 카드가 결제내역에 적재됩니다.', 'Root HQ (incl. ADMIN): VIEW SETTING/Hello includes Order no. (PG) (PG-issued Order/Txn, default OFF) and Card no. PAYSO etc. store masked card on the payment history after approval.', '総本部(ADMIN含む): VIEW SETTING・Helloに「注文番号(PG)」(PG発番Order/Txn、既定OFF)・「カード番号」があります。PAYSO等は承認後マスクカードを決済履歴に格納します。', '总总部(含 ADMIN)：VIEW SETTING/Hello 含「订单号(PG)」(PG 签发 Order/Txn，默认关)与「卡号」。PAYSO 等在批准后将掩码卡号写入支付明细。', 'HQ ราก (รวม ADMIN): VIEW SETTING/Hello มี「เลขคำสั่ง(PG)」(Order/Txn จาก PG, ปิดเป็นค่าเริ่ม) และ「เลขบัตร」— PAYSO ฯลฯ เก็บบัตรหลังอนุมัติ'),
+      packN('결제대행사 검색은 거래의 실처리 PG(van)만 필터합니다. 가맹에 다른 PG 바인딩이 있어도 OMSPAY·CRYPTO 등 다른 대행 건은 섞이지 않습니다(PAYSO JPDP 등 계열 코드는 van PAYSO와 매칭).', 'PG search filters by each row’s processing PG (van) only. Other PG rows (OMSPAY, CRYPTO, …) for the same merchant are not mixed in (family codes like PAYSO JPDP still match van PAYSO).', '決済代行検索は取引の実処理PG(van)のみ。加盟に他PGがあってもOMSPAY・CRYPTO等は混ざりません(PAYSO JPDP等はvan PAYSOに対応)。', '支付机构搜索仅按该笔交易实处理 PG(van)。同商户其它机构（OMSPAY、CRYPTO 等）不会混入（PAYSO JPDP 等仍匹配 van PAYSO）。', 'ค้นหาผู้ให้บริการกรองเฉพาะ van ของแถว ไม่ปนแถว PG อื่น (OMSPAY/CRYPTO ฯลฯ) ของร้านเดียวกัน (รหัสตระกูลเช่น PAYSO JPDP ยังจับ van PAYSO)')
     ],
     '/calc/payOverview': [
       packN('결제개요: 통합 결제내역과 동일 검색·VIEW SETTING·금액요약을 사용합니다. 열면 결제대행사는 ElementPay입니다. 전체를 고르면 다른 대행사도 함께 봅니다.', 'Payment overview uses the same search, VIEW SETTING, and amount summary as integrated payment history. It opens on ElementPay. Choose All to include other acquirers.', '決済概要は統合決済履歴と同じ検索・VIEW SETTING・金額サマリーです。開くと ElementPay です。全体で他の代行も見ます。', '支付概览与综合支付历史使用相同搜索、VIEW SETTING 与金额汇总。打开时为 ElementPay。选全部可看其他机构。', 'ภาพรวมการชำระใช้การค้นหา VIEW SETTING และสรุปยอดเดียวกับประวัติรวม เปิดที่ ElementPay เลือกทั้งหมดเพื่อดูผู้ให้บริการอื่น'),
@@ -1198,18 +1198,32 @@
         'เฉพาะ HQ สูงสุด/ภูมิภาค/ตัวแทนหลักหรือ ADMIN ขอบเขตคือร้านใต้องค์กรที่ล็อกอิน'
       ),
       packN(
-        '결제대행사 계약 원가를 건별로 표시합니다. 연동·배포 「결제대행사등록」과 가맹 결제대행사 설정 결제코드·거래 통화로 정책을 찾아, 과거 거래도 현재 설정 기준으로 재계산합니다. 가맹 수수료·가맹 정산(settled_yn)과 별개입니다.',
-        'Per-txn PG contract cost: resolves policy from Deploy → PG cost register + merchant PG binding code/currency; past txns recalculated with current policy. Separate from merchant fees and settled_yn.',
-        '決済代行契約の原価を取引ごとに表示。連携・配信「決済代行登録」と加盟店PGコード・取引通貨で政策を解決し、過去取引も現行設定で再計算。加盟店手数料・settled_ynとは別です。',
-        '按笔显示收单合同成本：按 对接·发布「收单方成本登记」与商户 PG 绑定代码/币种匹配政策，历史交易亦按当前设置重算。与商户手续费及 settled_yn 无关。',
-        'แสดงต้นทุนสัญญา PG รายรายการ: จับคู่นโยบายจาก เชื่อมต่อ·เผยแพร่「ลงทะเบียนต้นทุน PG」+รหัส PG ร้าน·สกุลเงิน ธุรกรรมเก่าคำนวณใหม่ตามนโยบายปัจจุบัน แยกจากค่าธรรมเนียมร้านและ settled_yn'
+        '처음 들어오면 「전체」+당일 거래가 기본입니다. 결제대행사를 고르면 해당 거래의 실처리 PG(van)만 필터합니다(가맹에 다른 PG 바인딩이 있어도 다른 대행 건은 섞이지 않습니다).',
+        'Default is All + today. Choosing a payment agency filters by each row’s processing PG (van) only — other PG rows for the same merchant are not mixed in.',
+        '初期は「全体」+当日です。決済代行を選ぶと取引の実処理PG(van)のみで絞り込みます（加盟に他PGがあっても他代行は混ざりません）。',
+        '默认「全部」+当日。选择支付机构时仅按该笔交易实处理 PG(van) 过滤（同商户其它机构交易不会混入）。',
+        'ค่าเริ่มคือ「ทั้งหมด」+วันนี้ เลือกผู้ให้บริการแล้วกรองเฉพาะ PG ที่ประมวลผลจริง (van) ของแถว — ไม่ปนแถว PG อื่นของร้านเดียวกัน'
       ),
       packN(
-        '부가세(VAT)는 가맹 정산설정의 수수료 부가세 적용 여·율로 원가 합에 대해 산출합니다. 미적용이면 0입니다.',
-        'VAT is computed on total cost using the merchant settlement fee-VAT flag/rate. Zero when VAT is off.',
-        '付加税(VAT)は加盟店精算設定の手数料付加税適用・率で原価合計に対して算出。未適用なら0です。',
-        '增值税按商户结算设置的手续费 VAT 开关/税率对成本合计计算；未启用则为 0。',
-        'VAT คำนวณจากยอดต้นทุนตามธง/อัตรา VAT ค่าธรรมเนียมในการตั้งค่าชำระของร้าน หากปิดจะเป็น 0'
+        '대행수수료는 결제내역(ICOPAY 거래) 기준입니다. 원가검수(대사 기준)와 별도 화면입니다.',
+        'Agency fees are based on ICOPAY payment history. Separate from cost audit (reconciliation-based).',
+        '代行手数料は決済履歴(ICOPAY取引)基準です。原価検収(突合基準)とは別画面です。',
+        '代行手续费以支付明细(ICOPAY 交易)为准。与成本检核(对账基准)是不同画面。',
+        'ค่าธรรมเนียมเอเจนซีอิงประวัติชำระ ICOPAY แยกจากตรวจต้นทุน (ฐานกระทบยอด)'
+      ),
+      packN(
+        '결제대행사 계약 원가를 건별로 표시합니다. 연동·배포 「결제대행사 등록」과 가맹 설정 FK로 정책을 찾아 과거 거래도 현재 설정 기준으로 재계산합니다. 가맹 수수료·가맹 정산(settled_yn)과 별개입니다.',
+        'Per-txn PG contract cost: resolves policy from Deploy → PG cost register + merchant binding FK; past txns recalculated with current settings. Separate from merchant fees and settled_yn.',
+        '決済代行契約の原価を取引ごとに表示。連携・配信「決済代行登録」と加盟設定FKで政策を解決し、過去取引も現行設定で再計算。加盟手数料・settled_ynとは別です。',
+        '按笔显示收单合同成本：按对接·发布「收单登记」与商户设置 FK 匹配政策，历史交易亦按当前设置重算。与商户手续费及 settled_yn 无关。',
+        'แสดงต้นทุนสัญญา PG รายรายการ: จับคู่นโยบายจากลงทะเบียนต้นทุน PG + FK ร้าน คำนวณธุรกรรมเก่าตามตั้งค่าปัจจุบัน แยกจากค่าธรรมเนียมร้านและ settled_yn'
+      ),
+      packN(
+        '카드수수료 개별 모드: 브랜드 %가 0이면 해당 카드 미사용(원가 0). 부가세는 가맹 정산설정의 수수료 VAT 여·율로 산출합니다.',
+        'Card fee per-brand mode: 0% means unused (cost 0). VAT uses merchant settlement fee-VAT flag/rate.',
+        'カード手数料個別: ブランド%が0なら未使用(原価0)。付加税は加盟精算の手数料VAT適用・率で算出。',
+        '卡费分品牌：品牌%为0表示未用(成本0)。增值税按商户结算手续费 VAT 开关/税率。',
+        'โหมดค่าธรรมเนียมบัตรรายแบรนด์: % = 0 คือไม่ใช้ (ต้นทุน 0) VAT ตามธง/อัตราของร้าน'
       ),
       packN(
         '정책이 없거나 결제코드·통화가 일치하지 않으면 수수료 열은 0 또는 빈 칸입니다.',
@@ -1219,32 +1233,11 @@
         'หากไม่มีนโยบายหรือรหัส PG/สกุลเงินไม่ตรง คอลัมน์ค่าธรรมเนียมเป็น 0 หรือว่าง'
       ),
       packN(
-        '「결제(%)」열은 결제대행사등록의 결제수수료(%) 과금액만 표시합니다. USDT·FX·3DS는 「기타수수료」열에 각각 별도 표시되며, 원가합(세전)에 모두 포함됩니다.',
-        'Pay(%) shows payment-fee (%) from PG cost register only. USDT·FX·3DS are separate Other-fee columns; all are included in pre-VAT cost total.',
-        '「決済(%)」列は決済代行登録の決済手数料(%)のみ。USDT·FX·3DSは「その他手数料」に個別表示し、税前原価合計に含みます。',
-        '「支付(%)」仅显示收单登记中的支付手续费(%)；USDT·FX·3DS 分列于其他费用，均计入税前成本合计。',
-        '「ชำระ(%)」แสดงเฉพาะค่าธรรมเนียมชำระ(%) จากลงทะเบียนต้นทุน PG · USDT·FX·3DS แยกคอลัมน์ รวมในยอดต้นทุนก่อน VAT'
-      ),
-      packN(
-        'JPAY 포털 Export 캐시(tb_jpay_portal_export_cache)는 통합개요·일별조회와 동일합니다. JPAY 건 검수·대조 전 본 화면 [JPAY 동기화]·[전체 재동기화]로 캐시를 갱신할 수 있습니다. 전산설정 JPAY 통합개요 스케줄로 자동 동기화됩니다.',
-        'JPAY portal Export cache (tb_jpay_portal_export_cache) is shared with Integrated overview and Daily query. Use [JPAY sync] / [Full re-sync] on this screen before JPAY verification. Auto-sync via Ledger JPAY integrated overview schedule.',
-        'JPAYポータルExportキャッシュ(tb_jpay_portal_export_cache)は統合概要・日別照会と同一です。JPAY検収・照合前に本画面の[JPAY同期]・[全体再同期]で更新できます。全算設定のJPAY統合概要スケジュールで自動同期します。',
-        'JPAY 门户 Export 缓存(tb_jpay_portal_export_cache) 与整合概览、按日查询共用。JPAY 核对前可在本屏 [JPAY 同步]/[全部重新同步] 刷新。由账务 JPAY 整合概览计划自动同步。',
-        'แคช Export พอร์ทัล JPAY (tb_jpay_portal_export_cache) ใช้ร่วมกับภาพรวมรวม·ค้นหารายวัน ก่อนตรวจ JPAY ใช้ [JPAY sync]/[Full re-sync] บนหน้านี้ ซิงค์อัตโนมัติตามตารางภาพรวมรวม JPAY ในระบบบัญชี'
-      ),
-      packN(
-        '상단 「최근동기화」 시각·당일 횟수는 통합개요와 동일합니다. 스케줄 또는 [JPAY 동기화] 완료 후 이 화면이 열려 있으면 자동으로 다시 조회됩니다.',
-        '“Last sync” time and today’s count match Integrated overview. When this screen is open, completing a scheduled or manual [JPAY sync] triggers an automatic refresh.',
-        '上段の「最終同期」時刻・当日回数は統合概要と同じです。スケジュールまたは[JPAY同期]完了後、この画面を開いたままなら自動再照会します。',
-        '上方「最近同步」时间与整合概览相同。本页打开时，计划或 [JPAY 同步] 完成后会自动重新查询。',
-        '「ซิงค์ล่าสุด」และจำนวนวันนี้ตรงกับภาพรวมรวม เมื่อเปิดหน้านี้อยู่ หลังซิงค์ตามตารางหรือ [JPAY sync] เสร็จจะรีเฟรชอัตโนมัติ'
-      ),
-      packN(
-        'ox 거래도 연동·배포 결제대행사등록의 ox 결제코드·통화 정책으로 같은 방식으로 계산합니다. ox 전용 조회 API는 쓰지 않습니다.',
-        'ox transactions use the same calculation from the ox payment-code and currency policy in PG cost register. No ox-only query API is used.',
-        'ox取引も連携・配信の決済代行登録にあるox決済コード・通貨ポリシーで同じ方法で計算します。ox専用の照会APIは使いません。',
-        'ox 交易也按对接·发布收单登记中的 ox 支付代码与币种政策，以同样方式计算。不使用 ox 专用查询 API。',
-        'ธุรกรรม ox คำนวณแบบเดียวกันจากนโยบายรหัสชำระและสกุลเงินของ ox ในลงทะเบียนต้นทุน PG ไม่ใช้ API ค้นหาเฉพาะ ox'
+        'JPAY 포털 Export 캐시는 통합개요와 동일합니다. 필요 시 [JPAY 동기화]로 갱신할 수 있습니다.',
+        'JPAY portal Export cache matches Integrated overview. Refresh with [JPAY sync] when needed.',
+        'JPAYポータルExportキャッシュは統合概要と同一です。必要なら[JPAY同期]で更新できます。',
+        'JPAY 门户 Export 缓存与整合概览相同。需要时可 [JPAY 同步] 刷新。',
+        'แคช Export พอร์ทัล JPAY ตรงกับภาพรวมรวม รีเฟรชด้วย [JPAY sync] ได้เมื่อต้องการ'
       )
     ],
     '/ops/inactiveCard': [
