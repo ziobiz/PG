@@ -9,7 +9,7 @@ alwaysApply: true
 
 | 이름 | 날짜 | 커밋 | Git 참조 | 의미 |
 |---|---|---|---|---|
-| **후속조치개발전** / **FOLLOWUP-PREDEV-BACKUP-2026-11-30** | 2026-11-30 | *(태그 생성 시 HEAD)* | 태그 `후속조치개발전`, `FOLLOWUP-PREDEV-BACKUP-2026-11-30` · 브랜치 `followup-predev-backup` | **후속조치(계약대행사·전산 대행사별) 개편 개발 직전** — V8.47 PG van 필터 포함. 「후속조치개발전으로 복원」 시 이 시점 |
+| **후속조치개발전** / **FOLLOWUP-PREDEV-BACKUP-2026-11-30** | 2026-11-30 | 3bc673e3 | 태그 `후속조치개발전`, `FOLLOWUP-PREDEV-BACKUP-2026-11-30` · 브랜치 `followup-predev-backup` | **후속조치(계약대행사·전산 대행사별) 개편 개발 직전** — V8.47 PG van 필터 포함. 「후속조치개발전으로 복원」 시 이 시점 |
 | **CARD-MAJOR-BACKUP-2026-10-05** / **CARD-MAJOR-BACKUP-pre-crypto-2026-10-05** | 2026-10-05 | `85f86640` | 태그 `CARD-MAJOR-BACKUP-2026-10-05`, `CARD-MAJOR-BACKUP-pre-crypto-2026-10-05`, `pre-crypto-dev` · 브랜치 `card-major-backup-pre-crypto` | **크립토 개발 전** 순수 카드/PG |
 | **MAJOR-BACKUP-2026-10-13-V4.80** | 2026-10-13 | `9d1581fe` | 태그 `MAJOR-BACKUP-2026-10-13-V4.80` | 크립토 개발 **시작·안정** 구간 (V4.80, 크립토 포함) |
 | **CRYPTO-BACKUP-VER.1.0** | 2026-10-16 | `a5b47624` | 태그 `CRYPTO-BACKUP-VER.1.0`, `CRYPTO-BACKUP-VER.1.0-2026-10-16` · 브랜치 `crypto-backup-ver-1.0` | 크립토 결제 **1차 최종** (V5.14 + 해지 모달 + 리스크 별도설정 행 UX) |
