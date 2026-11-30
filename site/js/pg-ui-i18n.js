@@ -83,6 +83,72 @@
       CH: 'ICOPAY 后续处理（按机构）',
       TH: 'ติดตาม ICOPAY (ต่อผู้ให้บริการ)'
     },
+    '계약대행사': {
+      EN: 'Contracted processor',
+      JP: '契約代行業者',
+      CH: '签约支付机构',
+      TH: 'ผู้ให้บริการตามสัญญา'
+    },
+    '원가 결제코드': {
+      EN: 'Cost payment code',
+      JP: '原価決済コード',
+      CH: '成本支付代码',
+      TH: 'รหัสชำระต้นทุน'
+    },
+    '원가PG': {
+      EN: 'Cost PG',
+      JP: '原価PG',
+      CH: '成本PG',
+      TH: 'PG ต้นทุน'
+    },
+    '옵저버': {
+      EN: 'Observer',
+      JP: 'オブザーバー',
+      CH: '观察模式',
+      TH: 'ผู้สังเกตการณ์'
+    },
+    '자동(계약)': {
+      EN: 'Auto (contract)',
+      JP: '自動（契約）',
+      CH: '自动（合同）',
+      TH: 'อัตโนมัติ (สัญญา)'
+    },
+    '원가가 연결되지 않았습니다. 결제대행사등록에서 대행사명과 원가를 먼저 등록·연결해야 합니다.': {
+      EN: 'No cost policy is linked. Register and link the processor name and cost in Payment Processor Registration first.',
+      JP: '原価が連携されていません。決済代行業者登録で代行業者名と原価を先に登録・連携してください。',
+      CH: '尚未关联成本政策。请先在支付机构注册中登记并关联机构名称与成本。',
+      TH: 'ยังไม่ได้เชื่อมโยงนโยบายต้นทุน โปรดลงทะเบียนและเชื่อมโยงชื่อผู้ให้บริการกับต้นทุนในหน้าลงทะเบียนผู้ให้บริการก่อน'
+    },
+    '원가가 연결되지 않았습니다. 결제대행사등록에서 대행사명과 원가를 먼저 등록·연결해야 합니다. 연결 전에는 레거시 후속조치만 임시 편집할 수 있으며 저장할 수 없습니다.': {
+      EN: 'No cost policy is linked. Register and link it first. Legacy follow-up flags may be edited temporarily, but the agency cannot be saved until linked.',
+      JP: '原価が連携されていません。先に登録・連携してください。連携前は旧後続設定を一時編集できますが保存できません。',
+      CH: '尚未关联成本政策。请先登记并关联。关联前只能临时编辑旧后续设置，无法保存机构。',
+      TH: 'ยังไม่ได้เชื่อมโยงนโยบายต้นทุน โปรดลงทะเบียนและเชื่อมโยงก่อน แก้ไขค่าติดตามเดิมได้ชั่วคราวแต่ยังบันทึกเอเจนซีไม่ได้'
+    },
+    '후속조치 시간 경계(원가 대행사별)': {
+      EN: 'Follow-up modes and time windows (per cost policy)',
+      JP: '後続措置モード・時間境界（原価代行業者別）',
+      CH: '后续模式与时间边界（按成本机构）',
+      TH: 'โหมดและช่วงเวลาติดตาม (ตามนโยบายต้นทุน)'
+    },
+    '결제대행사등록의 원가 정책별 후속조치 모드와 시간 경계를 관리합니다. 「기본값」이면 위 기본 시간값을 적용합니다.': {
+      EN: 'Manage follow-up modes and time windows per registered cost policy. Default uses the times above.',
+      JP: '登録済み原価政策ごとに後続モードと時間境界を管理します。「基本値」は上の基本時間を適用します。',
+      CH: '按已登记的成本政策管理后续模式和时间边界。“默认值”应用上方默认时间。',
+      TH: 'จัดการโหมดและช่วงเวลาติดตามตามนโยบายต้นทุนที่ลงทะเบียน 「ค่าเริ่มต้น」ใช้เวลาด้านบน'
+    },
+    '기본값': {
+      EN: 'Default',
+      JP: '基本値',
+      CH: '默认值',
+      TH: 'ค่าเริ่มต้น'
+    },
+    '개별설정 시 무효 시작·마감·환불 일수·강제 일수를 모두 입력하세요. 또는 「기본값」을 선택하세요.': {
+      EN: 'For custom settings enter void start/end, refund days, and force days — or select Default.',
+      JP: '個別設定では無効開始・終了・返金日数・強制日数をすべて入力するか、「基本値」を選んでください。',
+      CH: '个别设置时请填写作废起止、退款天数与强制天数，或选择“默认值”。',
+      TH: 'หากตั้งค่าเอง ให้กรอกเวลาเริ่ม/สิ้นสุดการยกเลิก จำนวนวันคืนเงิน และวันบังคับครบ หรือเลือก「ค่าเริ่มต้น」'
+    },
     '노티 미들웨어는 거래 적재만 담당합니다. 결제내역 버튼은 아래 허용과 전산설정(NOTI)·조직 단계·가맹 스위치가 모두 켜져 있고, 해당 결제망 API가 가능할 때만 활성화됩니다.': {
       EN: 'Notify middleware only loads transactions. Pay-list buttons turn on only when this processor allows the action AND ledger NOTI, org-level cap, merchant flags, and the network API all match.',
       JP: 'ノティミドルウェアは取引取込のみです。決済一覧ボタンは代行業者許可 AND 全算NOTI AND 組織段階 AND 加盟店 AND 決済網APIが揃ったときだけ有効です。',
@@ -26644,6 +26710,32 @@
       CH: '仅xlsx 또는 xls 文件可上传。',
       TH: 'เฉพาะxlsx 또는 xls ไฟล์เท่านั้นที่อัปโหลดได้'
     },
+    '월 거래액 약정': { EN:'Monthly volume commitment', JP:'月間取引額コミットメント', CH:'月交易额承诺', TH:'ข้อผูกพันยอดธุรกรรมรายเดือน' },
+    '최소 약정 거래 볼륨': { EN:'Minimum committed volume', JP:'最小約定取引ボリューム', CH:'最低承诺交易量', TH:'ปริมาณธุรกรรมขั้นต่ำตามสัญญา' },
+    '월간 약정 거래 금액': { EN:'Monthly committed amount', JP:'月間約定取引金額', CH:'月承诺交易金额', TH:'ยอดธุรกรรมผูกพันรายเดือน' },
+    '패널티(%)': { EN:'Penalty (%)', JP:'違約金(%)', CH:'罚金(%)', TH:'ค่าปรับ (%)' },
+    '패널티 고정액': { EN:'Fixed penalty', JP:'固定違約金', CH:'固定罚金', TH:'ค่าปรับคงที่' },
+    '월 약정 패널티': { EN:'Volume commitment penalties', JP:'月間コミットメント違約金', CH:'月承诺罚金', TH:'ค่าปรับยอดผูกพันรายเดือน' },
+    '원가 약정 지급': { EN:'Cost commitment payables', JP:'原価コミットメント支払', CH:'成本承诺应付', TH:'ยอดจ่ายข้อผูกพันต้นทุน' },
+    '월 거래액 원가 약정': { EN:'Monthly cost volume commitment', JP:'月間原価取引額コミットメント', CH:'月成本交易额承诺', TH:'ข้อผูกพันยอดต้นทุนรายเดือน' },
+    '월 약정액': { EN:'Monthly committed amount', JP:'月間約定額', CH:'月承诺额', TH:'ยอดผูกพันรายเดือน' },
+    '미달 패널티(%)': { EN:'Shortfall penalty (%)', JP:'未達違約金(%)', CH:'不足罚金(%)', TH:'ค่าปรับส่วนขาด (%)' },
+    '고정 패널티': { EN:'Fixed penalty', JP:'固定違約金', CH:'固定罚金', TH:'ค่าปรับคงที่' },
+    '청구통화': { EN:'Billing currency', JP:'請求通貨', CH:'计费币种', TH:'สกุลเงินเรียกเก็บ' },
+    '면제월': { EN:'Exempt months', JP:'免除月', CH:'豁免月份', TH:'เดือนยกเว้น' },
+    '월이용료와 별도입니다. 승인(status 10) FIAT·QR·CRYPTO를 청구통화로 합산하며, 미달 패널티는 미달액×비율/100+고정액입니다. 면제월은 YYYY-MM(달 단위)입니다. 총본사·관리자만 수정할 수 있으며 가맹점은 수정할 수 없습니다.': {
+      EN: 'Separate from monthly usage. Approved (status 10) FIAT+QR+CRYPTO are summed in billing currency. Penalty = shortfall×%/100 + fixed. Exempt months are YYYY-MM. Only HQ admins can edit; merchants cannot.',
+      JP: '月額利用料とは別です。承認(status 10)のFIAT・QR・CRYPTOを請求通貨で合算し、未達違約金は未達額×%/100+固定です。免除月はYYYY-MM。総本部・管理者のみ編集可、加盟店は不可。',
+      CH: '与月使用费分开。仅合计批准(status 10)的FIAT、QR、CRYPTO（计费币种）。罚金=不足额×%/100+固定。豁免月为YYYY-MM。仅总部管理员可改，商户不可。',
+      TH: 'แยกจากค่าใช้รายเดือน รวมเฉพาะ FIAT+QR+CRYPTO ที่อนุมัติ (status 10) ในสกุลเรียกเก็บ ค่าปรับ=ส่วนขาด×%/100+คงที่ เดือนยกเว้นเป็น YYYY-MM แก้ได้เฉพาะแอดมิน HQ ร้านค้าแก้ไม่ได้'
+    },
+
+    '승인거래액': { EN:'Approved volume', JP:'承認取引額', CH:'批准交易额', TH:'ยอดอนุมัติ' },
+    '미달액': { EN:'Shortfall', JP:'未達額', CH:'不足额', TH:'ยอดขาด' },
+    '지급예정액': { EN:'Payable amount', JP:'支払予定額', CH:'应付金额', TH:'ยอดที่ต้องจ่าย' },
+    '지급누계': { EN:'Paid total', JP:'支払累計', CH:'累计支付', TH:'ยอดจ่ายสะสม' },
+    'CARD 모드': { EN:'CARD mode', JP:'CARDモード', CH:'CARD 模式', TH:'โหมด CARD' },
+    'QR 모드': { EN:'QR mode', JP:'QRモード', CH:'QR 模式', TH:'โหมด QR' },
     기타: {
       EN: 'Other',
       JP: 'その他',

@@ -86,6 +86,7 @@ public final class PageMenuCatalog {
         add(list, "/calc/paySettlementHoldList", "M0422", "정산보류내역", "정산관리");
         add(list, "/calc/compPointMngList", "M0407", "환수금내역", "정산관리");
         add(list, "/calc/unpaidMng", "M0413", "미수금내역", "정산관리");
+        add(list, "/calc/volumePenaltyList", "M0427", "월 약정 패널티", "정산관리");
         add(list, "/calc/collateralList", "M0420", "담보금내역", "정산관리");
         add(list, "/calc/calcList", "M0404", "유통망정산내역", "정산관리");
         add(list, "/calc/calcGmList", "M0405", "가맹점정산내역", "정산관리");
@@ -115,6 +116,7 @@ public final class PageMenuCatalog {
         add(list, "/ops/distributionSettlement", "M0610", "유통망정산", "운영관리");
         add(list, "/ops/mailLog", "M0602", "메일관리", "운영관리");
         add(list, "/ops/remittance", "M0615", "송금관리", "운영관리");
+        add(list, "/ops/volumeCostList", "M0617", "원가 약정 지급", "운영관리");
         add(list, "/ops/opsMng", "M0601", "운영관리", "운영관리");
         add(list, "/ops/integratedReport", "M0604", "통합리포트", "운영관리");
         add(list, "/ops/opsManuals", "M0614", "운영 메뉴얼", "운영관리");

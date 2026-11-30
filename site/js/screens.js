@@ -2438,22 +2438,30 @@
     }
     return '<div class="border rounded hq-pay-follow-agency-wrap mb-3" id="hqLedgerPayFollowAgencyMatrix">' +
       '<div class="px-2 pt-2 pb-1">' +
-      '<div class="fw-semibold" data-pg-ui-t="후속조치 시간 경계(대행사별)">' + escA(L('후속조치 시간 경계(대행사별)')) + '</div>' +
-      '<div class="small text-muted mt-1" data-pg-ui-t="「본사설정 따름」이면 위 기본값(무효 구간·환불 N×24h·강제 M×24h)을 적용합니다. 해제한 뒤 바꾸면 해당 대행사만 예외. 환불 시작은 무효 마감(+이메일무효 사용 시 이메일 마감) 다음 분입니다.">' +
-      escA(L('「본사설정 따름」이면 위 기본값(무효 구간·환불 N×24h·강제 M×24h)을 적용합니다. 해제한 뒤 바꾸면 해당 대행사만 예외. 환불 시작은 무효 마감(+이메일무효 사용 시 이메일 마감) 다음 분입니다.')) +
+      '<div class="fw-semibold" data-pg-ui-t="후속조치 시간 경계(원가 대행사별)">' + escA(L('후속조치 시간 경계(원가 대행사별)')) + '</div>' +
+      '<div class="small text-muted mt-1" data-pg-ui-t="결제대행사등록의 원가 정책별 후속조치 모드와 시간 경계를 관리합니다. 「기본값」이면 위 기본 시간값을 적용합니다.">' +
+      escA(L('결제대행사등록의 원가 정책별 후속조치 모드와 시간 경계를 관리합니다. 「기본값」이면 위 기본 시간값을 적용합니다.')) +
       '</div></div>' +
       '<div class="table-responsive px-2 pb-2">' +
       '<table class="table table-sm table-bordered align-middle mb-0" id="grid_hqLedgerPayFollowAgency">' +
       '<thead class="table-light"><tr>' +
-      '<th data-pg-ui-t="결제대행사">' + escA(L('결제대행사')) + '</th><th>PG</th>' +
-      '<th class="text-center text-nowrap" data-pg-ui-t="본사설정 따름">' + escA(L('본사설정 따름')) + '</th>' +
-      '<th data-pg-ui-t="무효 시작">' + escA(L('무효 시작')) + '</th>' +
-      '<th data-pg-ui-t="무효 마감">' + escA(L('무효 마감')) + '</th>' +
-      '<th data-pg-ui-t="환불 일수(N)">' + escA(L('환불 일수(N)')) + '</th>' +
-      '<th data-pg-ui-t="강제 일수(M)">' + escA(L('강제 일수(M)')) + '</th>' +
-      '<th class="text-center" data-pg-ui-t="비고">' + escA(L('비고')) + '</th>' +
+      '<th data-pg-ui-t="대행사명">' + escA(L('대행사명')) + '</th>' +
+      '<th data-pg-ui-t="계약대행사">' + escA(L('계약대행사')) + '</th>' +
+      '<th data-pg-ui-t="원가PG">' + escA(L('원가PG')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="무효">' + escA(L('무효')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="이메일무효">' + escA(L('이메일무효')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="수동무효">' + escA(L('수동무효')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="환불">' + escA(L('환불')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="수동환불">' + escA(L('수동환불')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="강제">' + escA(L('강제')) + '</th>' +
+      '<th class="pf-mx-mode-col text-center" data-pg-ui-t="당일환불">' + escA(L('당일환불')) + '</th>' +
+      '<th class="text-center text-nowrap pf-mx-col-default" data-pg-ui-t="기본값">' + escA(L('기본값')) + '</th>' +
+      '<th class="text-center pf-mx-time-col" data-pg-ui-t="무효 시작">' + escA(L('무효 시작')) + '</th>' +
+      '<th class="text-center pf-mx-time-col" data-pg-ui-t="무효 마감">' + escA(L('무효 마감')) + '</th>' +
+      '<th class="text-center pf-mx-days-col" data-pg-ui-t="환불 일수(N)">' + escA(L('환불 일수(N)')) + '</th>' +
+      '<th class="text-center pf-mx-days-col" data-pg-ui-t="강제 일수(M)">' + escA(L('강제 일수(M)')) + '</th>' +
       '<th></th></tr></thead>' +
-      '<tbody id="hqLedgerPayFollowAgencyTbody"><tr><td colspan="9" class="text-center text-muted py-2" data-pg-ui-t="불러오는 중…">' +
+      '<tbody id="hqLedgerPayFollowAgencyTbody"><tr><td colspan="16" class="text-center text-muted py-2" data-pg-ui-t="불러오는 중…">' +
       escA(L('불러오는 중…')) + '</td></tr></tbody></table></div></div>';
   }
 
@@ -2749,6 +2757,15 @@
       feeInp('feeCardVisa', 'VISA(%)', 2) + feeInp('feeCardMaster', 'MASTER(%)', 2) +
       feeInp('feeCardJcb', 'JCB(%)', 2) + feeInp('feeCardAmex', 'AMEX(%)', 2) +
       feeInp('feeCardUnion', 'UNION(%)', 2) + feeInp('feeCardDiners', 'DINERS(%)', 2) +
+      '</div></div></div>' +
+      '<div class="card mb-3"><div class="card-header py-2 small fw-semibold" data-pg-ui-t="월 거래액 원가 약정">' + escUi(L('월 거래액 원가 약정')) + '</div><div class="card-body px-3 py-3">' +
+      '<p class="small text-muted mb-3" data-pg-ui-t="CARD·QR 약정을 분리하며, 지급예정액과 지급누계를 운영 목록에서 추적합니다.">' + escUi(L('CARD·QR 약정을 분리하며, 지급예정액과 지급누계를 운영 목록에서 추적합니다.')) + '</p>' +
+      '<div class="row g-3">' +
+      fieldBlock('col-md-2', lab('hqPgCostVolumeCardMode', 'CARD 모드', false) + '<select class="form-select form-select-sm" id="hqPgCostVolumeCardMode" name="volumeCardMode"><option value="UNUSED">' + escUi(L('미사용')) + '</option><option value="USE">' + escUi(L('사용')) + '</option></select>') +
+      feeInp('volumeCardAmount', 'CARD 월 약정액', 2) + feeInp('volumeCardPenaltyPct', 'CARD 미달(%)', 2) + feeInp('volumeCardPenaltyFixed', 'CARD 고정액', 2) +
+      fieldBlock('col-md-2', lab('hqPgCostVolumeQrMode', 'QR 모드', false) + '<select class="form-select form-select-sm" id="hqPgCostVolumeQrMode" name="volumeQrMode"><option value="UNUSED">' + escUi(L('미사용')) + '</option><option value="USE">' + escUi(L('사용')) + '</option></select>') +
+      feeInp('volumeQrAmount', 'QR 월 약정액', 2) + feeInp('volumeQrPenaltyPct', 'QR 미달(%)', 2) + feeInp('volumeQrPenaltyFixed', 'QR 고정액', 2) +
+      fieldBlock('col-md-4', lab('hqPgCostVolumeExemptMonths', '면제월', false) + '<input class="form-control form-control-sm" id="hqPgCostVolumeExemptMonths" name="volumeExemptMonths" placeholder="2026-12, 2027-01" />') +
       '</div></div></div>' +
       '<div class="card mb-3"><div class="card-header py-2 small fw-semibold" data-pg-ui-t="APM 카드 수수료(%)">' + escUi(L('APM 카드 수수료(%)')) + '</div><div class="card-body px-3 py-3">' +
       '<p class="small text-muted mb-3" data-pg-ui-t="크립토·PayPay·라쿠텐페이·PromptPay·LINE·카카오·위챗 등 대체결제(APM) 계약 수수료율(%)입니다.">' +
@@ -3738,6 +3755,24 @@
     };
   }
 
+  function merchantVolumeCommitmentCard() {
+    return {
+      title: '최소 약정 거래 볼륨',
+      id: 'merchantVolumeCommitmentCard',
+      merchantOnly: true,
+      cardExtraClass: 'pg-merchant-webpay-pastel-card',
+      notice: '월이용료와 별도입니다. 승인(status 10) FIAT·QR·CRYPTO를 청구통화로 합산하며, 미달 패널티는 미달액×비율/100+고정액입니다. 면제월은 YYYY-MM(달 단위)입니다. 총본사·관리자만 수정할 수 있으며 가맹점은 수정할 수 없습니다.',
+      rows: [
+        [{ label: '적용모드', type: 'select', name: 'volumeCommitmentMode', options: [{ v: 'FOLLOW', t: '본사설정 따름' }, { v: 'USE', t: '사용' }, { v: 'UNUSED', t: '미사용' }], col: 2 },
+         { label: '월간 약정 거래 금액', type: 'text', name: 'volumeCommitmentAmount', col: 2 },
+         { label: '패널티(%)', type: 'text', name: 'volumePenaltyPct', col: 2, placeholder: '미달액 기준' },
+         { label: '패널티 고정액', type: 'text', name: 'volumePenaltyFixed', col: 2 },
+         { label: '청구통화', type: 'text', name: 'volumeBillingCcy', col: 2, placeholder: 'KRW' }],
+        [{ label: '면제월', type: 'text', name: 'volumeExemptMonths', col: 6, placeholder: '2026-12, 2027-01' }]
+      ]
+    };
+  }
+
   var MENU_SCREENS = {
     '/hq/apiMerchantDeployReg': {
       hideListGrid: true,
@@ -3832,6 +3867,20 @@
               '<textarea class="form-control form-control-sm" name="policyRemark" id="hqDefCommPolicyRemark" rows="3"></textarea>' +
               '</div>';
             } }]
+          ]
+        },
+        {
+          title: '월 거래액 약정',
+          id: 'hqDefaultVolumeCommitmentCard',
+          sharedCard: true,
+          notice: '월이용료와 별도입니다. 본사 기본은 미사용이며, 승인(status 10) FIAT·QR·CRYPTO 합산에 적용됩니다.',
+          rows: [
+            [{ label: '기본모드', type: 'select', name: 'volumeCommitmentMode', options: [{ v: 'UNUSED', t: '미사용' }, { v: 'USE', t: '사용' }], col: 2 },
+             { label: '월 약정액', type: 'text', name: 'volumeCommitmentAmount', col: 2 },
+             { label: '미달 패널티(%)', type: 'text', name: 'volumePenaltyPct', col: 2 },
+             { label: '고정 패널티', type: 'text', name: 'volumePenaltyFixed', col: 2 },
+             { label: '청구통화', type: 'text', name: 'volumeBillingCcy', col: 2, placeholder: 'KRW' }],
+            [{ label: '면제월', type: 'text', name: 'volumeExemptMonths', col: 6, placeholder: '2026-12, 2027-01' }]
           ]
         },
         {
@@ -5685,6 +5734,7 @@
             [{ label: '기본한도(원)', type: 'text', name: 'payLimitDefault', col: 2, placeholder: '1회 지급한도' }, { label: '추가한도(원)', type: 'text', name: 'payLimitExtra', col: 2 }, { label: '한도알림', type: 'select', name: 'payLimitAlertSms', options: [{ v: 'N', t: '미사용' }, { v: 'Y', t: 'SMS' }], col: 1 }]
           ]
         },
+        merchantVolumeCommitmentCard(),
         {
           title: '카드 보류율 정책',
           id: 'holdRateCard',
@@ -6225,6 +6275,7 @@
             [{ label: '기본한도(원)', type: 'text', name: 'payLimitDefault', col: 2, placeholder: '1회 지급한도' }, { label: '추가한도(원)', type: 'text', name: 'payLimitExtra', col: 2 }, { label: '한도알림', type: 'select', name: 'payLimitAlertSms', options: [{ v: 'N', t: '미사용' }, { v: 'Y', t: 'SMS' }], col: 1 }]
           ]
         },
+        merchantVolumeCommitmentCard(),
         {
           title: '카드 보류율 정책',
           id: 'holdRateCard',
@@ -6689,6 +6740,7 @@
             [{ label: '기본한도(원)', type: 'text', name: 'payLimitDefault', col: 2, placeholder: '1회 지급한도' }, { label: '추가한도(원)', type: 'text', name: 'payLimitExtra', col: 2 }, { label: '한도알림', type: 'select', name: 'payLimitAlertSms', options: [{ v: 'N', t: '미사용' }, { v: 'Y', t: 'SMS' }], col: 1 }]
           ]
         },
+        merchantVolumeCommitmentCard(),
         {
           title: '카드 보류율 정책',
           id: 'holdRateCard',
@@ -8400,6 +8452,29 @@
         { key: 'reasonCode', label: '사유코드' },
         { key: 'memo', label: '메모', thClass: 'text-nowrap', columnGuideLabel: '정산 지급부족 자동 건은 AUTO_DEFICIT:정산실행ID 로 해당 정산 실행과 연결됩니다.' },
         { key: 'createdAt', label: '등록일시' }
+      ]
+    },
+    '/calc/volumePenaltyList': {
+      noticeList: ['승인(status 10) 거래만 FIAT·QR·CRYPTO를 약정 청구통화로 합산합니다. 미달 패널티는 미달액×비율/100+고정액이며 차기 월 첫 정산에서 미수금으로 생성되어 FIFO 차감됩니다.'],
+      buttons: [{ id: 'payListRefreshBtn', label: '새로고침', cls: 'btn-outline-secondary' }],
+      columns: [
+        { key: 'targetMonth', label: '대상월' }, { key: 'targetKey', label: '업체코드' },
+        { key: 'billingCcy', label: '통화' }, { key: 'committedAmount', label: '약정액' },
+        { key: 'approvedAmount', label: '승인거래액' }, { key: 'shortfallAmount', label: '미달액' },
+        { key: 'payableAmount', label: '패널티' }, { key: 'status', label: '상태' },
+        { key: 'receivableId', label: '미수금 ID' }
+      ]
+    },
+    '/ops/volumeCostList': {
+      noticeList: ['결제대행사 원가정책의 월 거래액 약정을 CARD·QR로 분리 평가합니다. 지급예정액과 지급누계를 별도로 추적합니다.'],
+      searchRows: [[{ label: '대상월', type: 'month', name: 'month' }, { type: 'searchBtn' }]],
+      buttons: [{ id: 'payListRefreshBtn', label: '새로고침', cls: 'btn-outline-secondary' }, { id: 'searchBtn', label: '검색', cls: 'btn-primary' }],
+      columns: [
+        { key: 'targetMonth', label: '대상월' }, { key: 'targetKey', label: '결제코드' },
+        { key: 'channel', label: '채널' }, { key: 'billingCcy', label: '통화' },
+        { key: 'committedAmount', label: '약정액' }, { key: 'approvedAmount', label: '승인거래액' },
+        { key: 'shortfallAmount', label: '미달액' }, { key: 'payableAmount', label: '지급예정액' },
+        { key: 'appliedAmount', label: '지급누계' }, { key: 'status', label: '상태' }
       ]
     },
     '/calc/exCalcList': {

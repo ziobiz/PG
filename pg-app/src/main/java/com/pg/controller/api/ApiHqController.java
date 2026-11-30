@@ -9,6 +9,7 @@ import com.pg.entity.HqApiConfig;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgUnit;
 import com.pg.entity.PgAgency;
+import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
 import com.pg.repository.HqApiConfigRepository;
@@ -444,13 +445,10 @@ public class ApiHqController {
         int start = (page - 1) * size;
         int end = Math.min(start + size, filtered.size());
         Map<String, String> urlPayAmByPg = urlPayAmountModeMapFromHqFxJson();
-        Map<Long, String> costNmById = new HashMap<>();
+        Map<Long, PgAgencyCostPolicy> costById = new HashMap<>();
         pgAgencyCostPolicyRepository.findAll().forEach(cp -> {
             if (cp.getId() == null) return;
-            String nm = (cp.getCostNm() != null && !cp.getCostNm().isBlank())
-                    ? cp.getCostNm().trim()
-                    : (cp.getPgCd() != null ? cp.getPgCd() : "");
-            costNmById.put(cp.getId(), nm);
+            costById.put(cp.getId(), cp);
         });
         List<Map<String, Object>> list = filtered.subList(start, Math.max(start, end)).stream()
                 .map(p -> {
@@ -458,10 +456,6 @@ public class ApiHqController {
                     m.put("id", p.getId());
                     m.put("pgCd", p.getPgCd());
                     m.put("pgNm", p.getPgNm());
-                    m.put("costPolicyId", p.getCostPolicyId() != null ? p.getCostPolicyId() : "");
-                    m.put("costNm", p.getCostPolicyId() != null
-                            ? costNmById.getOrDefault(p.getCostPolicyId(), "")
-                            : "");
                     m.put("apiEndpoint", p.getApiEndpoint());
                     m.put("endpointNoti", p.getEndpointNoti() != null ? p.getEndpointNoti() : "");
                     m.put("endpointUrlPay", p.getEndpointUrlPay() != null ? p.getEndpointUrlPay() : "");
@@ -514,6 +508,7 @@ public class ApiHqController {
                     m.put("paymentSwitcherTel", p.getPaymentSwitcherTel() != null ? p.getPaymentSwitcherTel() : "");
                     m.put("paymentSwitcherEmail", p.getPaymentSwitcherEmail() != null ? p.getPaymentSwitcherEmail() : "");
                     PgAgencyPayFollowCapability.putFlags(m, p);
+                    putAgencyCostAndFollowFields(m, p, costById.get(p.getCostPolicyId()));
                     m.put("regDt", p.getCreatedAt() != null ? p.getCreatedAt().toString().substring(0, 10) : null);
                     return m;
                 })
@@ -538,6 +533,9 @@ public class ApiHqController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> pgAgencyList() {
         ensureSingleUseAgencyOperational();
         Map<String, String> urlPayAmByPg = urlPayAmountModeMapFromHqFxJson();
+        Map<Long, PgAgencyCostPolicy> costById = pgAgencyCostPolicyRepository.findAll().stream()
+                .filter(p -> p.getId() != null)
+                .collect(Collectors.toMap(PgAgencyCostPolicy::getId, p -> p, (a, b) -> a));
         List<Map<String, Object>> list = pgAgencyRepository.findAllByOrderByPgCdAsc().stream()
                 .map(p -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -580,10 +578,51 @@ public class ApiHqController {
                     m.put("apiKeyMasked", hasApi ? maskSecretPreview(p.getApiKey()) : "");
                     m.put("md5KeyMasked", hasMd5 ? maskSecretPreview(p.getMd5SecretKey()) : "");
                     PgAgencyPayFollowCapability.putFlags(m, p);
+                    putAgencyCostAndFollowFields(m, p, costById.get(p.getCostPolicyId()));
                     return m;
                 })
                 .toList();
         return ResponseEntity.ok(ApiResponse.ok(list));
+    }
+
+    private static void putAgencyCostAndFollowFields(Map<String, Object> m, PgAgency agency,
+                                                      PgAgencyCostPolicy costPolicy) {
+        boolean linked = agency.getCostPolicyId() != null && costPolicy != null;
+        m.put("costPolicyId", agency.getCostPolicyId() != null ? agency.getCostPolicyId() : "");
+        m.put("costNm", linked && costPolicy.getCostNm() != null ? costPolicy.getCostNm() : "");
+        m.put("vendorNm", linked && costPolicy.getVendorNm() != null ? costPolicy.getVendorNm() : "");
+        m.put("costPgCd", linked && costPolicy.getPgCd() != null ? costPolicy.getPgCd() : "");
+        m.put("costLinked", linked);
+        Map<String, String> modes = new LinkedHashMap<>();
+        for (com.pg.service.PayListActionService.PayFollowAction action
+                : com.pg.service.PayListActionService.PayFollowAction.values()) {
+            String code = PgAgencyPayFollowCapability.resolveMode(agency, costPolicy, action).code();
+            modes.put(action.name(), code);
+            switch (action) {
+                case AUTO_VOID -> m.put("pfModeAutoVoid", code);
+                case EMAIL_VOID -> m.put("pfModeEmailVoid", code);
+                case MANUAL_VOID -> m.put("pfModeManualVoid", code);
+                case AUTO_REFUND -> m.put("pfModeAutoRefund", code);
+                case MANUAL_REFUND -> m.put("pfModeManualRefund", code);
+                case FORCE_REFUND -> m.put("pfModeForceRefund", code);
+            }
+        }
+        String sameDay = PgAgencyPayFollowCapability.resolveSameDayVisibility(agency, costPolicy).code();
+        modes.put("SAME_DAY_REFUND", sameDay);
+        m.put("pfModeSameDay", sameDay);
+        m.put("effectivePayFollowModes", modes);
+        Integer voidStart = linked ? costPolicy.getPfVoidStartMin() : agency.getPfVoidStartMin();
+        Integer voidEnd = linked ? costPolicy.getPfVoidEndMin() : agency.getPfVoidEndMin();
+        Integer refundDays = linked ? costPolicy.getPfRefundAfterDays() : agency.getPfRefundAfterDays();
+        Integer forceDays = linked ? costPolicy.getPfForceAfterDays() : agency.getPfForceAfterDays();
+        Integer refundStart = linked ? costPolicy.getPfRefundWindowStartMin() : agency.getPfRefundWindowStartMin();
+        m.put("pfVoidStartMin", voidStart);
+        m.put("pfVoidEndMin", voidEnd);
+        m.put("pfRefundAfterDays", refundDays);
+        m.put("pfForceAfterDays", forceDays);
+        m.put("pfRefundWindowStartMin", refundStart);
+        m.put("pfFollowGlobal", voidStart == null && voidEnd == null && refundDays == null
+                && forceDays == null && refundStart == null);
     }
 
     /** 결제대행사 운영 지정 저장: 전체를 N 후, 요청한 코드(사용 Y인 것만)를 Y */
@@ -1207,6 +1246,9 @@ public class ApiHqController {
             data.put("acquisitionOpsFeePct", "0");
             data.put("escrowOpsFeePct", "0");
             data.put("authFeePerTx", "0.0");
+            data.put("volumeCommitmentMode", "UNUSED"); data.put("volumeCommitmentAmount", "0");
+            data.put("volumePenaltyPct", "0"); data.put("volumePenaltyFixed", "0");
+            data.put("volumeBillingCcy", "KRW"); data.put("volumeExemptMonths", "");
             data.put("voidSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
             data.put("manualVoidSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
             data.put("refundSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
@@ -1349,6 +1391,18 @@ public class ApiHqController {
                     : (CommissionFeeChannel.isQr(ch) ? QrCommissionCurrency.DEFAULT : "KRW"));
         }
         p.setPolicyRemark(hqStr(body, "policyRemark"));
+        String volumeMode = hqStr(body, "volumeCommitmentMode");
+        p.setVolumeCommitmentMode("USE".equalsIgnoreCase(volumeMode) ? "USE" : "UNUSED");
+        p.setVolumeCommitmentAmount(parseNonNegativeVolume(body.get("volumeCommitmentAmount")));
+        p.setVolumePenaltyPct(parseNonNegativeVolume(body.get("volumePenaltyPct")));
+        p.setVolumePenaltyFixed(parseNonNegativeVolume(body.get("volumePenaltyFixed")));
+        String volumeCcy = hqStr(body, "volumeBillingCcy");
+        p.setVolumeBillingCcy(volumeCcy != null && volumeCcy.trim().matches("[A-Za-z]{3}") ? volumeCcy.trim().toUpperCase(Locale.ROOT) : "KRW");
+        try {
+            p.setVolumeExemptMonths(validateVolumeExemptMonths(hqStr(body, "volumeExemptMonths")));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "VALIDATION"));
+        }
         p.setChargebackPolicyId(parseOptionalPolicyLong(body.get("chargebackPolicyId")));
         if (body.containsKey("voidSettlementMode")) {
             p.setVoidSettlementMode(parseSettlementModeFromCommissionBody(body.get("voidSettlementMode")));
@@ -1509,10 +1563,35 @@ public class ApiHqController {
         data.put("acquisitionOpsFeePct", p.getAcquisitionOpsFeePct() != null ? PercentDecimalHelper.toPlainOneDecimal(p.getAcquisitionOpsFeePct()) : "0");
         data.put("escrowOpsFeePct", p.getEscrowOpsFeePct() != null ? PercentDecimalHelper.toPlainOneDecimal(p.getEscrowOpsFeePct()) : "0");
         data.put("authFeePerTx", p.getAuthFeePerTx() != null ? PercentDecimalHelper.toPlainAmountOneDecimal(p.getAuthFeePerTx()) : "0.0");
+        data.put("volumeCommitmentMode", "USE".equalsIgnoreCase(p.getVolumeCommitmentMode()) ? "USE" : "UNUSED");
+        data.put("volumeCommitmentAmount", p.getVolumeCommitmentAmount() != null ? p.getVolumeCommitmentAmount().stripTrailingZeros().toPlainString() : "0");
+        data.put("volumePenaltyPct", p.getVolumePenaltyPct() != null ? p.getVolumePenaltyPct().stripTrailingZeros().toPlainString() : "0");
+        data.put("volumePenaltyFixed", p.getVolumePenaltyFixed() != null ? p.getVolumePenaltyFixed().stripTrailingZeros().toPlainString() : "0");
+        data.put("volumeBillingCcy", p.getVolumeBillingCcy() != null ? p.getVolumeBillingCcy() : "KRW");
+        data.put("volumeExemptMonths", p.getVolumeExemptMonths() != null ? p.getVolumeExemptMonths() : "");
         data.put("voidSettlementMode", policySettlementModeForApi(p.getVoidSettlementMode()));
         data.put("manualVoidSettlementMode", policySettlementModeForApi(p.getManualVoidSettlementMode()));
         data.put("refundSettlementMode", policySettlementModeForApi(p.getRefundSettlementMode()));
         data.put("forceRefundSettlementMode", policySettlementModeForApi(p.getForceRefundSettlementMode()));
+    }
+
+    private static BigDecimal parseNonNegativeVolume(Object raw) {
+        try {
+            return new BigDecimal(raw != null && !raw.toString().isBlank() ? raw.toString().trim() : "0")
+                    .max(BigDecimal.ZERO);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("월 거래액 약정 금액·비율 형식이 올바르지 않습니다.");
+        }
+    }
+
+    private static String validateVolumeExemptMonths(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        for (String month : raw.trim().split("[,\\s]+")) {
+            if (!month.matches("\\d{4}-(0[1-9]|1[0-2])")) {
+                throw new IllegalArgumentException("면제월은 YYYY-MM 형식입니다.");
+            }
+        }
+        return raw.trim();
     }
 
     private Map<String, Object> policyToMap(CommissionPolicy p) {

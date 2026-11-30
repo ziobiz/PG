@@ -6,13 +6,112 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.47';
+  var CURRENT_LIVE = '8.52';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.52', kind: 'minor', date: '2026-11-30',
+      items: {
+        KO: [
+          'PAYSO Void는 Post Back 재송이 없어(공식 가이드·실측) ICOPAY 무효·환불 후 NOTI /noti/payso 미러로 가맹 통보',
+          '결제내역 무효·환불 상태가 가맹 아웃바운드에도 포함되도록 상태 코드 전송 범위 보완'
+        ],
+        EN: [
+          'PAYSO Void has no Post Back resend (guideline/ops); ICOPAY mirrors void/refund to NOTI /noti/payso for merchant notify',
+          'Pay-list void/refund statuses are included in merchant outbound notify'
+        ],
+        JP: [
+          'PAYSO VoidはPost Back再送なし(公式・実測)。ICOPAY無効・返金後にNOTI /noti/paysoへミラーし加盟店通知',
+          '決済一覧の無効・返金ステータスを加盟店アウトバウンドに含めるよう補完'
+        ],
+        CH: [
+          'PAYSO作废无重新发送Post Back（指南与实测）；ICOPAY作废/退款后镜像至NOTI /noti/payso以通知商户',
+          '支付列表作废/退款状态纳入商户出站通知'
+        ],
+        TH: [
+          'PAYSO Void ไม่ส่ง Post Back ซ้ำ(คู่มือ/实测) — ICOPAY มิเรอร์ void/refund ไป NOTI /noti/payso เพื่อแจ้งร้าน',
+          'สถานะ void/refund ในรายการชำระรวมใน outbound แจ้งร้านแล้ว'
+        ]
+      }
+    },
+    {
+      version: '8.51', kind: 'minor', date: '2026-11-30',
+      items: {
+        KO: ['PAYSO 무효(Void): 성공 메시지(voided successfully)를 실패로 오인하던 응답 판정 수정', '이미 Void된 건은 Inquiry로 확인 후 ICOPAY 상태를 무효로 동기화'],
+        EN: ['PAYSO void: treat voided successfully responses as success instead of failure', 'Already-voided deals sync ICOPAY to voided after Inquiry confirmation'],
+        JP: ['PAYSO Void: voided successfully を成功として判定するよう修正', '既にVoid済みはInquiry確認後にICOPAYを無効同期'],
+        CH: ['PAYSO作废：将 voided successfully 正确识别为成功', '已作废交易经Inquiry确认后同步ICOPAY为作废'],
+        TH: ['PAYSO Void: ถือข้อความ voided successfully เป็นสำเร็จ ไม่ใช่ล้มเหลว', 'รายการที่ Void แล้วซิงก์สถานะ ICOPAY หลังยืนยันด้วย Inquiry']
+      }
+    },
+    {
+      version: '8.50', kind: 'minor', date: '2026-11-30',
+      items: {
+        KO: ['월 거래액 약정: 승인 거래 FIAT·QR·CRYPTO 합산, 미달 비율+고정 패널티, 면제월', '차기 월 첫 정산 미수금 FIFO 차감과 원가 CARD·QR 지급 추적'],
+        EN: ['Monthly volume commitment: approved FIAT/QR/CRYPTO volume, percentage plus fixed shortfall penalty, exempt months', 'Next-month first-settlement receivable FIFO and CARD/QR cost payable tracking'],
+        JP: ['月間取引額約定: 承認済FIAT・QR・CRYPTO合算、未達率+固定違約金、免除月', '翌月初回精算の未収金FIFO控除とCARD・QR原価支払追跡'],
+        CH: ['月交易额承诺：仅批准的FIAT、QR、CRYPTO合计，不足比例加固定罚金及豁免月份', '次月首次结算应收款FIFO扣除及CARD、QR成本应付跟踪'],
+        TH: ['ข้อผูกพันยอดรายเดือน: รวมเฉพาะ FIAT/QR/CRYPTO ที่อนุมัติ ค่าปรับเปอร์เซ็นต์บวกคงที่ และเดือนยกเว้น', 'หักลูกหนี้ FIFO ในการชำระครั้งแรกเดือนถัดไปและติดตามยอดต้นทุน CARD/QR']
+      }
+    },
+    {
+      version: '8.49',
+      kind: 'minor',
+      date: '2026-11-30',
+      items: {
+        KO: [
+          '전산 후속조치 표: 활성·비활성·옵저버를 한 줄·작은 글씨로 표시하고 빨강/회색/노랑 파스텔로 구분',
+          '「본사설정 따름」열 이름을 「기본값」으로 줄여 표 가독성 개선'
+        ],
+        EN: [
+          'Ledger follow-up matrix: compact one-line ACTIVE/INACTIVE/OBSERVER selects with red/gray/yellow pastel tones',
+          'Renamed Follow HQ column to Default for a narrower header'
+        ],
+        JP: [
+          '全算後続表: 活性・非活性・オブザーバーを1行・小さめ文字で表示し赤/灰/黄パステルで区分',
+          '「本社設定に従う」列を「基本値」に短縮して見やすさ改善'
+        ],
+        CH: [
+          '账务后续表：活性/非活性/观察模式单行小号字显示，并以红/灰/黄粉彩区分',
+          '将“跟随总部设置”列改为“默认值”以缩小列宽'
+        ],
+        TH: [
+          'ตารางติดตามบัญชี: แสดง ACTIVE/INACTIVE/OBSERVER บรรทัดเดียวตัวเล็ก พร้อมโทนพาสเทลแดง/เทา/เหลือง',
+          'เปลี่ยนชื่อคอลัมน์ตาม HQ เป็น ค่าเริ่มต้น เพื่อลดความกว้าง'
+        ]
+      }
+    },
+    {
+      version: '8.48',
+      kind: 'minor',
+      date: '2026-11-30',
+      items: {
+        KO: [
+          '결제대행사 후속조치를 원가 정책 기준 ACTIVE·INACTIVE·OBSERVER 3단계로 통합',
+          '대행사 설정에 계약대행사·원가 결제코드를 표시하고, 전산 시간 경계표를 원가 정책별 편집으로 개편'
+        ],
+        EN: [
+          'Unified processor follow-up controls under cost policies with ACTIVE, INACTIVE, and OBSERVER modes',
+          'Agency settings now show contracted processor and cost code; ledger time windows are edited per cost policy'
+        ],
+        JP: [
+          '決済代行の後続措置を原価政策基準のACTIVE・INACTIVE・OBSERVER 3段階に統合',
+          '代行設定に契約代行・原価決済コードを表示し、全算時間境界表を原価政策別編集に刷新'
+        ],
+        CH: [
+          '支付机构后续处理统一为成本政策下的 ACTIVE、INACTIVE、OBSERVER 三种模式',
+          '机构设置显示签约机构与成本支付代码，账务时间边界改为按成本政策编辑'
+        ],
+        TH: [
+          'รวมการติดตามของผู้ให้บริการตามนโยบายต้นทุนเป็น 3 โหมด ACTIVE, INACTIVE และ OBSERVER',
+          'หน้าตั้งค่าแสดงผู้ให้บริการตามสัญญาและรหัสต้นทุน พร้อมแก้ช่วงเวลาบัญชีตามนโยบายต้นทุน'
+        ]
+      }
+    },
     {
       version: '8.47',
       kind: 'minor',

@@ -352,9 +352,13 @@ public class PaysoApiClient {
             if (!code.isBlank()) {
                 raw.put("statusCode", code);
             }
+            /* HTTP/본문 실패라도 메시지가 Void 성공이면 성공으로 본다 */
+            if (looksLikeVoidSuccess(code, statusMsg)) {
+                return voidSuccessOut(json, code, statusMsg);
+            }
             return raw;
         }
-        if (!SUCCESS_CODE.equals(code)) {
+        if (!looksLikeVoidSuccess(code, statusMsg)) {
             String msg = !statusMsg.isBlank() ? statusMsg : "Payso Void 실패";
             Map<String, Object> err = err("PAYSO_VOID", msg);
             err.put("statusCode", code);
@@ -363,10 +367,33 @@ public class PaysoApiClient {
             }
             return err;
         }
+        return voidSuccessOut(json, code, statusMsg);
+    }
+
+    /**
+     * Inquiry 성공코드 {@code 2A002} 외에 Void 응답은 메시지
+     * {@code voided transaction successfully} 등으로 오는 경우가 있다.
+     */
+    private static boolean looksLikeVoidSuccess(String code, String statusMsg) {
+        if (SUCCESS_CODE.equals(code)) {
+            return true;
+        }
+        String m = statusMsg != null ? statusMsg.trim().toLowerCase(Locale.ROOT) : "";
+        if (m.isBlank()) {
+            return false;
+        }
+        if (m.contains("cannot be voided") || m.contains("already void")) {
+            return false;
+        }
+        return m.contains("voided") && m.contains("success");
+    }
+
+    private static Map<String, Object> voidSuccessOut(JsonNode json, String code, String statusMsg) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("json", json);
-        out.put("statusCode", code);
+        out.put("statusCode", code != null ? code : "");
+        out.put("message", statusMsg != null ? statusMsg : "");
         if (json != null) {
             out.put("voidedAt", text(json, "voidedAt", "voided_at"));
             out.put("voidedStatus", text(json, "voidedStatus", "voided_status"));

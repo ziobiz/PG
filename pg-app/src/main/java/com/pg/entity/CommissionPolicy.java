@@ -194,6 +194,20 @@ public class CommissionPolicy {
     @Column(name = "auth_fee_per_tx", precision = 12, scale = 1)
     private BigDecimal authFeePerTx = BigDecimal.ZERO;
 
+    /** 월 거래액 약정 본사 기본. 월이용료(usageRate)와 별도이다. */
+    @Column(name = "volume_commitment_mode", nullable = false, length = 16)
+    private String volumeCommitmentMode = "UNUSED";
+    @Column(name = "volume_commitment_amount", nullable = false, precision = 21, scale = 8)
+    private BigDecimal volumeCommitmentAmount = BigDecimal.ZERO;
+    @Column(name = "volume_penalty_pct", nullable = false, precision = 7, scale = 4)
+    private BigDecimal volumePenaltyPct = BigDecimal.ZERO;
+    @Column(name = "volume_penalty_fixed", nullable = false, precision = 21, scale = 8)
+    private BigDecimal volumePenaltyFixed = BigDecimal.ZERO;
+    @Column(name = "volume_billing_ccy", nullable = false, length = 3)
+    private String volumeBillingCcy = "KRW";
+    @Column(name = "volume_exempt_months", columnDefinition = "TEXT")
+    private String volumeExemptMonths;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -328,6 +342,18 @@ public class CommissionPolicy {
     public void setAuthFeePerTx(BigDecimal authFeePerTx) {
         this.authFeePerTx = authFeePerTx != null ? authFeePerTx : BigDecimal.ZERO;
     }
+    public String getVolumeCommitmentMode() { return volumeCommitmentMode; }
+    public void setVolumeCommitmentMode(String v) { volumeCommitmentMode = v; }
+    public BigDecimal getVolumeCommitmentAmount() { return volumeCommitmentAmount; }
+    public void setVolumeCommitmentAmount(BigDecimal v) { volumeCommitmentAmount = v != null ? v : BigDecimal.ZERO; }
+    public BigDecimal getVolumePenaltyPct() { return volumePenaltyPct; }
+    public void setVolumePenaltyPct(BigDecimal v) { volumePenaltyPct = v != null ? v : BigDecimal.ZERO; }
+    public BigDecimal getVolumePenaltyFixed() { return volumePenaltyFixed; }
+    public void setVolumePenaltyFixed(BigDecimal v) { volumePenaltyFixed = v != null ? v : BigDecimal.ZERO; }
+    public String getVolumeBillingCcy() { return volumeBillingCcy; }
+    public void setVolumeBillingCcy(String v) { volumeBillingCcy = v; }
+    public String getVolumeExemptMonths() { return volumeExemptMonths; }
+    public void setVolumeExemptMonths(String v) { volumeExemptMonths = v; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

@@ -168,14 +168,24 @@ public class PaysoPaymentService {
         if (credOpt.isEmpty() || !credOpt.get().isInquiryUsable()) {
             throw new IllegalStateException("결제대행사 API 키가 설정되지 않았습니다.");
         }
-        Map<String, Object> res = apiClient.voidPayment(credOpt.get(), txnId, t.getAmtKrw());
+        PaysoCredentials creds = credOpt.get();
+        Map<String, Object> res = apiClient.voidPayment(creds, txnId, t.getAmtKrw());
         if (!Boolean.TRUE.equals(res.get("ok"))) {
             String msg = str(res.get("message"));
             String code = str(res.get("statusCode"));
             if (msg.isBlank()) {
                 msg = "Payso Void 실패";
             }
-            if ("4A010".equalsIgnoreCase(code) || msg.toLowerCase(Locale.ROOT).contains("cannot be voided")) {
+            String low = msg.toLowerCase(Locale.ROOT);
+            /* 성공 메시지를 실패로 오인하지 않도록(파싱 보완 전 응답 대비) */
+            if (low.contains("voided") && low.contains("success")) {
+                return "PAYSO void ok (" + msg + ")";
+            }
+            /* 이미 Void(VO)면 Inquiry 로 확인 후 ICOPAY 상태만 무효로 맞춤 */
+            if ("4A010".equalsIgnoreCase(code) || low.contains("cannot be voided") || low.contains("already void")) {
+                if (isAlreadyVoidedOnPayso(creds, txnId)) {
+                    return "PAYSO already voided (sync)";
+                }
                 throw new IllegalStateException(
                         "PAYSO 취소(Void) 불가입니다. 태국(Asia/Bangkok) 당일·정산 전만 Void 가능합니다. "
                                 + "정산·당일 창이 지났으면 결제대행사 포털에서 환불을 처리하세요"
@@ -193,6 +203,46 @@ public class PaysoPaymentService {
             detail = detail + " @" + voidedAt;
         }
         return detail.length() > 120 ? detail.substring(0, 120) : detail;
+    }
+
+    /**
+     * Void 거부(4A010 등) 시 Inquiry 로 이미 VO/voided 인지 확인.
+     */
+    private boolean isAlreadyVoidedOnPayso(PaysoCredentials creds, String txnId) {
+        try {
+            java.time.ZonedDateTime end = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Bangkok"));
+            java.time.ZonedDateTime start = end.minusDays(14);
+            java.time.format.DateTimeFormatter fmt =
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+            Map<String, Object> inq = apiClient.inquiryTransaction(
+                    creds, "ALL", txnId, start.format(fmt), end.format(fmt), 1, 20);
+            if (!Boolean.TRUE.equals(inq.get("ok"))) {
+                return false;
+            }
+            Object data = inq.get("data");
+            if (!(data instanceof java.util.List<?> rows) || rows.isEmpty()) {
+                return false;
+            }
+            for (Object rowObj : rows) {
+                if (!(rowObj instanceof Map<?, ?> row)) {
+                    continue;
+                }
+                String st = str(row.get("statusDesc"));
+                if (st.isBlank()) {
+                    st = str(row.get("statusCode"));
+                }
+                if (st.isBlank()) {
+                    st = str(row.get("status"));
+                }
+                String u = st.trim().toUpperCase(Locale.ROOT);
+                if ("VO".equals(u) || u.contains("VOID")) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Payso void-sync inquiry failed txnId={}: {}", txnId, e.toString());
+        }
+        return false;
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.pg.util;
 
 import com.pg.entity.PgAgency;
+import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.integration.pg.PgVendor;
 import com.pg.service.PayListActionService;
 
@@ -162,28 +163,91 @@ public final class PgAgencyPayFollowCapability {
         a.setPayFollowSameDayRefundYn("N");
     }
 
-    public static boolean allows(PgAgency a, PayListActionService.PayFollowAction action) {
+    public static PayFollowActionMode resolveMode(PgAgency a, PgAgencyCostPolicy costPolicy,
+                                                   PayListActionService.PayFollowAction action) {
         if (a == null || action == null) {
-            return false;
+            return PayFollowActionMode.INACTIVE;
         }
-        if (!familyApiAllows(a.getPgCd(), action)) {
-            return false;
+        String agencyFlag = agencyFlag(a, action);
+        PayFollowActionMode mode;
+        if (a.getCostPolicyId() != null) {
+            if (!yn(agencyFlag)) {
+                return PayFollowActionMode.INACTIVE;
+            }
+            mode = costPolicy != null ? PayFollowActionMode.from(costMode(costPolicy, action))
+                    : PayFollowActionMode.INACTIVE;
+        } else {
+            mode = yn(agencyFlag) ? PayFollowActionMode.ACTIVE : PayFollowActionMode.INACTIVE;
         }
+        if (mode == PayFollowActionMode.ACTIVE && !familyApiAllows(a.getPgCd(), action)) {
+            return PayFollowActionMode.INACTIVE;
+        }
+        return mode;
+    }
+
+    public static PayFollowActionMode resolveVisibility(PgAgency a, PgAgencyCostPolicy costPolicy,
+                                                         PayListActionService.PayFollowAction action) {
+        return resolveMode(a, costPolicy, action);
+    }
+
+    public static boolean allows(PgAgency a, PgAgencyCostPolicy costPolicy,
+                                 PayListActionService.PayFollowAction action) {
+        return resolveMode(a, costPolicy, action).executable();
+    }
+
+    public static boolean allows(PgAgency a, PayListActionService.PayFollowAction action) {
+        return allows(a, null, action);
+    }
+
+    private static String agencyFlag(PgAgency a, PayListActionService.PayFollowAction action) {
         return switch (action) {
-            case AUTO_VOID -> yn(a.getPayFollowAutoVoidYn());
-            case EMAIL_VOID -> yn(a.getPayFollowEmailVoidYn());
-            case MANUAL_VOID -> yn(a.getPayFollowManualVoidYn());
-            case AUTO_REFUND -> yn(a.getPayFollowAutoRefundYn());
-            case MANUAL_REFUND -> yn(a.getPayFollowManualRefundYn());
-            case FORCE_REFUND -> yn(a.getPayFollowForceRefundYn());
+            case AUTO_VOID -> a.getPayFollowAutoVoidYn();
+            case EMAIL_VOID -> a.getPayFollowEmailVoidYn();
+            case MANUAL_VOID -> a.getPayFollowManualVoidYn();
+            case AUTO_REFUND -> a.getPayFollowAutoRefundYn();
+            case MANUAL_REFUND -> a.getPayFollowManualRefundYn();
+            case FORCE_REFUND -> a.getPayFollowForceRefundYn();
         };
     }
 
-    public static boolean allowsSameDayRefund(PgAgency a) {
+    private static String costMode(PgAgencyCostPolicy p, PayListActionService.PayFollowAction action) {
+        return switch (action) {
+            case AUTO_VOID -> p.getPfModeAutoVoid();
+            case EMAIL_VOID -> p.getPfModeEmailVoid();
+            case MANUAL_VOID -> p.getPfModeManualVoid();
+            case AUTO_REFUND -> p.getPfModeAutoRefund();
+            case MANUAL_REFUND -> p.getPfModeManualRefund();
+            case FORCE_REFUND -> p.getPfModeForceRefund();
+        };
+    }
+
+    public static PayFollowActionMode resolveSameDayVisibility(PgAgency a, PgAgencyCostPolicy costPolicy) {
         if (a == null) {
-            return false;
+            return PayFollowActionMode.INACTIVE;
         }
-        return familyAllowsSameDayRefund(a.getPgCd()) && yn(a.getPayFollowSameDayRefundYn());
+        PayFollowActionMode mode;
+        if (a.getCostPolicyId() != null) {
+            if (!yn(a.getPayFollowSameDayRefundYn())) {
+                return PayFollowActionMode.INACTIVE;
+            }
+            mode = costPolicy != null ? PayFollowActionMode.from(costPolicy.getPfModeSameDay())
+                    : PayFollowActionMode.INACTIVE;
+        } else {
+            mode = yn(a.getPayFollowSameDayRefundYn())
+                    ? PayFollowActionMode.ACTIVE : PayFollowActionMode.INACTIVE;
+        }
+        if (mode == PayFollowActionMode.ACTIVE && !familyAllowsSameDayRefund(a.getPgCd())) {
+            return PayFollowActionMode.INACTIVE;
+        }
+        return mode;
+    }
+
+    public static boolean allowsSameDayRefund(PgAgency a, PgAgencyCostPolicy costPolicy) {
+        return resolveSameDayVisibility(a, costPolicy).executable();
+    }
+
+    public static boolean allowsSameDayRefund(PgAgency a) {
+        return allowsSameDayRefund(a, null);
     }
 
     public static void putFlags(Map<String, Object> m, PgAgency p) {

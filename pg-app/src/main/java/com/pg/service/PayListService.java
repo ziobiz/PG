@@ -326,6 +326,7 @@ public class PayListService {
                             t.getVan(), com.pg.service.PayListActionService.PayFollowAction.FORCE_REFUND));
             row.put("payFollowHidden", false);
             row.put("payFollowRow", payFollowPolicyService.payFollowRowEnabled(payListViewer, t));
+            row.put("payFollowVis", payFollowPolicyService.payFollowVisibility(t));
             String followPg = t.getVan() != null ? t.getVan().trim() : "";
             row.put("payFollowPgCd", followPg.isEmpty() ? pgCd : followPg);
             /* 멀티 PG 가맹: 행마다 「이 거래를 처리한 대행사」후속조치만 노출·활성 */

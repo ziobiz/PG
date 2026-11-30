@@ -4093,6 +4093,81 @@ body.theme-light .left-side-menu .btn-secondary:hover, body.theme-gray .left-sid
   background-color: var(--bs-secondary-bg, #f8f9fa);
   opacity: 0.85;
 }
+/* 후속조치 모드(활성/비활성/옵저버): 글자 축소·한 줄 + 파스텔 */
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency th.pf-mx-mode-col,
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency td.pf-mx-mode-col {
+  white-space: nowrap;
+  padding: 0.15rem 0.12rem;
+  vertical-align: middle;
+  width: 4.9rem;
+  min-width: 4.4rem;
+  max-width: 5.4rem;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency select.pf-mx-mode-sel {
+  font-size: 0.72rem;
+  line-height: 1.2;
+  padding: 0.12rem 1.15rem 0.12rem 0.2rem;
+  min-width: 4.2rem;
+  width: 100%;
+  max-width: 5.2rem;
+  height: auto;
+  white-space: nowrap;
+  text-overflow: clip;
+  background-color: #fff;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 0.25rem;
+  box-shadow: none;
+}
+/* outline 스타일: 배경 채움 없이 테두리·글자색만 (첨부 버튼과 동일 계열) */
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency select.pf-mx-mode-sel.pf-mx-mode--inactive {
+  background-color: #fff;
+  color: #212529;
+  border-color: #6c757d;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency select.pf-mx-mode-sel.pf-mx-mode--observer {
+  background-color: #fff;
+  color: #b8860b;
+  border-color: #e0a800;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency select.pf-mx-mode-sel.pf-mx-mode--active {
+  background-color: #fff;
+  color: #dc3545;
+  border-color: #dc3545;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency th.pf-mx-col-default,
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency td.pf-mx-col-default {
+  width: 2.4rem;
+  max-width: 2.6rem;
+  padding: 0.15rem 0.05rem;
+  white-space: nowrap;
+  font-size: 0.7rem;
+}
+/* 무효 시작·마감(24시 HH:mm) · 환불/강제 일수 — 가운데 정렬·좁은 칸 */
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency th.pf-mx-time-col,
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency td.pf-mx-time-col,
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency th.pf-mx-days-col,
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency td.pf-mx-days-col {
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.15rem 0.12rem;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency input.pf-mx-time-24 {
+  width: 3.4rem;
+  max-width: 3.6rem;
+  margin: 0 auto;
+  text-align: center;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.2rem;
+}
+.hq-pay-follow-agency-wrap #grid_hqLedgerPayFollowAgency input.pf-mx-days {
+  width: 3.2rem;
+  max-width: 3.4rem;
+  margin: 0 auto;
+  text-align: center;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.2rem;
+}
 .hq-pay-follow-table th,
 .hq-pay-follow-table td {
   vertical-align: middle;

@@ -27,6 +27,8 @@ import java.util.Optional;
  * 자동무효(voidPayment)·이메일무효는 미지원 — UI에서 숨김.
  * Eximbay: 자동환불·강제환불은 {@code /v1/payments/{transaction_id}/cancel}. 자동무효는 미지원.
  * Payso: 자동무효·자동환불·강제환불은 {@code /payment/gateway/v2/payment/voidpayment}(정산 전 Void). 정산 후 환불 REST 없음.
+ * PAYSO는 Void 후 Post Back 재송이 문서화되어 있지 않으므로, 후속조치 시
+ * {@link PaysoNotiMirrorService} 로 NOTI {@code /noti/payso} 에 무효·환불을 미러한다.
  */
 @Service
 public class PayListActionService {
@@ -58,6 +60,7 @@ public class PayListActionService {
     private final OutcomeReasonWarmCoordinator outcomeReasonWarmCoordinator;
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PaysoNotiMirrorService paysoNotiMirrorService;
 
     public PayListActionService(PayFollowPolicyService payFollowPolicyService,
                                 PgTrnsctnRepository trnsctnRepository,
@@ -74,7 +77,8 @@ public class PayListActionService {
                                 PaysoPaymentService paysoPaymentService,
                                 OutcomeReasonWarmCoordinator outcomeReasonWarmCoordinator,
                                 MerchantOutboundNotifyService merchantOutboundNotifyService,
-                                TransactionReceiptEmailService transactionReceiptEmailService) {
+                                TransactionReceiptEmailService transactionReceiptEmailService,
+                                PaysoNotiMirrorService paysoNotiMirrorService) {
         this.payFollowPolicyService = payFollowPolicyService;
         this.trnsctnRepository = trnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
@@ -91,6 +95,7 @@ public class PayListActionService {
         this.outcomeReasonWarmCoordinator = outcomeReasonWarmCoordinator;
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.paysoNotiMirrorService = paysoNotiMirrorService;
     }
 
     @Transactional
@@ -269,6 +274,15 @@ public class PayListActionService {
             } catch (Exception e) {
                 org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
                         .warn("후속 환불 가맹 통보 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
+            }
+            if (payso) {
+                try {
+                    String mirrorKind = action == PayFollowAction.AUTO_VOID ? "VOID" : "REFUND";
+                    paysoNotiMirrorService.scheduleFollowUpMirrorAfterCommit(t, mirrorKind);
+                } catch (Exception e) {
+                    org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
+                            .warn("PAYSO NOTI 무효·환불 미러 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
+                }
             }
             try {
                 transactionReceiptEmailService.scheduleAfterFollowUp(t);

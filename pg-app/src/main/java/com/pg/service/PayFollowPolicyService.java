@@ -7,6 +7,7 @@ import com.pg.entity.MerchantProfile;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgLevelPayFollowCap;
 import com.pg.entity.PgAgency;
+import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.entity.PgTrnsctn;
 import com.pg.integration.pg.PgVendor;
 import com.pg.repository.HqLedgerSysSettingsRepository;
@@ -14,8 +15,11 @@ import com.pg.repository.MerchantProfileRepository;
 import com.pg.repository.OrgLevelPayFollowCapRepository;
 import com.pg.repository.OrgUnitRepository;
 import com.pg.repository.PgAgencyRepository;
+import com.pg.repository.PgAgencyCostPolicyRepository;
 import com.pg.repository.PgTrnsctnRepository;
 import com.pg.util.PgAgencyPayFollowCapability;
+import com.pg.util.PayFollowActionMode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,7 +59,9 @@ public class PayFollowPolicyService {
     private final PgTrnsctnRepository trnsctnRepository;
     private final OrgAccessService orgAccessService;
     private final PgAgencyRepository pgAgencyRepository;
+    private final PgAgencyCostPolicyRepository pgAgencyCostPolicyRepository;
 
+    @Autowired
     public PayFollowPolicyService(HqNotifyEnvService hqNotifyEnvService,
                                   HqLedgerSysSettingsRepository ledgerSysSettingsRepository,
                                   OrgLevelPayFollowCapRepository capRepository,
@@ -64,7 +70,8 @@ public class PayFollowPolicyService {
                                   MerchantProfileRepository merchantProfileRepository,
                                   PgTrnsctnRepository trnsctnRepository,
                                   OrgAccessService orgAccessService,
-                                  PgAgencyRepository pgAgencyRepository) {
+                                  PgAgencyRepository pgAgencyRepository,
+                                  PgAgencyCostPolicyRepository pgAgencyCostPolicyRepository) {
         this.hqNotifyEnvService = hqNotifyEnvService;
         this.ledgerSysSettingsRepository = ledgerSysSettingsRepository;
         this.capRepository = capRepository;
@@ -74,6 +81,20 @@ public class PayFollowPolicyService {
         this.trnsctnRepository = trnsctnRepository;
         this.orgAccessService = orgAccessService;
         this.pgAgencyRepository = pgAgencyRepository;
+        this.pgAgencyCostPolicyRepository = pgAgencyCostPolicyRepository;
+    }
+
+    PayFollowPolicyService(HqNotifyEnvService hqNotifyEnvService,
+                           HqLedgerSysSettingsRepository ledgerSysSettingsRepository,
+                           OrgLevelPayFollowCapRepository capRepository,
+                           AuthService authService,
+                           OrgUnitRepository orgUnitRepository,
+                           MerchantProfileRepository merchantProfileRepository,
+                           PgTrnsctnRepository trnsctnRepository,
+                           OrgAccessService orgAccessService,
+                           PgAgencyRepository pgAgencyRepository) {
+        this(hqNotifyEnvService, ledgerSysSettingsRepository, capRepository, authService, orgUnitRepository,
+                merchantProfileRepository, trnsctnRepository, orgAccessService, pgAgencyRepository, null);
     }
 
     /** 본사권한설정 화면용: 단계별 Y/N (항상 7단계 키) */
@@ -287,7 +308,7 @@ public class PayFollowPolicyService {
             return out;
         }
         if (isJpayManualFollowTransaction(t)) {
-            HqNotifyEnvConfig env = hqNotifyEnvService.getOrCreate();
+            HqNotifyEnvConfig env = effectiveEnvForTxn(t);
             ZoneId ref = resolvePayFollowZone(env);
             out.put("AUTO_REFUND", Boolean.TRUE.equals(base.get("AUTO_REFUND"))
                     && agencyAllows(t, PayListActionService.PayFollowAction.AUTO_REFUND)
@@ -303,7 +324,7 @@ public class PayFollowPolicyService {
         }
         /* ElementPay·Eximbay: 환불 API만 — 자동무효·이메일무효 비활성 */
         if (PgVendor.isElementPayFamily(t.getVan()) || PgVendor.isEximbayFamily(t.getVan())) {
-            HqNotifyEnvConfig env = hqNotifyEnvService.getOrCreate();
+            HqNotifyEnvConfig env = effectiveEnvForTxn(t);
             ZoneId ref = resolvePayFollowZone(env);
             boolean refundWin = withinAutoRefundDays(t, env, ref)
                     || sameDayRefundOpen(viewer, t, env);
@@ -331,7 +352,7 @@ public class PayFollowPolicyService {
                     && withinForceRefundDays(t, env, ref));
             return out;
         }
-        HqNotifyEnvConfig env = hqNotifyEnvService.getOrCreate();
+        HqNotifyEnvConfig env = effectiveEnvForTxn(t);
         ZoneId ref = resolvePayFollowZone(env);
         out.put("AUTO_VOID", Boolean.TRUE.equals(base.get("AUTO_VOID"))
                 && agencyAllows(t, PayListActionService.PayFollowAction.AUTO_VOID)
@@ -346,6 +367,19 @@ public class PayFollowPolicyService {
         out.put("FORCE_REFUND", Boolean.TRUE.equals(base.get("FORCE_REFUND"))
                 && agencyAllows(t, PayListActionService.PayFollowAction.FORCE_REFUND)
                 && withinForceRefundDays(t, env, ref));
+        return out;
+    }
+
+    /** 거래의 계약 모드. ACTIVE는 실행, OBSERVER는 회색 노출, INACTIVE는 미노출이다. */
+    public Map<String, String> payFollowVisibility(PgTrnsctn t) {
+        Map<String, String> out = new LinkedHashMap<>();
+        AgencyPolicy resolved = resolveAgencyForVan(t != null ? t.getVan() : null);
+        for (PayListActionService.PayFollowAction action : PayListActionService.PayFollowAction.values()) {
+            out.put(action.name(), PgAgencyPayFollowCapability
+                    .resolveVisibility(resolved.agency(), resolved.costPolicy(), action).code());
+        }
+        out.put("SAME_DAY_REFUND", PgAgencyPayFollowCapability
+                .resolveSameDayVisibility(resolved.agency(), resolved.costPolicy()).code());
         return out;
     }
 
@@ -378,13 +412,20 @@ public class PayFollowPolicyService {
      */
     private HqNotifyEnvConfig effectiveEnvForTxn(PgTrnsctn t) {
         HqNotifyEnvConfig env = hqNotifyEnvService.getOrCreate();
-        PgAgency a = resolveAgencyForVan(t != null ? t.getVan() : null);
+        AgencyPolicy resolved = resolveAgencyForVan(t != null ? t.getVan() : null);
+        PgAgency a = resolved.agency();
+        PgAgencyCostPolicy cp = resolved.costPolicy();
         if (a == null) {
             return env;
         }
-        boolean any = a.getPfVoidStartMin() != null || a.getPfVoidEndMin() != null
-                || a.getPfRefundAfterDays() != null || a.getPfForceAfterDays() != null
-                || a.getPfRefundWindowStartMin() != null;
+        boolean linked = a.getCostPolicyId() != null && cp != null;
+        boolean any = linked
+                ? cp.getPfVoidStartMin() != null || cp.getPfVoidEndMin() != null
+                    || cp.getPfRefundAfterDays() != null || cp.getPfForceAfterDays() != null
+                    || cp.getPfRefundWindowStartMin() != null
+                : a.getPfVoidStartMin() != null || a.getPfVoidEndMin() != null
+                    || a.getPfRefundAfterDays() != null || a.getPfForceAfterDays() != null
+                    || a.getPfRefundWindowStartMin() != null;
         if (!any) {
             return env;
         }
@@ -397,15 +438,24 @@ public class PayFollowPolicyService {
         o.setManualRefundYn(env.getManualRefundYn());
         o.setEpSameDayRefundYn(env.getEpSameDayRefundYn());
         o.setPayFollowRefZone(env.getPayFollowRefZone());
-        o.setAutoVoidStartMin(a.getPfVoidStartMin() != null ? a.getPfVoidStartMin() : env.getAutoVoidStartMin());
-        o.setAutoVoidEndMin(a.getPfVoidEndMin() != null ? a.getPfVoidEndMin() : env.getAutoVoidEndMin());
-        o.setAutoRefundAfterDays(a.getPfRefundAfterDays() != null ? a.getPfRefundAfterDays() : env.getAutoRefundAfterDays());
-        o.setForceRefundAfterDays(a.getPfForceAfterDays() != null ? a.getPfForceAfterDays() : env.getForceRefundAfterDays());
-        o.setAutoRefundWindowStartMin(a.getPfRefundWindowStartMin() != null
-                ? a.getPfRefundWindowStartMin() : env.getAutoRefundWindowStartMin());
+        o.setAutoVoidStartMin(firstNonNull(linked ? cp.getPfVoidStartMin() : a.getPfVoidStartMin(),
+                env.getAutoVoidStartMin()));
+        o.setAutoVoidEndMin(firstNonNull(linked ? cp.getPfVoidEndMin() : a.getPfVoidEndMin(),
+                env.getAutoVoidEndMin()));
+        o.setAutoRefundAfterDays(firstNonNull(linked ? cp.getPfRefundAfterDays() : a.getPfRefundAfterDays(),
+                env.getAutoRefundAfterDays()));
+        o.setForceRefundAfterDays(firstNonNull(linked ? cp.getPfForceAfterDays() : a.getPfForceAfterDays(),
+                env.getForceRefundAfterDays()));
+        o.setAutoRefundWindowStartMin(firstNonNull(
+                linked ? cp.getPfRefundWindowStartMin() : a.getPfRefundWindowStartMin(),
+                env.getAutoRefundWindowStartMin()));
         o.setEmailVoidStartMin(env.getEmailVoidStartMin());
         o.setEmailVoidEndMin(env.getEmailVoidEndMin());
         return o;
+    }
+
+    private static Integer firstNonNull(Integer preferred, Integer global) {
+        return preferred != null ? preferred : global;
     }
 
     private static LocalDateTime approvalLocalTime(PgTrnsctn t) {
@@ -612,6 +662,11 @@ public class PayFollowPolicyService {
      * 마감이 23:59이면 익일 00:00부터.
      */
     private static ZonedDateTime refundWindowStartZdt(LocalDate paidDate, ZoneId zone, HqNotifyEnvConfig env) {
+        Integer configured = env != null ? env.getAutoRefundWindowStartMin() : null;
+        if (configured != null) {
+            int minute = Math.max(0, Math.min(configured, 24 * 60 - 1));
+            return ZonedDateTime.of(paidDate, LocalTime.of(minute / 60, minute % 60), zone);
+        }
         int anchorEnd = resolvedRefundAnchorEndMin(env);
         int startMin = anchorEnd + 1;
         if (startMin >= 24 * 60) {
@@ -661,30 +716,43 @@ public class PayFollowPolicyService {
     }
 
     boolean agencyAllows(PgTrnsctn t, PayListActionService.PayFollowAction action) {
-        return PgAgencyPayFollowCapability.allows(resolveAgencyForVan(t != null ? t.getVan() : null), action);
+        AgencyPolicy p = resolveAgencyForVan(t != null ? t.getVan() : null);
+        return PgAgencyPayFollowCapability.allows(p.agency(), p.costPolicy(), action);
     }
 
     boolean agencyAllowsSameDayRefund(PgTrnsctn t) {
-        return PgAgencyPayFollowCapability.allowsSameDayRefund(resolveAgencyForVan(t != null ? t.getVan() : null));
+        AgencyPolicy p = resolveAgencyForVan(t != null ? t.getVan() : null);
+        return PgAgencyPayFollowCapability.allowsSameDayRefund(p.agency(), p.costPolicy());
     }
 
-    private PgAgency resolveAgencyForVan(String van) {
+    private AgencyPolicy resolveAgencyForVan(String van) {
         if (van == null || van.isBlank() || pgAgencyRepository == null) {
-            return fallbackAgency(van);
+            return new AgencyPolicy(fallbackAgency(van), null);
         }
         String key = van.trim();
         Optional<PgAgency> exact = pgAgencyRepository.findByPgCd(key);
         if (exact.isPresent()) {
-            return exact.get();
+            return resolveCostPolicy(exact.get());
         }
         String norm = PgVendor.normalizePgCdKey(key);
         if (!norm.equalsIgnoreCase(key)) {
             Optional<PgAgency> alt = pgAgencyRepository.findByPgCd(norm);
             if (alt.isPresent()) {
-                return alt.get();
+                return resolveCostPolicy(alt.get());
             }
         }
-        return fallbackAgency(van);
+        return new AgencyPolicy(fallbackAgency(van), null);
+    }
+
+    private AgencyPolicy resolveCostPolicy(PgAgency agency) {
+        PgAgencyCostPolicy policy = null;
+        if (agency != null && agency.getCostPolicyId() != null && pgAgencyCostPolicyRepository != null) {
+            policy = pgAgencyCostPolicyRepository.findById(agency.getCostPolicyId()).orElse(null);
+        }
+        return new AgencyPolicy(agency, policy);
+    }
+
+    private record AgencyPolicy(PgAgency agency, PgAgencyCostPolicy costPolicy) {
     }
 
     private static PgAgency fallbackAgency(String van) {
@@ -781,7 +849,7 @@ public class PayFollowPolicyService {
             return;
         }
         /* PAYSO 강제환불=수동 반영 — 시간창만 검사(대행사 오버라이드 포함) */
-        HqNotifyEnvConfig winEnv = isVoidRefundWindowFollowTransaction(t) ? effectiveEnvForTxn(t) : env;
+        HqNotifyEnvConfig winEnv = effectiveEnvForTxn(t);
         ZoneId ref = resolvePayFollowZone(winEnv);
         switch (action) {
             case AUTO_VOID -> {

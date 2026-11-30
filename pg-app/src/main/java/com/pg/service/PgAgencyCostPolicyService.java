@@ -9,6 +9,7 @@ import com.pg.repository.PgAgencyCostPolicyHistRepository;
 import com.pg.repository.PgAgencyCostPolicyRepository;
 import com.pg.repository.PgAgencyRepository;
 import com.pg.util.PercentDecimalHelper;
+import com.pg.util.PayFollowActionMode;
 import com.pg.util.VoidRefundSettlementModeUtil;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -280,6 +281,9 @@ public class PgAgencyCostPolicyService {
         m.put("feeApmLine", "0");
         m.put("feeApmKakao", "0");
         m.put("feeApmWechat", "0");
+        m.put("volumeCardMode", "UNUSED"); m.put("volumeCardAmount", "0"); m.put("volumeCardPenaltyPct", "0"); m.put("volumeCardPenaltyFixed", "0");
+        m.put("volumeQrMode", "UNUSED"); m.put("volumeQrAmount", "0"); m.put("volumeQrPenaltyPct", "0"); m.put("volumeQrPenaltyFixed", "0");
+        m.put("volumeExemptMonths", "");
         m.put("perTxFee", "0.0");
         m.put("usageRate", "0.0");
         m.put("failFee", "0.0");
@@ -310,6 +314,18 @@ public class PgAgencyCostPolicyService {
         m.put("manualVoidSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
         m.put("refundSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
         m.put("forceRefundSettlementMode", VoidRefundSettlementModeUtil.GENERAL);
+        m.put("pfModeAutoVoid", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeEmailVoid", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeManualVoid", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeAutoRefund", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeManualRefund", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeForceRefund", PayFollowActionMode.INACTIVE.code());
+        m.put("pfModeSameDay", PayFollowActionMode.INACTIVE.code());
+        m.put("pfVoidStartMin", "");
+        m.put("pfVoidEndMin", "");
+        m.put("pfRefundAfterDays", "");
+        m.put("pfForceAfterDays", "");
+        m.put("pfRefundWindowStartMin", "");
         putExtraFeeScalarsOnMap(m, null);
         m.put("settleBasis", "TRANSACTION");
         m.put("settleScheduleType", "T");
@@ -369,6 +385,15 @@ public class PgAgencyCostPolicyService {
         p.setFeeApmLine(PercentDecimalHelper.parsePercentOneDecimal(body.get("feeApmLine")));
         p.setFeeApmKakao(PercentDecimalHelper.parsePercentOneDecimal(body.get("feeApmKakao")));
         p.setFeeApmWechat(PercentDecimalHelper.parsePercentOneDecimal(body.get("feeApmWechat")));
+        p.setVolumeCardMode(volumeMode(str(body, "volumeCardMode")));
+        p.setVolumeCardAmount(nonNegativeDecimal(body.get("volumeCardAmount")));
+        p.setVolumeCardPenaltyPct(nonNegativeDecimal(body.get("volumeCardPenaltyPct")));
+        p.setVolumeCardPenaltyFixed(nonNegativeDecimal(body.get("volumeCardPenaltyFixed")));
+        p.setVolumeQrMode(volumeMode(str(body, "volumeQrMode")));
+        p.setVolumeQrAmount(nonNegativeDecimal(body.get("volumeQrAmount")));
+        p.setVolumeQrPenaltyPct(nonNegativeDecimal(body.get("volumeQrPenaltyPct")));
+        p.setVolumeQrPenaltyFixed(nonNegativeDecimal(body.get("volumeQrPenaltyFixed")));
+        p.setVolumeExemptMonths(validateExemptMonths(str(body, "volumeExemptMonths")));
         p.setPolicyRemark(str(body, "policyRemark"));
         p.setChargebackPolicyId(parseOptionalLong(body.get("chargebackPolicyId")));
         if (body.containsKey("voidSettlementMode")) {
@@ -382,6 +407,20 @@ public class PgAgencyCostPolicyService {
         }
         if (body.containsKey("forceRefundSettlementMode")) {
             p.setForceRefundSettlementMode(parseSettlementMode(body.get("forceRefundSettlementMode")));
+        }
+        if (body.containsKey("pfModeAutoVoid")) p.setPfModeAutoVoid(parsePayFollowMode(body.get("pfModeAutoVoid")));
+        if (body.containsKey("pfModeEmailVoid")) p.setPfModeEmailVoid(parsePayFollowMode(body.get("pfModeEmailVoid")));
+        if (body.containsKey("pfModeManualVoid")) p.setPfModeManualVoid(parsePayFollowMode(body.get("pfModeManualVoid")));
+        if (body.containsKey("pfModeAutoRefund")) p.setPfModeAutoRefund(parsePayFollowMode(body.get("pfModeAutoRefund")));
+        if (body.containsKey("pfModeManualRefund")) p.setPfModeManualRefund(parsePayFollowMode(body.get("pfModeManualRefund")));
+        if (body.containsKey("pfModeForceRefund")) p.setPfModeForceRefund(parsePayFollowMode(body.get("pfModeForceRefund")));
+        if (body.containsKey("pfModeSameDay")) p.setPfModeSameDay(parsePayFollowMode(body.get("pfModeSameDay")));
+        if (body.containsKey("pfVoidStartMin")) p.setPfVoidStartMin(parseOptionalInteger(body.get("pfVoidStartMin")));
+        if (body.containsKey("pfVoidEndMin")) p.setPfVoidEndMin(parseOptionalInteger(body.get("pfVoidEndMin")));
+        if (body.containsKey("pfRefundAfterDays")) p.setPfRefundAfterDays(parseOptionalInteger(body.get("pfRefundAfterDays")));
+        if (body.containsKey("pfForceAfterDays")) p.setPfForceAfterDays(parseOptionalInteger(body.get("pfForceAfterDays")));
+        if (body.containsKey("pfRefundWindowStartMin")) {
+            p.setPfRefundWindowStartMin(parseOptionalInteger(body.get("pfRefundWindowStartMin")));
         }
     }
 
@@ -435,6 +474,11 @@ public class PgAgencyCostPolicyService {
         m.put("feeApmLine", pctPlain(p.getFeeApmLine()));
         m.put("feeApmKakao", pctPlain(p.getFeeApmKakao()));
         m.put("feeApmWechat", pctPlain(p.getFeeApmWechat()));
+        m.put("volumeCardMode", volumeMode(p.getVolumeCardMode())); m.put("volumeCardAmount", plainAmt(p.getVolumeCardAmount()));
+        m.put("volumeCardPenaltyPct", pctPlain(p.getVolumeCardPenaltyPct())); m.put("volumeCardPenaltyFixed", plainAmt(p.getVolumeCardPenaltyFixed()));
+        m.put("volumeQrMode", volumeMode(p.getVolumeQrMode())); m.put("volumeQrAmount", plainAmt(p.getVolumeQrAmount()));
+        m.put("volumeQrPenaltyPct", pctPlain(p.getVolumeQrPenaltyPct())); m.put("volumeQrPenaltyFixed", plainAmt(p.getVolumeQrPenaltyFixed()));
+        m.put("volumeExemptMonths", nz(p.getVolumeExemptMonths()));
         putVatAmountCols(m, p);
         m.put("policyRemark", p.getPolicyRemark() != null ? p.getPolicyRemark() : "");
         m.put("fee3dsRate", plainAmt(p.getFee3dsRate()));
@@ -449,6 +493,18 @@ public class PgAgencyCostPolicyService {
         m.put("manualVoidSettlementMode", settlementModeForApi(p.getManualVoidSettlementMode()));
         m.put("refundSettlementMode", settlementModeForApi(p.getRefundSettlementMode()));
         m.put("forceRefundSettlementMode", settlementModeForApi(p.getForceRefundSettlementMode()));
+        m.put("pfModeAutoVoid", PayFollowActionMode.from(p.getPfModeAutoVoid()).code());
+        m.put("pfModeEmailVoid", PayFollowActionMode.from(p.getPfModeEmailVoid()).code());
+        m.put("pfModeManualVoid", PayFollowActionMode.from(p.getPfModeManualVoid()).code());
+        m.put("pfModeAutoRefund", PayFollowActionMode.from(p.getPfModeAutoRefund()).code());
+        m.put("pfModeManualRefund", PayFollowActionMode.from(p.getPfModeManualRefund()).code());
+        m.put("pfModeForceRefund", PayFollowActionMode.from(p.getPfModeForceRefund()).code());
+        m.put("pfModeSameDay", PayFollowActionMode.from(p.getPfModeSameDay()).code());
+        m.put("pfVoidStartMin", nullableNumber(p.getPfVoidStartMin()));
+        m.put("pfVoidEndMin", nullableNumber(p.getPfVoidEndMin()));
+        m.put("pfRefundAfterDays", nullableNumber(p.getPfRefundAfterDays()));
+        m.put("pfForceAfterDays", nullableNumber(p.getPfForceAfterDays()));
+        m.put("pfRefundWindowStartMin", nullableNumber(p.getPfRefundWindowStartMin()));
         putExtraFeeScalarsOnMap(m, p);
         m.put("settleBasis", p.getSettleBasis() != null ? p.getSettleBasis() : "TRANSACTION");
         m.put("settleScheduleType", p.getSettleScheduleType() != null ? p.getSettleScheduleType() : "T");
@@ -577,6 +633,21 @@ public class PgAgencyCostPolicyService {
         }
     }
 
+    private static String parsePayFollowMode(Object value) {
+        return PayFollowActionMode.from(value != null ? value.toString() : null).code();
+    }
+
+    private static Integer parseOptionalInteger(Object value) {
+        if (value == null || value.toString().isBlank() || "null".equalsIgnoreCase(value.toString().trim())) {
+            return null;
+        }
+        return Integer.valueOf(value.toString().trim());
+    }
+
+    private static Object nullableNumber(Integer value) {
+        return value != null ? value : "";
+    }
+
     private static String str(Map<String, Object> body, String key) {
         Object v = body.get(key);
         return v != null ? v.toString() : null;
@@ -584,6 +655,29 @@ public class PgAgencyCostPolicyService {
 
     private static String nz(String s) {
         return s != null ? s : "";
+    }
+
+    private static String volumeMode(String raw) {
+        String u = raw != null ? raw.trim().toUpperCase(Locale.ROOT) : "";
+        return "USE".equals(u) ? "USE" : "UNUSED";
+    }
+
+    private static BigDecimal nonNegativeDecimal(Object raw) {
+        try {
+            return new BigDecimal(raw != null && !raw.toString().isBlank() ? raw.toString().trim() : "0").max(BigDecimal.ZERO);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("월 거래액 약정 금액·비율 형식이 올바르지 않습니다.");
+        }
+    }
+
+    private static String validateExemptMonths(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        for (String month : raw.trim().split("[,\\s]+")) {
+            if (!month.matches("\\d{4}-(0[1-9]|1[0-2])")) {
+                throw new IllegalArgumentException("면제월은 YYYY-MM 형식입니다.");
+            }
+        }
+        return raw.trim();
     }
 
     private static void putExtraFeeScalarsOnMap(Map<String, Object> data, PgAgencyCostPolicy p) {

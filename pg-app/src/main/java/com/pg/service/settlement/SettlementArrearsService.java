@@ -21,6 +21,7 @@ import com.pg.repository.SettlementRecoveryRepository;
 import com.pg.repository.SettlementRunRepository;
 import com.pg.repository.SettlementSettingRepository;
 import com.pg.service.ReceivableRecoveryModeService;
+import com.pg.service.VolumeCommitmentService;
 import com.pg.util.FeeCurrencyRoundResolver;
 import com.pg.util.FeeListRoundingPolicy;
 import com.pg.util.PayDisplayCurrency;
@@ -69,6 +70,7 @@ public class SettlementArrearsService {
     private final MerchantProfileRepository merchantProfileRepository;
     private final ReceivableRecoveryModeService receivableRecoveryModeService;
     private final DistributionFeeSnapshotApplier distributionFeeSnapshotApplier;
+    private final VolumeCommitmentService volumeCommitmentService;
 
     public SettlementArrearsService(SettlementRecoveryRepository settlementRecoveryRepository,
                                   MerchantReceivableRepository merchantReceivableRepository,
@@ -82,7 +84,8 @@ public class SettlementArrearsService {
                                   HqLedgerSysSettingsRepository hqLedgerSysSettingsRepository,
                                   MerchantProfileRepository merchantProfileRepository,
                                   ReceivableRecoveryModeService receivableRecoveryModeService,
-                                  DistributionFeeSnapshotApplier distributionFeeSnapshotApplier) {
+                                  DistributionFeeSnapshotApplier distributionFeeSnapshotApplier,
+                                  VolumeCommitmentService volumeCommitmentService) {
         this.settlementRecoveryRepository = settlementRecoveryRepository;
         this.merchantReceivableRepository = merchantReceivableRepository;
         this.merchantReceivableRecoveryRequestRepository = merchantReceivableRecoveryRequestRepository;
@@ -96,6 +99,7 @@ public class SettlementArrearsService {
         this.merchantProfileRepository = merchantProfileRepository;
         this.receivableRecoveryModeService = receivableRecoveryModeService;
         this.distributionFeeSnapshotApplier = distributionFeeSnapshotApplier;
+        this.volumeCommitmentService = volumeCommitmentService;
     }
 
     private void saveSettlementRunWithOrgFeeSnapshot(SettlementRun run) {
@@ -246,6 +250,9 @@ public class SettlementArrearsService {
             return;
         }
         String midTrim = mid.trim();
+        /* 차기 월 첫 정산에서 전월 약정 패널티 미수금을 먼저 만들고 아래 기존 FIFO로 즉시 차감한다. */
+        volumeCommitmentService.ensurePreviousMonthPenalty(midTrim,
+                run.getCalcDt() != null ? run.getCalcDt() : LocalDate.now());
         if (payBd.signum() < 0) {
             registerAutoDeficitReceivableIfNeeded(run, payBd.abs(), rp, midTrim);
             run.setReceivableAppliedAmt(BigDecimal.ZERO);

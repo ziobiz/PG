@@ -133,6 +133,17 @@ public class PgAgencyCostPolicy {
     @Column(name = "fee_apm_wechat", precision = 5, scale = 2)
     private BigDecimal feeApmWechat = BigDecimal.ZERO;
 
+    /** 계약 원가 월 거래액 약정: CARD와 QR은 각각 추적한다. */
+    @Column(name="volume_card_mode", nullable=false, length=16) private String volumeCardMode = "UNUSED";
+    @Column(name="volume_card_amount", nullable=false, precision=21, scale=8) private BigDecimal volumeCardAmount = BigDecimal.ZERO;
+    @Column(name="volume_card_penalty_pct", nullable=false, precision=7, scale=4) private BigDecimal volumeCardPenaltyPct = BigDecimal.ZERO;
+    @Column(name="volume_card_penalty_fixed", nullable=false, precision=21, scale=8) private BigDecimal volumeCardPenaltyFixed = BigDecimal.ZERO;
+    @Column(name="volume_qr_mode", nullable=false, length=16) private String volumeQrMode = "UNUSED";
+    @Column(name="volume_qr_amount", nullable=false, precision=21, scale=8) private BigDecimal volumeQrAmount = BigDecimal.ZERO;
+    @Column(name="volume_qr_penalty_pct", nullable=false, precision=7, scale=4) private BigDecimal volumeQrPenaltyPct = BigDecimal.ZERO;
+    @Column(name="volume_qr_penalty_fixed", nullable=false, precision=21, scale=8) private BigDecimal volumeQrPenaltyFixed = BigDecimal.ZERO;
+    @Column(name="volume_exempt_months", columnDefinition="TEXT") private String volumeExemptMonths;
+
     @Column(name = "policy_remark", columnDefinition = "TEXT")
     private String policyRemark;
 
@@ -156,6 +167,32 @@ public class PgAgencyCostPolicy {
 
     @Column(name = "force_refund_settlement_mode", length = 16)
     private String forceRefundSettlementMode;
+
+    @Column(name = "pf_mode_auto_void", nullable = false, length = 16)
+    private String pfModeAutoVoid = "INACTIVE";
+    @Column(name = "pf_mode_email_void", nullable = false, length = 16)
+    private String pfModeEmailVoid = "INACTIVE";
+    @Column(name = "pf_mode_manual_void", nullable = false, length = 16)
+    private String pfModeManualVoid = "INACTIVE";
+    @Column(name = "pf_mode_auto_refund", nullable = false, length = 16)
+    private String pfModeAutoRefund = "INACTIVE";
+    @Column(name = "pf_mode_manual_refund", nullable = false, length = 16)
+    private String pfModeManualRefund = "INACTIVE";
+    @Column(name = "pf_mode_force_refund", nullable = false, length = 16)
+    private String pfModeForceRefund = "INACTIVE";
+    @Column(name = "pf_mode_same_day", nullable = false, length = 16)
+    private String pfModeSameDay = "INACTIVE";
+
+    @Column(name = "pf_void_start_min")
+    private Integer pfVoidStartMin;
+    @Column(name = "pf_void_end_min")
+    private Integer pfVoidEndMin;
+    @Column(name = "pf_refund_after_days")
+    private Integer pfRefundAfterDays;
+    @Column(name = "pf_force_after_days")
+    private Integer pfForceAfterDays;
+    @Column(name = "pf_refund_window_start_min")
+    private Integer pfRefundWindowStartMin;
 
     @Column(name = "extra_fee_1_name", length = 64)
     private String extraFee1Name;
@@ -300,6 +337,15 @@ public class PgAgencyCostPolicy {
     public void setFeeApmKakao(BigDecimal feeApmKakao) { this.feeApmKakao = feeApmKakao != null ? feeApmKakao : BigDecimal.ZERO; }
     public BigDecimal getFeeApmWechat() { return feeApmWechat; }
     public void setFeeApmWechat(BigDecimal feeApmWechat) { this.feeApmWechat = feeApmWechat != null ? feeApmWechat : BigDecimal.ZERO; }
+    public String getVolumeCardMode(){return volumeCardMode;} public void setVolumeCardMode(String v){volumeCardMode=v;}
+    public BigDecimal getVolumeCardAmount(){return volumeCardAmount;} public void setVolumeCardAmount(BigDecimal v){volumeCardAmount=v;}
+    public BigDecimal getVolumeCardPenaltyPct(){return volumeCardPenaltyPct;} public void setVolumeCardPenaltyPct(BigDecimal v){volumeCardPenaltyPct=v;}
+    public BigDecimal getVolumeCardPenaltyFixed(){return volumeCardPenaltyFixed;} public void setVolumeCardPenaltyFixed(BigDecimal v){volumeCardPenaltyFixed=v;}
+    public String getVolumeQrMode(){return volumeQrMode;} public void setVolumeQrMode(String v){volumeQrMode=v;}
+    public BigDecimal getVolumeQrAmount(){return volumeQrAmount;} public void setVolumeQrAmount(BigDecimal v){volumeQrAmount=v;}
+    public BigDecimal getVolumeQrPenaltyPct(){return volumeQrPenaltyPct;} public void setVolumeQrPenaltyPct(BigDecimal v){volumeQrPenaltyPct=v;}
+    public BigDecimal getVolumeQrPenaltyFixed(){return volumeQrPenaltyFixed;} public void setVolumeQrPenaltyFixed(BigDecimal v){volumeQrPenaltyFixed=v;}
+    public String getVolumeExemptMonths(){return volumeExemptMonths;} public void setVolumeExemptMonths(String v){volumeExemptMonths=v;}
     public String getPolicyRemark() { return policyRemark; }
     public void setPolicyRemark(String policyRemark) { this.policyRemark = policyRemark; }
     public BigDecimal getFee3dsRate() { return fee3dsRate; }
@@ -316,6 +362,30 @@ public class PgAgencyCostPolicy {
     public void setRefundSettlementMode(String refundSettlementMode) { this.refundSettlementMode = refundSettlementMode; }
     public String getForceRefundSettlementMode() { return forceRefundSettlementMode; }
     public void setForceRefundSettlementMode(String forceRefundSettlementMode) { this.forceRefundSettlementMode = forceRefundSettlementMode; }
+    public String getPfModeAutoVoid() { return pfModeAutoVoid; }
+    public void setPfModeAutoVoid(String pfModeAutoVoid) { this.pfModeAutoVoid = pfModeAutoVoid; }
+    public String getPfModeEmailVoid() { return pfModeEmailVoid; }
+    public void setPfModeEmailVoid(String pfModeEmailVoid) { this.pfModeEmailVoid = pfModeEmailVoid; }
+    public String getPfModeManualVoid() { return pfModeManualVoid; }
+    public void setPfModeManualVoid(String pfModeManualVoid) { this.pfModeManualVoid = pfModeManualVoid; }
+    public String getPfModeAutoRefund() { return pfModeAutoRefund; }
+    public void setPfModeAutoRefund(String pfModeAutoRefund) { this.pfModeAutoRefund = pfModeAutoRefund; }
+    public String getPfModeManualRefund() { return pfModeManualRefund; }
+    public void setPfModeManualRefund(String pfModeManualRefund) { this.pfModeManualRefund = pfModeManualRefund; }
+    public String getPfModeForceRefund() { return pfModeForceRefund; }
+    public void setPfModeForceRefund(String pfModeForceRefund) { this.pfModeForceRefund = pfModeForceRefund; }
+    public String getPfModeSameDay() { return pfModeSameDay; }
+    public void setPfModeSameDay(String pfModeSameDay) { this.pfModeSameDay = pfModeSameDay; }
+    public Integer getPfVoidStartMin() { return pfVoidStartMin; }
+    public void setPfVoidStartMin(Integer pfVoidStartMin) { this.pfVoidStartMin = pfVoidStartMin; }
+    public Integer getPfVoidEndMin() { return pfVoidEndMin; }
+    public void setPfVoidEndMin(Integer pfVoidEndMin) { this.pfVoidEndMin = pfVoidEndMin; }
+    public Integer getPfRefundAfterDays() { return pfRefundAfterDays; }
+    public void setPfRefundAfterDays(Integer pfRefundAfterDays) { this.pfRefundAfterDays = pfRefundAfterDays; }
+    public Integer getPfForceAfterDays() { return pfForceAfterDays; }
+    public void setPfForceAfterDays(Integer pfForceAfterDays) { this.pfForceAfterDays = pfForceAfterDays; }
+    public Integer getPfRefundWindowStartMin() { return pfRefundWindowStartMin; }
+    public void setPfRefundWindowStartMin(Integer pfRefundWindowStartMin) { this.pfRefundWindowStartMin = pfRefundWindowStartMin; }
     public String getExtraFee1Name() { return extraFee1Name; }
     public void setExtraFee1Name(String extraFee1Name) { this.extraFee1Name = extraFee1Name; }
     public String getExtraFee1Mode() { return extraFee1Mode; }

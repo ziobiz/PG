@@ -418,7 +418,8 @@ public class MerchantOutboundNotifyService {
             case "10", "00" -> "PAID";
             case "08" -> "PENDING";
             case "99", "F0" -> "FAILED";
-            case "30", "42" -> "REFUNDED";
+            case "40", "41", "21" -> "VOID";
+            case "30", "31", "42" -> "REFUNDED";
             default -> status.trim();
         };
     }
@@ -509,7 +510,10 @@ public class MerchantOutboundNotifyService {
             return false;
         }
         String u = st.trim();
-        return "08".equals(u) || "10".equals(u) || "20".equals(u) || "30".equals(u) || "99".equals(u);
+        /* 08대기·10성공·20/21수동무효·30/31/42환불·40/41무효·99실패 */
+        return "08".equals(u) || "10".equals(u) || "20".equals(u) || "21".equals(u)
+                || "30".equals(u) || "31".equals(u) || "40".equals(u) || "41".equals(u)
+                || "42".equals(u) || "99".equals(u);
     }
 
     private static boolean yn(String v) {

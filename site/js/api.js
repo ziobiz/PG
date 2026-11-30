@@ -1650,6 +1650,25 @@
     settlementUnpaidMng: function (params) {
       return get('/api/settlement/unpaidMng', params).then(function (r) { return r.data; });
     },
+    volumePenaltyList: function () {
+      return get('/api/volumeCommitment/penalties').then(function (r) {
+        var list = r.data || []; return { list: list, totalElements: list.length, page: 1, size: list.length, totalPages: 1 };
+      });
+    },
+    volumeCostList: function (params) {
+      return get('/api/volumeCommitment/costs', params || {}).then(function (r) {
+        var list = r.data || []; return { list: list, totalElements: list.length, page: 1, size: list.length, totalPages: 1 };
+      });
+    },
+    volumeCommitmentGet: function (merchantId) {
+      return get('/api/volumeCommitment/merchant/' + encodeURIComponent(merchantId || '')).then(function (r) { return r.data; });
+    },
+    volumeCommitmentSave: function (body) {
+      return post('/api/volumeCommitment/merchant/save', body || {}).then(function (r) { return r.data; });
+    },
+    volumeCostPay: function (id, amount) {
+      return post('/api/volumeCommitment/costs/' + encodeURIComponent(id) + '/pay', { amount: amount }).then(function (r) { return r.data; });
+    },
     settlementPayoutHoldList: function (params) {
       return get('/api/settlement/payoutHoldList', params).then(function (r) { return r.data; });
     },
