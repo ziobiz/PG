@@ -6,13 +6,88 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.52';
+  var CURRENT_LIVE = '8.55';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.55', kind: 'minor', date: '2026-12-02',
+      items: {
+        KO: [
+          '결제내역 VIEW SETTING·헬로에 ADMIN 전용 「외부취소」 열 추가(기본 OFF, 총본사 일반·하위 조직 미노출)',
+          '실행 시 1차 확인 → 사유 필수 입력 → 2차 최종 확인의 2단계 확인 후 무효(40) 동기화 및 NOTI 무효 통보'
+        ],
+        EN: [
+          'Added ADMIN-only "External cancel" column to Payment History VIEW SETTING/Hello (default OFF; hidden from non-ADMIN users)',
+          'Requires 2-step confirmation (1st confirm → required reason → 2nd final confirm) before syncing to Void (40) and notifying NOTI'
+        ],
+        JP: [
+          '決済履歴 VIEW SETTING・Hello に ADMIN専用の「KSNET外部取消同期」列を追加(既定OFF、ADMIN以外には非表示)',
+          '実行時は 1次確認 → 理由必須入力 → 2次最終確認の2段階確認後に無効(40)同期およびNOTI無効通知を実行'
+        ],
+        CH: [
+          '在支付明细 VIEW SETTING·Hello 中新增仅限 ADMIN 的「KSNET外部取消同步」列(默认关，非 ADMIN 不可见)',
+          '执行时需经过 1次确认 → 必填原因 → 2次最终确认的两步确认后，再执行作废(40)同步与 NOTI 通知'
+        ],
+        TH: [
+          'เพิ่มคอลัมน์เฉพาะ ADMIN "ซิงค์ยกเลิกภายนอก KSNET" ใน VIEW SETTING·Hello ของประวัติชำระเงิน (ปิดเป็นค่าเริ่ม ซ่อนจากผู้ใช้ที่ไม่ใช่ ADMIN)',
+          'ยืนยัน 2 ขั้นตอน (ยืนยันครั้งที่ 1 → กรอกเหตุผลจำเป็น → ยืนยันครั้งสุดท้าย) ก่อนซิงค์เป็นโมฆะ (40) และแจ้ง NOTI'
+        ]
+      }
+    },
+    {
+      version: '8.54', kind: 'minor', date: '2026-12-02',
+      items: {
+        KO: [
+          'KSNET 관리자에서 이미 취소된 거래를 ICOPAY에 동기화하는 무효 처리 추가(KSNET 취소 API 미호출, 가맹 통보·NOTI 무효 미러 포함, 관리자 전용)',
+          'NOTI 미러 전송 실패 시 최대 3회 재시도하고, 최종 실패를 오류 로그로 남김'
+        ],
+        EN: [
+          'Added KSNET external-cancel sync void: marks an already-cancelled KSNET transaction as void in ICOPAY without calling the KSNET cancel API (admin only; merchant notify and NOTI void mirror included)',
+          'NOTI mirror retries up to 3 times on failure and logs a final failure as an error'
+        ],
+        JP: [
+          'KSNET管理画面で既にキャンセル済みの取引をICOPAYへ同期する無効処理を追加(KSNETキャンセルAPIは呼ばない・管理者のみ・加盟店通知とNOTI無効ミラーを含む)',
+          'NOTIミラー送信失敗時は最大3回再試行し、最終失敗はエラーログに記録'
+        ],
+        CH: [
+          '新增KSNET外部取消同步作废：在ICOPAY中将已在KSNET取消的交易标记为作废，不调用KSNET取消API（仅管理员，含商户通知与NOTI作废镜像）',
+          'NOTI镜像发送失败时最多重试3次，最终失败记录为错误日志'
+        ],
+        TH: [
+          'เพิ่มการซิงค์โมฆะยกเลิกภายนอก KSNET: ทำเครื่องหมายธุรกรรมที่ยกเลิกใน KSNET แล้วเป็นโมฆะใน ICOPAY โดยไม่เรียก KSNET cancel API (เฉพาะผู้ดูแล รวมการแจ้งร้านค้าและมิเรอร์ NOTI)',
+          'มิเรอร์ NOTI ลองส่งใหม่สูงสุด 3 ครั้งเมื่อล้มเหลว และบันทึกความล้มเหลวสุดท้ายเป็นบันทึกข้อผิดพลาด'
+        ]
+      }
+    },
+    {
+      version: '8.53', kind: 'minor', date: '2026-12-02',
+      items: {
+        KO: [
+          'KSNET 후속조치(자동무효·자동환불·강제환불) 시 ICOPAY 상태 변경을 NOTI /noti/ksnet 으로 통보(취소 웹훅 없음 보완)',
+          'NOTI KSNET 취소 본문을 승인 오인 없이 무효·환불로 처리하고 노티거래내역 무효·환불 이력 기록·가맹 릴레이'
+        ],
+        EN: [
+          'KSNET follow-up (auto void/refund/force refund) mirrors the ICOPAY status change to NOTI /noti/ksnet (no KSNET cancel webhook)',
+          'NOTI treats KSNET cancel payloads as void/refund (not approval), logs void-refund history and relays to the merchant'
+        ],
+        JP: [
+          'KSNET後続処理(自動無効・自動返金・強制返金)でICOPAYの状態変更をNOTI /noti/ksnetへ通知(KSNETキャンセルWebhookなしを補完)',
+          'NOTIでKSNETキャンセルを承認と誤認せず無効・返金として処理し、通知履歴記録と加盟店リレー'
+        ],
+        CH: [
+          'KSNET后续处理（自动作废、自动退款、强制退款）时，将ICOPAY状态变更镜像至NOTI /noti/ksnet（无KSNET取消Webhook的补充）',
+          'NOTI将KSNET取消报文按作废/退款处理而非批准，记录作废退款历史并转发商户'
+        ],
+        TH: [
+          'KSNET follow-up (auto void/refund/force refund) มิเรอร์การเปลี่ยนสถานะ ICOPAY ไป NOTI /noti/ksnet (เติมช่องว่างที่ไม่มี webhook ยกเลิกจาก KSNET)',
+          'NOTI ประมวลผลข้อมูลยกเลิก KSNET เป็น void/refund (ไม่ใช่อนุมัติ) บันทึกประวัติและส่งต่อร้านค้า'
+        ]
+      }
+    },
     {
       version: '8.52', kind: 'minor', date: '2026-11-30',
       items: {

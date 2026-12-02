@@ -30,12 +30,14 @@
     /** 헬로 활성화 시 VIEW SETTING·그리드 토글 열 우선 순서(거래시간 등 고정열은 그 앞에 항상 표시) */
     viewSettingHelloPriorityKeys: [
       'chillTransactionId', 'trnId', 'orderNo', 'pgOrderNo', 'calcCycle', 'chillCustomer',
-      'currency', 'chillAmount', 'payCardNo', 'chillPaymentStatus', 'payActions'
+      'currency', 'chillAmount', 'payCardNo', 'chillPaymentStatus', 'payActions', 'ksnetSyncVoid'
     ],
     /** 총본사(ADMIN 포함) VIEW SETTING·헬로에만 노출 — 기본 OFF */
-    columnGuideDefaultOffKeys: ['pgOrderNo'],
+    columnGuideDefaultOffKeys: ['pgOrderNo', 'ksnetSyncVoid'],
     /** hqOnly 열 키 — 총본사·ADMIN 세션만 가이드·그리드에 포함 */
     hqOnlyColumnKeys: ['pgOrderNo'],
+    /** adminOnly 열 키 — ADMIN 세션만 가이드·그리드에 포함 (총본사 일반 사용자 미노출) */
+    adminOnlyColumnKeys: ['ksnetSyncVoid'],
     /**
      * 조직항목설정: 조직 유형별 허용 열 체크의 기본안(REGIONAL 은 런타임에서 전체 토글열로 확장).
      * 본사(REGIONAL)=전체, 총판(MASTER_DIST), 지사·대리점·영업점(BRANCH_GROUP), 가맹점(MERCHANT) 순으로 좁아집니다.
@@ -146,7 +148,8 @@
       { key: 'masterNm', label: '지사' },
       { key: 'branchNm', label: '대리점' },
       { key: 'payActions', label: '후속조치', gridType: 'payActions' },
-      { key: 'payRemark', label: '비고', gridType: 'payRemark' }
+      { key: 'payRemark', label: '비고', gridType: 'payRemark' },
+      { key: 'ksnetSyncVoid', label: '외부취소', columnGuideLabel: '외부취소', gridType: 'ksnetSyncVoid', adminOnly: true }
     ]
   };
 

@@ -150,6 +150,53 @@ public class KsnetApiClient {
     }
 
     /**
+     * 관리자 진단 — 대사 API 요청 본문 필드 조합을 여러 개 시험하고 각 응답 코드·메시지를 돌려준다.
+     * 명세 확인이 어려울 때만 사용. 응답의 자격증명·카드 원본은 포함하지 않는다.
+     */
+    public java.util.List<Map<String, Object>> probeTradeVariants(KsnetCredentials creds, String tid, String ord) {
+        java.util.List<Map<String, Object>> results = new java.util.ArrayList<>();
+        if (creds == null || creds.apiKey().isBlank()) {
+            return results;
+        }
+        String mid = creds.storeId();
+        String t = tid != null ? tid.trim() : "";
+        String o = ord != null ? ord.trim() : "";
+        java.util.LinkedHashMap<String, ObjectNode> cases = new java.util.LinkedHashMap<>();
+        cases.put("V1_min_orgTradeKey", bodyOf(mid, "orgTradeKeyType", "TID", "orgTradeKey", t));
+        cases.put("V2_min_orgTradeKey_USD", bodyOf(mid, "orgTradeKeyType", "TID", "orgTradeKey", t, "currencyType", "USD"));
+        cases.put("V3_tradeKey_only", bodyOf(mid, "tradeKeyType", "TID", "tradeKey", t));
+        cases.put("V4_tradeKey_USD", bodyOf(mid, "tradeKeyType", "TID", "tradeKey", t, "currencyType", "USD"));
+        cases.put("V5_both_keys_USD", bodyOf(mid, "orgTradeKeyType", "TID", "orgTradeKey", t,
+                "tradeKeyType", "TID", "tradeKey", t, "currencyType", "USD"));
+        cases.put("V6_min_payload", bodyOf(mid, "orgTradeKeyType", "TID", "orgTradeKey", t, "payload", ""));
+        cases.put("V7_min_KRW", bodyOf(mid, "orgTradeKeyType", "TID", "orgTradeKey", t, "currencyType", "KRW"));
+        if (!o.isBlank()) {
+            cases.put("V8_order_USD", bodyOf(mid, "orgTradeKeyType", "ORDER_NUMB", "orgTradeKey", o, "currencyType", "USD"));
+        }
+        for (Map.Entry<String, ObjectNode> e : cases.entrySet()) {
+            Map<String, Object> raw = exchange(creds.tradeUrl(), e.getValue(), "pgapi " + creds.apiKey());
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("variant", e.getKey());
+            row.put("httpStatus", raw.get("httpStatus"));
+            JsonNode json = raw.get("json") instanceof JsonNode jn ? jn : null;
+            row.put("code", text(json, "code"));
+            row.put("message", text(json, "message", "msg2", "msg1"));
+            row.put("json", json);
+            results.add(row);
+        }
+        return results;
+    }
+
+    private ObjectNode bodyOf(String mid, String... kv) {
+        ObjectNode n = objectMapper.createObjectNode();
+        n.put("mid", mid);
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            n.put(kv[i], kv[i + 1]);
+        }
+        return n;
+    }
+
+    /**
      * 승인 취소 — {@code POST /api/v1/card/cancel}, {@code Authorization: pgapi {apiKey}}.
      */
     public Map<String, Object> cancel(KsnetCredentials creds, String tid, String orderNo,
@@ -179,11 +226,23 @@ public class KsnetApiClient {
             return raw;
         }
         JsonNode json = raw.get("json") instanceof JsonNode jn ? jn : null;
+        /* KSNET 취소 응답(CardCancelResponse): 최상위 code=A0200(호출 성공) + data.respCode=0000(승인취소 완료).
+         * 최상위 code 로는 취소 성공을 판정할 수 없으므로 data.respCode 를 우선 본다. */
+        JsonNode data = json != null && json.get("data") != null && json.get("data").isObject()
+                ? json.get("data") : null;
+        String respCode = text(data, "respCode");
+        if (respCode.isEmpty()) {
+            respCode = text(json, "respCode");
+        }
+        boolean cancelled = respCode.isEmpty() ? isApproved(json) : "0000".equals(respCode);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("approved", isApproved(json));
-        out.put("message", text(json, "msg2", "msg1", "message", "resultMsg", "rmsg"));
-        out.put("code", text(json, "authyn", "resultCode", "rcode", "code", "status"));
+        out.put("approved", cancelled);
+        out.put("message", firstNonBlank(text(data, "respMessage"),
+                text(json, "respMessage", "msg2", "msg1", "message", "resultMsg", "rmsg")));
+        out.put("code", firstNonBlank(respCode, text(json, "code", "resultCode", "rcode", "status")));
+        out.put("cancelAmount", text(data, "cancelAmount"));
+        out.put("tid", firstNonBlank(text(data, "tid"), text(json, "tid")));
         out.put("json", json);
         return out;
     }

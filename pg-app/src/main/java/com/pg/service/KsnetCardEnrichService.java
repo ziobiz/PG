@@ -142,6 +142,23 @@ public class KsnetCardEnrichService {
         return Map.of("ok", false);
     }
 
+    /**
+     * 관리자 진단 — 저장된 KSNET 대사(거래조회) 자격으로 TID 단건 원문 응답을 받는다.
+     * 자격증명 자체는 응답에 포함하지 않는다.
+     */
+    public Map<String, Object> diagTradeRaw(String tid) {
+        if (tid == null || tid.isBlank()) {
+            return Map.of("ok", false, "message", "tid 가 필요합니다.");
+        }
+        KsnetCredentials creds = resolveCredentials().orElse(null);
+        if (creds == null) {
+            return Map.of("ok", false, "message", "KSNET 대사 자격증명(trade 사용 가능)이 없습니다.");
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>(ksnetApiClient.tradeInquire(creds, "TID", tid.trim()));
+        out.put("variants", ksnetApiClient.probeTradeVariants(creds, tid, null));
+        return out;
+    }
+
     public Optional<KsnetCredentials> resolveCredentials() {
         List<PgAgency> agencies = pgAgencyRepository.findAllByOrderByPgCdAsc();
         KsnetCredentials sandboxFallback = null;
