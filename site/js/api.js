@@ -2834,6 +2834,9 @@
     payAction: function (trnId, action, reason) {
       return post('/api/calc/payAction', { trnId: trnId, action: action, reason: reason || '' }).then(function (r) { return r.data; });
     },
+    ksnetSyncVoid: function (trnId, reason) {
+      return post('/api/admin/ksnet/sync-void', { trnId: trnId, reason: reason || '' }).then(function (r) { return r.data; });
+    },
     hqPermissionMng: function (params) {
       return get('/api/hq/permissionMng', params).then(function (r) { return r.data; });
     },

@@ -637,6 +637,7 @@ public class HqNotifyMappingService {
         keys.remove("_chk");
         keys.remove("payActions");
         keys.remove("commissionInlineActions");
+        keys.remove("ksnetSyncVoid");
         return keys;
     }
 
@@ -670,6 +671,7 @@ public class HqNotifyMappingService {
             if (catalog == null || !catalog.isObject()) {
                 catalog = buildDefaultIntegratedCatalog();
             }
+            ensureBuiltinAdminColumns(catalog);
             String title = catalog.path("displayTitle").asText("결제내역(기본)");
             out.put("pageUrl", norm);
             out.put("catalogId", catalog.path("catalogId").asText(DEFAULT_CATALOG_ID));
@@ -1291,7 +1293,35 @@ public class HqNotifyMappingService {
         }
         keys.remove("_chk");
         keys.remove("payActions");
+        keys.remove("ksnetSyncVoid");
         return keys;
+    }
+
+    /** ADMIN 전용 내장 열(외부취소): 저장된 카탈로그 사본에 없으면 기본 리소스에서 보충 (기존 열은 변경하지 않음) */
+    private static final Set<String> BUILTIN_ADMIN_ONLY_COLUMN_KEYS = Set.of("ksnetSyncVoid");
+
+    private void ensureBuiltinAdminColumns(JsonNode catalog) {
+        if (catalog == null || !catalog.isObject()) {
+            return;
+        }
+        JsonNode colsNode = catalog.get("columns");
+        if (!(colsNode instanceof ArrayNode cols)) {
+            return;
+        }
+        Set<String> have = new LinkedHashSet<>();
+        for (JsonNode c : cols) {
+            have.add(c.path("key").asText(""));
+        }
+        JsonNode def = buildDefaultIntegratedCatalog().get("columns");
+        if (def == null || !def.isArray()) {
+            return;
+        }
+        for (JsonNode d : def) {
+            String k = d.path("key").asText("");
+            if (BUILTIN_ADMIN_ONLY_COLUMN_KEYS.contains(k) && !have.contains(k)) {
+                cols.add(d.deepCopy());
+            }
+        }
     }
 
     private static Optional<String> bestCatalogKeyForParam(String pgField, Set<String> catalogKeys, Set<String> usedTargets) {

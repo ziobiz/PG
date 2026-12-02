@@ -10338,6 +10338,13 @@
         o.type = 'payRemark';
         o.key = 'payRemark';
       }
+      else if (c.gridType === 'ksnetSyncVoid') {
+        o.type = 'ksnetSyncVoid';
+        o.key = 'ksnetSyncVoid';
+        o.adminOnly = true;
+      }
+      if (c.hqOnly) o.hqOnly = true;
+      if (c.adminOnly) o.adminOnly = true;
       return o;
     });
     if (P.columnGuideFixedKeys && P.columnGuideFixedKeys.length) {
@@ -10511,6 +10518,13 @@
         o.type = 'payRemark';
         o.key = 'payRemark';
       }
+      else if (c.gridType === 'ksnetSyncVoid') {
+        o.type = 'ksnetSyncVoid';
+        o.key = 'ksnetSyncVoid';
+        o.adminOnly = true;
+      }
+      if (c.hqOnly) o.hqOnly = true;
+      if (c.adminOnly) o.adminOnly = true;
       return o;
     });
     if (P.columnGuideFixedKeys && P.columnGuideFixedKeys.length) {
@@ -10587,6 +10601,13 @@
         o.type = 'payRemark';
         o.key = 'payRemark';
       }
+      else if (c.gridType === 'ksnetSyncVoid') {
+        o.type = 'ksnetSyncVoid';
+        o.key = 'ksnetSyncVoid';
+        o.adminOnly = true;
+      }
+      if (c.hqOnly) o.hqOnly = true;
+      if (c.adminOnly) o.adminOnly = true;
       return o;
     });
     if (P.columnGuideFixedKeys && P.columnGuideFixedKeys.length) {

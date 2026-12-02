@@ -61,6 +61,7 @@ public class PayListActionService {
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
     private final PaysoNotiMirrorService paysoNotiMirrorService;
+    private final KsnetNotiMirrorService ksnetNotiMirrorService;
 
     public PayListActionService(PayFollowPolicyService payFollowPolicyService,
                                 PgTrnsctnRepository trnsctnRepository,
@@ -78,7 +79,8 @@ public class PayListActionService {
                                 OutcomeReasonWarmCoordinator outcomeReasonWarmCoordinator,
                                 MerchantOutboundNotifyService merchantOutboundNotifyService,
                                 TransactionReceiptEmailService transactionReceiptEmailService,
-                                PaysoNotiMirrorService paysoNotiMirrorService) {
+                                PaysoNotiMirrorService paysoNotiMirrorService,
+                                KsnetNotiMirrorService ksnetNotiMirrorService) {
         this.payFollowPolicyService = payFollowPolicyService;
         this.trnsctnRepository = trnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
@@ -96,6 +98,7 @@ public class PayListActionService {
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
         this.paysoNotiMirrorService = paysoNotiMirrorService;
+        this.ksnetNotiMirrorService = ksnetNotiMirrorService;
     }
 
     @Transactional
@@ -267,7 +270,7 @@ public class PayListActionService {
         if (action == PayFollowAction.MANUAL_VOID || action == PayFollowAction.MANUAL_REFUND) {
             jpayManualFollowUpNotifyService.sendAfterManualFollowUp(t, action, actor);
         }
-        if ((elementPay || payso) && (action == PayFollowAction.AUTO_REFUND || action == PayFollowAction.FORCE_REFUND
+        if ((elementPay || payso || ksnet) && (action == PayFollowAction.AUTO_REFUND || action == PayFollowAction.FORCE_REFUND
                 || action == PayFollowAction.AUTO_VOID)) {
             try {
                 merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, "PAY_FOLLOW");
@@ -275,13 +278,21 @@ public class PayListActionService {
                 org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
                         .warn("후속 환불 가맹 통보 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
             }
+            String mirrorKind = action == PayFollowAction.AUTO_VOID ? "VOID" : "REFUND";
             if (payso) {
                 try {
-                    String mirrorKind = action == PayFollowAction.AUTO_VOID ? "VOID" : "REFUND";
                     paysoNotiMirrorService.scheduleFollowUpMirrorAfterCommit(t, mirrorKind);
                 } catch (Exception e) {
                     org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
                             .warn("PAYSO NOTI 무효·환불 미러 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
+                }
+            }
+            if (ksnet) {
+                try {
+                    ksnetNotiMirrorService.scheduleFollowUpAfterCommit(t, mirrorKind);
+                } catch (Exception e) {
+                    org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
+                            .warn("KSNET NOTI 무효·환불 미러 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
                 }
             }
             try {

@@ -16,6 +16,42 @@
       TH: 'ไม่มีคำจำกัดความหน้าจอสำหรับ URL นี้'
     },
     '헬로': { EN: 'Hello', JP: 'Hello', CH: '提示', TH: 'Hello' },
+    '외부취소': {
+      EN: 'External cancel',
+      JP: '外部取消',
+      CH: '外部取消',
+      TH: 'ยกเลิกภายนอก'
+    },
+    '관리자 전용입니다.': {
+      EN: 'Administrators only.',
+      JP: '管理者専用です。',
+      CH: '仅限管理员使用。',
+      TH: 'สำหรับผู้ดูแลระบบเท่านั้น'
+    },
+    '[1차 확인] KSNET 관리자에서 이미 취소된 거래만 ICOPAY 상태를 무효(40)로 동기화합니다.\nKSNET 취소 API는 호출하지 않으며, NOTI에 무효 통보가 전송됩니다.\n\n거래번호: {0}\n주문번호: {1}\n\n계속하시겠습니까?': {
+      EN: '[Confirm 1/2] Sync ICOPAY status to Void (40) only for a transaction already cancelled in KSNET admin.\nThe KSNET cancel API will NOT be called, and a void notice will be sent to NOTI.\n\nTransaction ID: {0}\nOrder No.: {1}\n\nContinue?',
+      JP: '[1次確認] KSNET管理画面で既にキャンセル済みの取引のみ、ICOPAYのステータスを無効(40)に同期します。\nKSNETキャンセルAPIは呼び出さず、NOTIへ無効通知を送信します。\n\n取引番号: {0}\n注文番号: {1}\n\n続行しますか？',
+      CH: '[第1次确认] 仅针对已在 KSNET 后台取消的交易，将 ICOPAY 状态同步为作废(40)。\n不会调用 KSNET 取消 API，并会向 NOTI 发送作废通知。\n\n交易号: {0}\n订单号: {1}\n\n是否继续？',
+      TH: '[ยืนยันครั้งที่ 1/2] ซิงค์สถานะ ICOPAY เป็นโมฆะ (40) เฉพาะรายการที่ยกเลิกในระบบ KSNET แล้วเท่านั้น\nจะไม่เรียก API ยกเลิกของ KSNET และจะส่งแจ้งเตือนโมฆะไปยัง NOTI\n\nเลขธุรกรรม: {0}\nเลขคำสั่งซื้อ: {1}\n\nดำเนินการต่อหรือไม่?'
+    },
+    '외부취소 사유를 입력하세요 (필수).': {
+      EN: 'Enter the reason for external cancel (required).',
+      JP: '外部取消の理由を入力してください（必須）。',
+      CH: '请输入外部取消原因（必填）。',
+      TH: 'กรุณากรอกเหตุผลการยกเลิกภายนอก (จำเป็น)'
+    },
+    '처리 사유를 입력해야 실행할 수 있습니다.': {
+      EN: 'A reason is required to proceed.',
+      JP: '処理理由を入力しないと実行できません。',
+      CH: '必须输入处理原因才能执行。',
+      TH: 'ต้องระบุเหตุผลก่อนดำเนินการ'
+    },
+    '[2차 최종 확인] 아래 내용으로 무효(40) 동기화를 실행합니다.\n실행 후에는 되돌릴 수 없습니다.\n\n거래번호: {0}\n주문번호: {1}\n사유: {2}\n\n정말 실행하시겠습니까?': {
+      EN: '[Final Confirm 2/2] Execute Void (40) sync with the details below.\nThis action cannot be undone.\n\nTransaction ID: {0}\nOrder No.: {1}\nReason: {2}\n\nProceed?',
+      JP: '[2次最終確認] 以下の内容で無効(40)同期を実行します。\n実行後は元に戻せません。\n\n取引番号: {0}\n注文番号: {1}\n理由: {2}\n\n本当に実行しますか？',
+      CH: '[第2次最终确认] 将按以下内容执行作废(40)同步。\n执行后无法撤销。\n\n交易号: {0}\n订单号: {1}\n原因: {2}\n\n确定执行吗？',
+      TH: '[ยืนยันครั้งสุดท้าย 2/2] ดำเนินการซิงค์สถานะโมฆะ (40) ตามรายละเอียดด้านล่าง\nไม่สามารถยกเลิกได้หลังดำเนินการ\n\nเลขธุรกรรม: {0}\nเลขคำสั่งซื้อ: {1}\nเหตุผล: {2}\n\nยืนยันดำเนินการหรือไม่?'
+    },
     'PG사': { EN: 'Payment agency', JP: '決済代行', CH: '支付代理', TH: 'ตัวแทนรับชำระ' },
     '결제대행사': {
       EN: 'Payment processor',

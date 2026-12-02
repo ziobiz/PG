@@ -73,6 +73,7 @@
     { "key": "masterNm", "label": "지사", "visible": true, "order": 55 },
     { "key": "branchNm", "label": "대리점", "visible": true, "order": 56 },
     { "key": "payActions", "label": "후속조치", "visible": true, "order": 57 },
-    { "key": "payRemark", "label": "비고", "visible": true, "order": 58 }
+    { "key": "payRemark", "label": "비고", "visible": true, "order": 58 },
+    { "key": "ksnetSyncVoid", "label": "외부취소", "columnGuideLabel": "외부취소", "visible": true, "order": 59, "adminOnly": true }
   ]
 }

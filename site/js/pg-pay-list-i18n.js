@@ -1491,6 +1491,13 @@
       CH: '订单号(PG)',
       TH: 'เลขคำสั่ง(PG)'
     },
+    ksnetSyncVoid: {
+      KO: '외부취소',
+      EN: 'External cancel',
+      JP: '外部取消',
+      CH: '外部取消',
+      TH: 'ยกเลิกภายนอก'
+    },
     instalMonth: { EN: 'Installment', JP: '分割回数', CH: '分期月数', TH: 'งวดผ่อน' },
     payMethod: { EN: 'Pay method', JP: '決済手段', CH: '支付方式', TH: 'วิธีชำระ' },
     corpNm: { EN: 'Corporate name', JP: '法人名', CH: '法人名称', TH: 'ชื่อนิติบุคคล' },

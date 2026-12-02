@@ -5684,6 +5684,11 @@
     return String(u.orgLevel != null ? u.orgLevel : '').toUpperCase() === 'HEADQUARTERS';
   }
 
+  function isAdminOnlySessionUser() {
+    var u = getSessionUser();
+    return !!(u && String(u.role || '').toUpperCase() === 'ADMIN');
+  }
+
   function isMenuAllowedForCurrentUser(url) {
     var urlPath = String(url || '').split('?')[0];
     if (pgIsHubUrlPath(urlPath)) return pgHubMenuAllowed(urlPath);
@@ -13272,10 +13277,14 @@
     var hqOnlyOk = typeof isHeadquartersSessionUser === 'function' && isHeadquartersSessionUser();
     var hqOnlyKeySet = {};
     (cfg.hqOnlyColumnKeys || []).forEach(function (k) { if (k) hqOnlyKeySet[k] = true; });
+    var adminOnlyOk = typeof isAdminOnlySessionUser === 'function' && isAdminOnlySessionUser();
+    var adminOnlyKeySet = {};
+    (cfg.adminOnlyColumnKeys || []).forEach(function (k) { if (k) adminOnlyKeySet[k] = true; });
     var cols = cfg.columns.filter(function (c) {
       if (!c || hiddenSet[c.key]) return false;
       if (c.type === 'checkbox' || c.type === 'accountAccessActions' || c.type === 'accountAccessDelete' || c.type === 'userResetPassword' || c.type === 'userDelete' || c.type === 'payoutHoldReleaseBtn' || c.type === 'inactiveCardRelease' || c.type === 'inactiveCardEdit') return false;
       if ((c.hqOnly || hqOnlyKeySet[c.key]) && !hqOnlyOk) return false;
+      if ((c.adminOnly || adminOnlyKeySet[c.key]) && !adminOnlyOk) return false;
       return fixedKeys.indexOf(c.key) === -1 && !tailSet[c.key];
     });
     var html = cols.map(function (c) {
@@ -18210,11 +18219,17 @@
       var hqOnlyOkGrid = typeof isHeadquartersSessionUser === 'function' && isHeadquartersSessionUser();
       var hqOnlyKeySetGrid = {};
       ((cfg && cfg.hqOnlyColumnKeys) || []).forEach(function (hk) { if (hk) hqOnlyKeySetGrid[hk] = true; });
+      var adminOnlyOkGrid = typeof isAdminOnlySessionUser === 'function' && isAdminOnlySessionUser();
+      var adminOnlyKeySetGrid = {};
+      ((cfg && cfg.adminOnlyColumnKeys) || []).forEach(function (ak) { if (ak) adminOnlyKeySetGrid[ak] = true; });
       var middleCols = allCols.filter(function (c) {
         var k = gridColumnGuideKey(c);
         if (!k || headSet[k] || tailSet[k]) return false;
         if ((c && c.hqOnly) || hqOnlyKeySetGrid[k]) {
           if (!hqOnlyOkGrid) return false;
+        }
+        if ((c && c.adminOnly) || adminOnlyKeySetGrid[k]) {
+          if (!adminOnlyOkGrid) return false;
         }
         return true;
       });
@@ -20856,6 +20871,26 @@
                     '</td>';
                 } else {
                   html += '<td class="text-muted text-center small pay-remark-cell">—</td>';
+                }
+              } else if (c.type === 'ksnetSyncVoid') {
+                var ksAdminOk = typeof isAdminOnlySessionUser === 'function' && isAdminOnlySessionUser();
+                var ksPgStr = String(row.pgCd || row.pgNm || row.van || row.routeNo || '').toUpperCase();
+                var ksIsKsnet = ksPgStr.indexOf('KSNET') !== -1;
+                var ksStatusCode = row.status != null ? String(row.status).trim() : '';
+                var ksStatusLabel = String(row.chillPaymentStatus || '').trim();
+                var ksIsPaid = ksStatusCode === '10' || (!ksStatusCode && (ksStatusLabel === '성공' || ksStatusLabel.toUpperCase() === 'PAID'));
+                var ksSettled = String(row.settledYn || '').trim().toUpperCase() === 'Y';
+                var ksTrn = String(row.trnId || row.paySeq || '').trim();
+                var ksOrd = String(row.orderNo || '').trim();
+                if (ksAdminOk && ksIsKsnet && ksIsPaid && !ksSettled && ksTrn) {
+                  var esKsTrn = ksTrn.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                  var esKsOrd = ksOrd.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                  var ksBtnLab = typeof pgAdminUiT === 'function' ? pgAdminUiT('외부취소') : '외부취소';
+                  html += '<td class="small text-center pay-ksnet-sync-cell">' +
+                    '<button type="button" class="pay-follow pay-follow-pill pay-follow-pill--manual" data-act="KSNET_SYNC_VOID" data-trn="' + esKsTrn + '" data-order="' + esKsOrd + '" data-pg-ui-t="외부취소">' + pgAdminEscHtml(ksBtnLab) + '</button>' +
+                    '</td>';
+                } else {
+                  html += '<td class="text-muted text-center small pay-ksnet-sync-cell">—</td>';
                 }
               } else if (url === '/ops/inactiveCard' && c.key === 'activeYn') {
                 var icYnOn = String(row.activeYn || '').toUpperCase() === 'Y';
@@ -38898,6 +38933,31 @@
         var trn = btn.getAttribute('data-trn') || '';
         var act = btn.getAttribute('data-act') || '';
         if (!trn || !act) return;
+        if (act === 'KSNET_SYNC_VOID') {
+          if (!(typeof isAdminOnlySessionUser === 'function' && isAdminOnlySessionUser())) {
+            alert(pgAdminUiT('관리자 전용입니다.'));
+            return;
+          }
+          var ksOrdNo = btn.getAttribute('data-order') || '';
+          var ksConfirm1 = pgAdminUiTFmtN('[1차 확인] KSNET 관리자에서 이미 취소된 거래만 ICOPAY 상태를 무효(40)로 동기화합니다.\nKSNET 취소 API는 호출하지 않으며, NOTI에 무효 통보가 전송됩니다.\n\n거래번호: {0}\n주문번호: {1}\n\n계속하시겠습니까?', [trn, ksOrdNo || '-']);
+          if (!window.confirm(ksConfirm1)) return;
+          var ksReason = window.prompt(pgAdminUiT('외부취소 사유를 입력하세요 (필수).'), '');
+          if (ksReason === null) return;
+          ksReason = String(ksReason).trim();
+          if (!ksReason) {
+            alert(pgAdminUiT('처리 사유를 입력해야 실행할 수 있습니다.'));
+            return;
+          }
+          var ksConfirm2 = pgAdminUiTFmtN('[2차 최종 확인] 아래 내용으로 무효(40) 동기화를 실행합니다.\n실행 후에는 되돌릴 수 없습니다.\n\n거래번호: {0}\n주문번호: {1}\n사유: {2}\n\n정말 실행하시겠습니까?', [trn, ksOrdNo || '-', ksReason]);
+          if (!window.confirm(ksConfirm2)) return;
+          var dimmKs = document.getElementById('dimm');
+          if (dimmKs) dimmKs.style.display = 'flex';
+          window.PG_API.ksnetSyncVoid(trn, ksReason).then(function (res) {
+            alert((res && res.message) ? res.message : pgAdminUiT('처리되었습니다.'));
+            if (typeof doSearch === 'function') doSearch(pane, tabId, parseInt(pane.getAttribute('data-last-page') || '1', 10) || 1);
+          }).catch(function (err) { alert(pgErrMsg(err, '실패')); }).finally(function () { if (dimmKs) dimmKs.style.display = 'none'; });
+          return;
+        }
         var followConfirm;
         if (btn.getAttribute('data-pg-manual-reflect') === '1'
             || act === 'MANUAL_VOID' || act === 'MANUAL_REFUND'
