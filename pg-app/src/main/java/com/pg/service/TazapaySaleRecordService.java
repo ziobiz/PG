@@ -94,7 +94,7 @@ public class TazapaySaleRecordService {
                 t.setChillTransactionId(trimTo(payinId, 64));
             }
             if (saleBody != null) {
-                IcopayPgOrderRef.ensureAndApply(t, IcopayPgOrderRef.Profile.ALNUM_50, saleBody);
+                IcopayPgOrderRef.ensureAndApply(t, IcopayPgOrderRef.Profile.DIGITS_12, saleBody);
             }
             if (txnOrigin != null && !txnOrigin.isBlank()) {
                 t.setOrigin(txnOrigin);
@@ -105,7 +105,20 @@ public class TazapaySaleRecordService {
             if (shopperDisplayCurrency != null && !shopperDisplayCurrency.isBlank()) {
                 t.setDisplayCurType(shopperDisplayCurrency.trim().toUpperCase());
             }
-            t.setPaymentChannel("CARD");
+            String channel = "CARD";
+            if (saleBody != null) {
+                Object pm = saleBody.get("paymentMethod");
+                if (pm == null) {
+                    pm = saleBody.get("payMethod");
+                }
+                if (pm != null) {
+                    String key = TazapayPaymentMethodCatalog.normalizeKey(String.valueOf(pm));
+                    if (TazapayPaymentMethodCatalog.isApm(key)) {
+                        channel = key;
+                    }
+                }
+            }
+            t.setPaymentChannel(channel);
             if (saleBody != null && !saleBody.isEmpty()) {
                 UrlPaySaleTxnFieldApplier.apply(t, saleBody);
                 UrlPaySaleTxnFieldApplier.ensureUrlWebDevice(t, txnOrigin);

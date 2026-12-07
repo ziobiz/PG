@@ -6,13 +6,123 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.55';
+  var CURRENT_LIVE = '8.59';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.59', kind: 'minor', date: '2026-12-07',
+      items: {
+        KO: [
+          'tp(Tazapay) 가맹별 결제수단 분리: 카드만·간편결제만·카카오만 등 (본사 허용 ∩ 가맹 tp수단)',
+          '업체관리 → 결제대행사 설정 행에 「tp수단」 컬럼 · 빈값=본사설정 따름'
+        ],
+        EN: [
+          'Per-merchant tp (Tazapay) method scope: card-only, wallets-only, Kakao-only, etc. (HQ ∩ merchant)',
+          'Merchant PG binding table adds "tp methods" column; blank = Follow HQ'
+        ],
+        JP: [
+          '加盟別tp(Tazapay)決済手段分離: カードのみ・ウォレットのみ・カカオのみ等(本社∩加盟)',
+          '加盟決済代行設定に「tp手段」列。空=本社設定に従う'
+        ],
+        CH: [
+          '按商户拆分 tp(Tazapay) 支付方式：仅卡、仅钱包、仅 Kakao 等（总部∩商户）',
+          '商户结算机构绑定表新增「tp方式」列；空=跟随总部'
+        ],
+        TH: [
+          'แยกวิธีชำระ tp(Tazapay) ต่อร้าน: บัตรอย่างเดียว / วอลเล็ตอย่างเดียว / Kakao เท่านั้น (HQ ∩ ร้าน)',
+          'ตารางผูก PG ของร้านมีคอลัมน์ 「tp methods」 ว่าง=ตาม HQ'
+        ]
+      }
+    },
+    {
+      version: '8.58', kind: 'minor', date: '2026-12-07',
+      items: {
+        KO: [
+          'Tazapay 한국 간편결제(APM) 연동: 카카오페이·네이버페이·페이코·삼성페이(토스 제외)',
+          '가맹 통합 checkout prepare에 paymentMethods 노출 · 결제창 수단 선택 후 APM은 리다이렉트',
+          '본사 결제로직설정에 Tazapay 결제방식 ON/OFF · 가맹·구매자에는 ICOPAY 중립 유지'
+        ],
+        EN: [
+          'Tazapay Korea APM: Kakao Pay, Naver Pay, PAYCO, Samsung Pay (Toss excluded)',
+          'Merchant unified checkout prepare exposes paymentMethods; APM uses redirect after method pick',
+          'HQ payment orchestration toggles Tazapay methods; merchants/buyers still see ICOPAY only'
+        ],
+        JP: [
+          'Tazapay韓国APM連携: カカオペイ・ネイバーペイ・PAYCO・サムスンペイ(トス除外)',
+          '加盟統一checkout prepareにpaymentMethods公開・APMは手段選択後リダイレクト',
+          '本社決済ロジック設定でTazapay手段ON/OFF・加盟・購入者はICOPAY中立維持'
+        ],
+        CH: [
+          'Tazapay 韩国 APM：Kakao Pay、Naver Pay、PAYCO、Samsung Pay（不含 Toss）',
+          '商户统一 checkout prepare 返回 paymentMethods；APM 选手段后跳转',
+          '总部支付编排可开关 Tazapay 方式；对商户/买家仍仅展示 ICOPAY'
+        ],
+        TH: [
+          'Tazapay APM เกาหลี: Kakao Pay, Naver Pay, PAYCO, Samsung Pay (ไม่รวม Toss)',
+          'prepare ของ checkout รวมร้านแสดง paymentMethods · APM รีไดเรกต์หลังเลือกวิธี',
+          'ตั้งค่า HQ เปิด/ปิดวิธี Tazapay · ร้าน/ผู้ซื้อยังเห็นเฉพาะ ICOPAY'
+        ]
+      }
+    },
+    {
+      version: '8.57', kind: 'minor', date: '2026-12-03',
+      items: {
+        KO: [
+          '결제내역 검색 시 세부 결제대행사(KSNET USDP, PAYSO JPDP 등) 선택 시 해당 결제대행사 거래만 조회(목록 표시는 기존 대표명 유지)',
+          '과거 거래에도 실제 결제대행사 코드(pg_cd) 1회 보정 적용',
+          '결제대행사 설정 저장 시 앞 4자+*****+뒤 4자 마스킹 문자열 원문 저장 차단 보강'
+        ],
+        EN: [
+          'Payment History search now filters accurately by specific PG agency code (e.g. KSNET USDP, PAYSO JPDP) while keeping the display column as the base vendor name',
+          'Backfilled historical transactions with resolved pg_cd for granular search',
+          'Hardened PG agency save guard to block first-4+*****+last-4 masked strings from overwriting raw keys'
+        ],
+        JP: [
+          '決済履歴検索で個別決済代行コード（KSNET USDP、PAYSO JPDP等）指定時に該当取引のみ抽出（一覧表示は代表名を維持）',
+          '過去取引にも実績決済代行コード（pg_cd）を1回補正適用',
+          '決済代行設定保存時、先頭4+*****+末尾4マスク文字列の誤保存防止を補強'
+        ],
+        CH: [
+          '支付明细按细分结算机构（如 KSNET USDP、PAYSO JPDP）筛选时仅返回对应机构交易（列表仍显示代表名称）',
+          '为历史交易一次性回填实际结算机构代码（pg_cd）以支持细分查询',
+          '加强结算机构保存校验，防止前4+*****+后4掩码覆盖原始密钥'
+        ],
+        TH: [
+          'การค้นหาประวัติชำระเงินกรองตามรหัสผู้ให้บริการย่อย (เช่น KSNET USDP, PAYSO JPDP) ได้แม่นยำขึ้น โดยคงชื่อหลักในคอลัมน์แสดงผล',
+          'เติมรหัส pg_cd ให้รายการย้อนหลังเพื่อให้ค้นหาแบบละเอียดได้',
+          'เสริมการป้องกันไม่ให้ค่ามาสก์ 4 ตัวแรก+*****+4 ตัวท้าย ถูกบันทึกทับคีย์จริง'
+        ]
+      }
+    },
+    {
+      version: '8.56', kind: 'minor', date: '2026-12-03',
+      items: {
+        KO: [
+          '결제대행사 API Key·MD5 등 키 표시를 앞 4자 + ***** + 뒤 4자로 변경(구분 용이, 원문 미노출)',
+          '키가 짧은 경우 노출 글자 수를 키 길이의 1/4 이하로 자동 제한'
+        ],
+        EN: [
+          'PG agency API Key/MD5 display changed to first 4 + ***** + last 4 characters (easier to tell apart; raw value still hidden)',
+          'For short keys, visible characters are automatically limited to 1/4 of the key length'
+        ],
+        JP: [
+          '決済代行会社のAPI Key・MD5等の表示を先頭4文字+*****+末尾4文字に変更(区別しやすく、原文は非表示)',
+          '短いキーは表示文字数をキー長の1/4以下に自動制限'
+        ],
+        CH: [
+          '结算机构 API Key/MD5 等显示改为前4位+*****+后4位（便于区分，原文仍不显示）',
+          '密钥较短时，显示位数自动限制为密钥长度的 1/4 以内'
+        ],
+        TH: [
+          'การแสดง API Key/MD5 ของผู้ให้บริการชำระเงินเปลี่ยนเป็น 4 ตัวแรก + ***** + 4 ตัวท้าย (แยกแยะได้ง่าย, ค่าจริงยังซ่อนอยู่)',
+          'สำหรับคีย์สั้น จำนวนตัวอักษรที่แสดงจะถูกจำกัดอัตโนมัติไม่เกิน 1/4 ของความยาวคีย์'
+        ]
+      }
+    },
     {
       version: '8.55', kind: 'minor', date: '2026-12-02',
       items: {

@@ -90,6 +90,12 @@ public class PaysoSaleRecordService {
                 return;
             }
             t.setVan(PgVendor.PAYSO);
+            if (saleBody != null) {
+                Object rpc = saleBody.get("_icopayResolvedPgCd");
+                if (rpc != null && !String.valueOf(rpc).isBlank()) {
+                    t.setPgCd(trimTo(String.valueOf(rpc).trim(), 40));
+                }
+            }
             t.setStatus("08");
             if (amount != null) {
                 t.setAmtKrw(amount);

@@ -87,6 +87,12 @@ public class KsnetSaleRecordService {
                 return;
             }
             t.setVan(PgVendor.KSNET);
+            if (saleBody != null) {
+                Object rpc = saleBody.get("_icopayResolvedPgCd");
+                if (rpc != null && !String.valueOf(rpc).isBlank()) {
+                    t.setPgCd(truncate(String.valueOf(rpc).trim(), 40));
+                }
+            }
             t.setStatus(ST_PENDING);
             t.setOrderNo(on);
             if (t.getPayNo() == null || t.getPayNo().isBlank()

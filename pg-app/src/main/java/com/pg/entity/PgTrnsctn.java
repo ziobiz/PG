@@ -43,6 +43,10 @@ public class PgTrnsctn {
     @Column(name = "van", length = 10)
     private String van;
 
+    /** 실제 결제에 사용된 결제대행사 설정 코드(tb_pg_agency.pg_cd, 예: KSNET USDP, PAYSO JPDP). 세분 검색용. */
+    @Column(name = "pg_cd", length = 40)
+    private String pgCd;
+
     /** null·CHILL(동기화), NOTI(전산노티), URL(칠페이 URL 결제), CHATBOT(EFO 웹챗봇·동일 칠페이 API) */
     @Column(name = "origin", length = 20)
     private String origin;
@@ -205,6 +209,8 @@ public class PgTrnsctn {
     public void setApprovalNo(String approvalNo) { this.approvalNo = approvalNo; }
     public String getVan() { return van; }
     public void setVan(String van) { this.van = van; }
+    public String getPgCd() { return pgCd; }
+    public void setPgCd(String pgCd) { this.pgCd = pgCd; }
     public String getOrigin() { return origin; }
     public void setOrigin(String origin) { this.origin = origin; }
     public String getNotifyChannelType() { return notifyChannelType; }

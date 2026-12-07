@@ -420,11 +420,15 @@ public class PaysoPaymentService {
         String postbackUrl = "-";
 
         /* pending with short reference in pay_no until Payso transactionId returns */
+        Map<String, Object> recordBody = body != null ? new LinkedHashMap<>(body) : new LinkedHashMap<>();
+        if (opPg != null && !opPg.isBlank()) {
+            recordBody.put("_icopayResolvedPgCd", opPg.trim());
+        }
         paysoSaleRecordService.recordOrTouchPending(
                 orgUnitId, orderNo, charge.pgAmount(), charge.settlementCurrency(),
                 str(body, "productName", "item"), referenceNo, origin,
                 charge.shopperDisplayAmount(), charge.shopperDisplayCurrency(),
-                buyerName, buyerEmail, buyerTel, body);
+                buyerName, buyerEmail, buyerTel, recordBody);
 
         String firstName = str(body, "payFirstname", "firstName", "firstname");
         String lastName = str(body, "payLastname", "lastName", "lastname");

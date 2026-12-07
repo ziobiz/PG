@@ -620,5 +620,63 @@ public class KsnetApiClient {
         }
         return usd.movePointRight(3).setScale(0, java.math.RoundingMode.HALF_UP).toPlainString();
     }
+
+    /**
+     * 거래내역 대사 WebAPI ({@code PGLST}) — 익일 03:00 KST 이후 생성.
+     * {@code GET https://pgims.ksnet.co.kr/payinfo/TradDataSvlt.do?target_date=YYYYMMDD&file_sele=PGLST}
+     * 헤더: {@code Authorization: PGK{storeId}{reconPassword}} (공백 없음), 응답 인코딩 EUC-KR.
+     */
+    public Map<String, Object> fetchReconPglst(KsnetCredentials creds, LocalDate targetDate) {
+        if (creds == null || !creds.isUsable() || !creds.hasReconPassword()) {
+            return err("KSNET_RECON_CRED", "KSNET storeid 또는 대사 비밀번호가 없습니다.");
+        }
+        if (targetDate == null) {
+            return err("KSNET_RECON_DATE", "조회 일자가 필요합니다.");
+        }
+        String ymd = targetDate.format(DateTimeFormatter.BASIC_ISO_DATE);
+        String base = creds.sandbox()
+                ? "https://pgimstest.ksnet.co.kr/payinfo/TradDataSvlt.do"
+                : "https://pgims.ksnet.co.kr/payinfo/TradDataSvlt.do";
+        String url = base + "?target_date=" + ymd + "&file_sele=PGLST";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Authorization", "PGK" + creds.storeId().trim() + creds.reconPassword().trim());
+        try {
+            ResponseEntity<byte[]> resp = restTemplate.exchange(
+                    url, HttpMethod.GET, new HttpEntity<>(headers), byte[].class);
+            byte[] rawBytes = resp.getBody();
+            String bodyText = rawBytes != null
+                    ? new String(rawBytes, java.nio.charset.Charset.forName("EUC-KR"))
+                    : "";
+            JsonNode root = objectMapper.readTree(bodyText);
+            String respStatus = root.path("resp_status").asText("");
+            String respMsg = root.path("resp_msg").asText("");
+            int dataCnt = root.path("data_cnt").asInt(0);
+            if (!"success".equalsIgnoreCase(respStatus)) {
+                return err("KSNET_RECON_ERR", respMsg.isBlank() ? respStatus : respMsg);
+            }
+            java.util.List<Map<String, String>> rows = new java.util.ArrayList<>();
+            JsonNode arr = root.path("data");
+            if (arr.isArray()) {
+                for (JsonNode item : arr) {
+                    if (item == null || !item.isObject()) {
+                        continue;
+                    }
+                    Map<String, String> row = new LinkedHashMap<>();
+                    item.fields().forEachRemaining(e -> row.put(e.getKey(), e.getValue().asText("")));
+                    rows.add(row);
+                }
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", true);
+            out.put("status", respStatus);
+            out.put("message", respMsg);
+            out.put("dataCnt", dataCnt);
+            out.put("rows", rows);
+            return out;
+        } catch (Exception e) {
+            log.warn("KSNET PGLST recon fetch failed date={}: {}", ymd, e.getMessage());
+            return err("KSNET_RECON_HTTP", e.getMessage() != null ? e.getMessage() : "KSNET 대사 조회 실패");
+        }
+    }
 }
 

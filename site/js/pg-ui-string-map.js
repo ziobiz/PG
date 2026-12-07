@@ -4113,6 +4113,21 @@ M['검수관리']={EN:'Inspection management',JP:'検収管理',CH:'检收管理
   M['리스크']={EN:'Risk',JP:'リスク',CH:'风险',TH:'ความเสี่ยง'};
   M['결제 라우팅']={EN:'Payment routing',JP:'決済ルーティング',CH:'支付路由',TH:'เส้นทางชำระเงิน'};
   M['엑심베이 결제방식']={EN:'Eximbay payment methods',JP:'Eximbay決済手段',CH:'Eximbay 支付方式',TH:'วิธีชำระ Eximbay'};
+  M['Tazapay 결제방식']={EN:'Tazapay payment methods',JP:'Tazapay決済手段',CH:'Tazapay 支付方式',TH:'วิธีชำระ Tazapay'};
+  M['tp수단']={EN:'tp methods',JP:'tp手段',CH:'tp方式',TH:'วิธี tp'};
+  M['신용카드만']={EN:'Card only',JP:'カードのみ',CH:'仅信用卡',TH:'บัตรเท่านั้น'};
+  M['간편결제만(카드제외)']={EN:'Wallets only (no card)',JP:'ウォレットのみ(カード除外)',CH:'仅钱包(不含卡)',TH:'วอลเล็ตเท่านั้น(ไม่มีบัตร)'};
+  M['카카오+네이버']={EN:'Kakao+Naver',JP:'カカオ+ネイバー',CH:'Kakao+Naver',TH:'Kakao+Naver'};
+  M['카드+카카오']={EN:'Card+Kakao',JP:'カード+カカオ',CH:'卡+Kakao',TH:'บัตร+Kakao'};
+  M['카드+간편전체']={EN:'Card+all wallets',JP:'カード+全ウォレット',CH:'卡+全部钱包',TH:'บัตร+วอลเล็ตทั้งหมด'};
+  M['카카오페이']={EN:'Kakao Pay',JP:'カカオペイ',CH:'Kakao Pay',TH:'Kakao Pay'};
+  M['네이버페이']={EN:'Naver Pay',JP:'ネイバーペイ',CH:'Naver Pay',TH:'Naver Pay'};
+  M['페이코']={EN:'PAYCO',JP:'PAYCO',CH:'PAYCO',TH:'PAYCO'};
+  M['삼성페이']={EN:'Samsung Pay',JP:'サムスンペイ',CH:'Samsung Pay',TH:'Samsung Pay'};
+  M['본사 허용 ∩ 이 값. 빈값=본사설정 따름']={EN:'HQ allowlist ∩ this value. Blank=Follow HQ',JP:'本社許可∩この値。空=本社設定に従う',CH:'总部允许∩此值。空=跟随总部',TH:'รายการ HQ ∩ ค่านี้ ว่าง=ตาม HQ'};
+  M['본사 허용 ∩ 이 값. 빈값=본사설정 따름. APM=카드제외 간편결제']={EN:'HQ allowlist ∩ this. Blank=Follow HQ. APM=wallets only',JP:'本社許可∩この値。空=本社に従う。APM=カード除外ウォレット',CH:'总部允许∩此值。空=跟随总部。APM=仅钱包',TH:'รายการ HQ ∩ ค่านี้ ว่าง=ตาม HQ APM=วอลเล็ตเท่านั้น'};
+  M['tp(Tazapay) 행에서만 설정']={EN:'Only for tp (Tazapay) rows',JP:'tp(Tazapay)行のみ',CH:'仅 tp(Tazapay) 行',TH:'เฉพาะแถว tp(Tazapay)'};
+
   M['편의점·Pay-easy']={EN:'Convenience store & Pay-easy',JP:'コンビニ・Pay-easy',CH:'便利店·Pay-easy',TH:'ร้านสะดวกซื้อ·Pay-easy'};
   M['편의점·은행페이']={EN:'Convenience store / bank pay',JP:'コンビニ・銀行払い',CH:'便利店·银行支付',TH:'ร้านสะดวกซื้อ/ธนาคาร'};
   M['가맹은 <strong>본사설정 따름</strong>입니다. 운영 PG가 엑심베이인 가맹 결제창에 적용됩니다. 신용카드는 등록업체 「결제대행사 설정」에 엑심베이 카드를 등록해야 하며, 기존 카드 연동과 동일합니다. <strong>신용카드만</strong> 켜면 다른 PG와 같은 카드번호·유효기간·CVV 입력 화면이 나옵니다. PayPay·편의점/Pay-easy·UnionPay를 함께 켜면 로고 타일로 고릅니다.']={EN:'Merchants <strong>follow HQ</strong>. Applies when operational PG is Eximbay. Credit card requires an Eximbay row on merchant PG bindings (same as existing card flow). <strong>Card only</strong> shows the same PAN/expiry/CVV form as other PGs. With PayPay / convenience store / UnionPay, buyers pick logo tiles.',JP:'加盟店は<strong>本社設定に従う</strong>。運用PGがEximbayの決済画面に適用。カードは加盟店の決済代行設定にEximbayカード登録が必要。<strong>カードのみ</strong>なら他PGと同じカード入力。PayPay等を併用するとロゴタイル。',CH:'商户<strong>跟随总部</strong>。运营 PG 为 Eximbay 时生效。信用卡须在商户支付机构绑定中登记。<strong>仅信用卡</strong>时与其他 PG 相同填卡界面。同时开启 PayPay 等则为 Logo 磁贴。',TH:'ร้านค้า<strong>ตาม HQ</strong> ใช้เมื่อ PG ปฏิบัติการเป็น Eximbay บัตรต้องผูกแถว Eximbay ที่ร้าน <strong>เฉพาะบัตร</strong>ใช้ฟอร์มกรอกบัตรเหมือน PG อื่น ถ้าเปิด PayPay ด้วยจะเป็นไทล์โลโก้'};
@@ -4693,6 +4708,17 @@ M['검수관리']={EN:'Inspection management',JP:'検収管理',CH:'检收管理
   M['시크릿이 재발급되었습니다.']={EN:'Secret rotated.',JP:'シークレットを再発行しました。',CH:'密钥已重新签发。',TH:'ออก secret ใหม่แล้ว'};
   M['재발급에 실패했습니다.']={EN:'Rotation failed.',JP:'再発行に失敗しました。',CH:'重新签发失败。',TH:'ออกใหม่ไม่สำเร็จ'};
   M['업체를 먼저 선택하세요.']={EN:'Select a company first.',JP:'先に事業者を選択してください。',CH:'请先选择商户。',TH:'เลือกร้านก่อน'};
+  M['미확정']={EN:'Unconfirmed',JP:'未確定',CH:'未确认',TH:'ยังไม่ยืนยัน'};
+  M['확정']={EN:'Confirmed',JP:'確定',CH:'已确认',TH:'ยืนยันแล้ว'};
+  M['불일치']={EN:'Mismatch',JP:'不一致',CH:'不一致',TH:'ไม่ตรงกัน'};
+  M['대사 대기']={EN:'Recon Pending',JP:'突合待ち',CH:'待对账',TH:'รอกระทบยอด'};
+  M['미확정(참고만)']={EN:'Unconfirmed (ref only)',JP:'未確定(参考のみ)',CH:'未确认(仅供参考)',TH:'ยังไม่ยืนยัน (อ้างอิงเท่านั้น)'};
+  M['대사 대기(참고만)']={EN:'Recon pending (ref only)',JP:'突合待ち(参考のみ)',CH:'待对账(仅供参考)',TH:'รอกระทบยอด (อ้างอิงเท่านั้น)'};
+  M['익일 03:00 KST 이후 확정']={EN:'Confirmed after 03:00 KST next day',JP:'翌日03:00 KST以降確定',CH:'次日 03:00 KST 后确认',TH:'ยืนยันหลัง 03:00 KST วันถัดไป'};
+  M['당일 조회 가능']={EN:'Same-day query available',JP:'当日照会可能',CH:'支持当日查询',TH:'ตรวจสอบได้ภายในวัน'};
+  M['동기화 캐시 기준']={EN:'Sync cache based',JP:'同期キャッシュ基準',CH:'基于同步缓存',TH:'อ้างอิงแคชซิงก์'};
+  M['조회 불가']={EN:'Query unavailable',JP:'照会不可',CH:'不可查询',TH:'ไม่สามารถตรวจสอบได้'};
+  M['KSNET 거래내역 대사(PGLST·익일 03:00 KST 이후 확정)와 ICOPAY KSNET 거래를 일자별로 대조합니다. 당일·03시 이전 거래는 미확정으로 표시되며, 당일 승인·취소 짝은 무효 1건으로 묶어 집계합니다.']={EN:'Compares KSNET daily reconciliation (PGLST, confirmed after 03:00 KST next day) with ICOPAY KSNET transactions. Same-day/pre-03:00 rows show as Unconfirmed; same-day approve+cancel pairs are grouped as 1 Void.',JP:'KSNET取引突合(PGLST・翌日03:00 KST以降確定)とICOPAYのKSNET取引を日別に照合します。当日・03時前は未確定表示、当日承認＋取消ペアは無効1件として集計します。',CH:'按日核对 KSNET 交易对账(PGLST，次日 03:00 KST 后确认)与 ICOPAY KSNET 交易。当日及 03:00 前显示为未确认，当日成功+取消配对合并为 1 笔作废。',TH:'เปรียบเทียบยอดกระทบยอดรายวัน KSNET (PGLST ยืนยันหลัง 03:00 KST วันถัดไป) กับรายการ ICOPAY KSNET รายการวันนี้/ก่อน 03:00 แสดงเป็นยังไม่ยืนยัน และคู่สำเร็จ+ยกเลิกในวันเดียวกันรวมเป็นโมฆะ 1 รายการ'};
 
   g.PG_UI_STRING_MAP = M;
 })(typeof window !== "undefined" ? window : globalThis);

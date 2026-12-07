@@ -175,14 +175,19 @@ public class ApiHqController {
         return v != null && "Y".equalsIgnoreCase(v.trim());
     }
 
-    /** API Key·MD5 등 — 원문 대신 앞 3자 + ***** (미등록이면 빈 문자열) */
+    /**
+     * API Key·MD5 등 — 원문 대신 앞 4자 + ***** + 뒤 4자 (미등록이면 빈 문자열).
+     * 키가 짧으면 노출 글자 수를 키 길이의 1/4 이하로 제한해 원문이 거의 드러나지 않게 한다.
+     */
     private static String maskSecretPreview(String raw) {
         if (raw == null || raw.isBlank()) {
             return "";
         }
         String t = raw.trim();
-        String head = t.length() <= 3 ? t : t.substring(0, 3);
-        return head + "*****";
+        int side = Math.min(4, t.length() / 4);
+        String head = t.substring(0, side);
+        String tail = t.substring(t.length() - side);
+        return head + "*****" + tail;
     }
 
     private static String integrationScopeLabel(PgAgency p) {
@@ -490,7 +495,7 @@ public class ApiHqController {
                     boolean hasMd5 = p.getMd5SecretKey() != null && !p.getMd5SecretKey().isBlank();
                     m.put("hasApiKey", hasApi ? "Y" : "N");
                     m.put("hasMd5Key", hasMd5 ? "Y" : "N");
-                    /* 원문 미노출 — 앞 3자+***** 만 (편집 화면에서 등록 여부 확인용) */
+                    /* 원문 미노출 — 앞 4자+*****+뒤 4자만 (편집 화면에서 등록 여부·구분용) */
                     m.put("apiKeyMasked", hasApi ? maskSecretPreview(p.getApiKey()) : "");
                     m.put("md5KeyMasked", hasMd5 ? maskSecretPreview(p.getMd5SecretKey()) : "");
                     m.put("routeNo", RouteNoDisplayUtil.formatForDisplay(p.getRouteNo()));
@@ -2182,6 +2187,7 @@ public class ApiHqController {
         data.put("multiPgRoutingEnabledYn", "Y");
         data.put("multiPgRoutingMode", "BRAND_AND_CURRENCY");
         data.put("eximbayMethodsVisible", com.pg.service.EximbayPaymentMethodCatalog.DEFAULT_VISIBLE_CSV);
+        data.put("tazapayMethodsVisible", com.pg.service.TazapayPaymentMethodCatalog.DEFAULT_VISIBLE_CSV);
         data.put("urlPayFormMode", "FULL");
         data.put("jpayCheckoutFieldMode", "FULL");
         data.put("jpayPhoneDialCodeYn", "N");
@@ -2477,6 +2483,11 @@ public class ApiHqController {
                         com.pg.service.EximbayPaymentMethodCatalog.toCsv(
                                 com.pg.service.EximbayPaymentMethodCatalog.resolveVisible(c.getEximbayMethodsVisible())));
             }
+            if (c.getTazapayMethodsVisible() != null && !c.getTazapayMethodsVisible().isBlank()) {
+                data.put("tazapayMethodsVisible",
+                        com.pg.service.TazapayPaymentMethodCatalog.toCsv(
+                                com.pg.service.TazapayPaymentMethodCatalog.resolveVisible(c.getTazapayMethodsVisible())));
+            }
             if (c.getUrlPayFormMode() != null) data.put("urlPayFormMode", c.getUrlPayFormMode());
             if (c.getJpayCheckoutFieldMode() != null) {
                 data.put("jpayCheckoutFieldMode",
@@ -2702,6 +2713,9 @@ public class ApiHqController {
                 String.valueOf(body.getOrDefault("multiPgRoutingMode", "BRAND_AND_CURRENCY"))));
         if (body.containsKey("eximbayMethodsVisible")) {
             c.setEximbayMethodsVisible(String.valueOf(body.get("eximbayMethodsVisible")));
+        }
+        if (body.containsKey("tazapayMethodsVisible")) {
+            c.setTazapayMethodsVisible(String.valueOf(body.get("tazapayMethodsVisible")));
         }
         c.setJpaySubscriptionInlineEnabledYn("Y".equalsIgnoreCase(String.valueOf(body.getOrDefault("jpaySubscriptionInlineEnabledYn", "N"))) ? "Y" : "N");
         String subPathTpl = body.get("jpaySubscriptionPathTemplate") != null ? body.get("jpaySubscriptionPathTemplate").toString().trim() : "";

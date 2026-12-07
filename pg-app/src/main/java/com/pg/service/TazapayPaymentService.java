@@ -27,7 +27,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Tazapay — Create Payin(client_token) + 카드 embed / 선택적 Hosted Checkout.
+ * Tazapay — Create Payin(client_token) + 카드 embed / 한국 APM 리다이렉트 / 선택적 Hosted Checkout.
+ * 가맹 API는 통합 경로만 · 응답 pgVendor=ICOPAY · Tazapay에는 가맹 식별 미전달.
  */
 @Service
 public class TazapayPaymentService {
@@ -47,6 +48,7 @@ public class TazapayPaymentService {
     private final PayPresaleRiskFilterService payPresaleRiskFilterService;
     private final UrlPayPublicCheckoutService urlPayPublicCheckoutService;
     private final PgBuyerEmailAttestService pgBuyerEmailAttestService;
+    private final TazapayMerchantMethodScopeService methodScopeService;
 
     @Value("${pg.public-base-url:https://api.icopay.co.kr}")
     private String publicBaseUrl;
@@ -61,7 +63,8 @@ public class TazapayPaymentService {
                                  HostedPayReturnTokenService hostedPayReturnTokenService,
                                  PayPresaleRiskFilterService payPresaleRiskFilterService,
                                  @Lazy UrlPayPublicCheckoutService urlPayPublicCheckoutService,
-                                 PgBuyerEmailAttestService pgBuyerEmailAttestService) {
+                                 PgBuyerEmailAttestService pgBuyerEmailAttestService,
+                                 TazapayMerchantMethodScopeService methodScopeService) {
         this.orgUnitRepository = orgUnitRepository;
         this.pgAgencyRepository = pgAgencyRepository;
         this.chillPayService = chillPayService;
@@ -73,6 +76,7 @@ public class TazapayPaymentService {
         this.payPresaleRiskFilterService = payPresaleRiskFilterService;
         this.urlPayPublicCheckoutService = urlPayPublicCheckoutService;
         this.pgBuyerEmailAttestService = pgBuyerEmailAttestService;
+        this.methodScopeService = methodScopeService;
     }
 
     public Map<String, String> publicNotiIngressUrls() {
@@ -124,8 +128,8 @@ public class TazapayPaymentService {
             return fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND");
         }
         Optional<TazapayCredentials> credOpt = resolveCredentials(orgUnitId);
-        if (credOpt.isEmpty() || !credOpt.get().isUsable()) {
-            return fail("Tazapay API·publicKey가 없습니다. 결제대행사 설정에서 등록하세요.", "TAZAPAY_CREDENTIALS_MISSING");
+        if (credOpt.isEmpty() || !credOpt.get().isApiUsable()) {
+            return fail("Tazapay API 키가 없습니다. 결제대행사 설정에서 등록하세요.", "TAZAPAY_CREDENTIALS_MISSING");
         }
         TazapayCredentials creds = credOpt.get();
 
@@ -133,6 +137,23 @@ public class TazapayPaymentService {
         String compCode = ou.get().getCode();
         String opPg = chillPayService.resolveUrlPayOperationalPgCdPreferringFamily(
                 orgUnitId, PgVendor::isTazapayFamily);
+
+        String methodKey = TazapayPaymentMethodCatalog.normalizeKey(
+                firstNonBlank(str(body.get("paymentMethod")), str(body.get("payMethod")), str(body.get("apm"))));
+        if (methodKey.isBlank()) {
+            methodKey = TazapayPaymentMethodCatalog.KEY_CARD;
+        }
+        boolean apm = TazapayPaymentMethodCatalog.isApm(methodKey);
+        String tazapayMethodType = TazapayPaymentMethodCatalog.resolveCode(methodKey);
+        if (apm && (tazapayMethodType == null || tazapayMethodType.isBlank())) {
+            return fail("지원하지 않는 결제수단입니다.", "TAZAPAY_METHOD_UNSUPPORTED");
+        }
+        if (!methodScopeService.isAllowed(orgUnitId, methodKey)) {
+            return fail("이 가맹점에서 사용할 수 없는 결제수단입니다.", "TAZAPAY_METHOD_NOT_ALLOWED");
+        }
+        if (!apm && !creds.isUsable()) {
+            return fail("Tazapay publicKey가 없습니다. 카드 결제용 키를 등록하세요.", "TAZAPAY_CREDENTIALS_MISSING");
+        }
 
         UrlPayChargeResolutionService.ResolvedCharge charge;
         try {
@@ -151,6 +172,12 @@ public class TazapayPaymentService {
                 str(body.get("email")));
         String buyerTel = firstNonBlank(str(body.get("payTelephone")), str(body.get("phone")));
         String origin = firstNonBlank(str(body.get("txnOrigin")), str(body.get("origin")), "URL");
+        if (apm && buyerEmail.isBlank()) {
+            return fail("간편결제는 이메일이 필요합니다.", "TAZAPAY_EMAIL_REQUIRED");
+        }
+        if (body != null) {
+            body.put("paymentMethod", methodKey);
+        }
 
         if (!creds.sandbox()) {
             Optional<PayPresaleRiskFilterService.PresaleRiskBlock> presale =
@@ -169,7 +196,8 @@ public class TazapayPaymentService {
             }
         }
 
-        final String pgOrderRef = IcopayPgOrderRef.standard();
+        /* tp(Tazapay) reference_id = 카드와 동일 숫자 12자리. 가맹 orderNo·MID 미전달. */
+        final String pgOrderRef = IcopayPgOrderRef.paysoDigits12();
         IcopayPgOrderRef.putInSaleBody(body, pgOrderRef);
 
         tazapaySaleRecordService.recordOrTouchPending(orgUnitId, orderNo, charge.pgAmount(),
@@ -193,7 +221,15 @@ public class TazapayPaymentService {
 
         boolean sendRealEmail = pgBuyerEmailAttestService.shouldSendRealBuyerEmail(orgUnitId);
         Map<String, Object> api;
-        if (hosted) {
+        if (apm) {
+            /* 한국 APM — create+confirm → 리다이렉트. 카드 embed/호스티드와 분기. on_behalf_of 미사용. */
+            String buyerCountry = firstNonBlank(
+                    str(body.get("payCountry")), str(body.get("country")),
+                    str(body.get("countryCode")), "KR");
+            api = apiClient.createPayin(creds, pgOrderRef, charge.pgAmount(), charge.settlementCurrency(),
+                    buyerEmail, buyerName, buyerCountry, returnUrl, cancelUrl, webhookUrl, sendRealEmail,
+                    TazapayApiClient.PayinOptions.apmRedirect(tazapayMethodType));
+        } else if (hosted) {
             api = apiClient.createCheckout(creds, pgOrderRef, charge.pgAmount(), charge.settlementCurrency(),
                     buyerEmail, returnUrl, cancelUrl, webhookUrl, sendRealEmail);
         } else {
@@ -235,16 +271,23 @@ public class TazapayPaymentService {
         data.put("currency", charge.settlementCurrency());
         data.put("successUrl", returnUrl);
         data.put("cancelUrl", cancelUrl);
+        data.put("paymentMethod", methodKey);
+        data.put("integrationMode", apm ? "REDIRECT" : (hosted ? "HOSTED" : "INLINE"));
         String redirectUrl = str(api.get("redirectUrl"));
-        if (hosted && !redirectUrl.isBlank()) {
+        if ((apm || hosted) && !redirectUrl.isBlank()) {
             data.put("redirectUrl", redirectUrl);
+        }
+        if (apm && redirectUrl.isBlank()) {
+            return fail("간편결제 리다이렉트 URL을 받지 못했습니다. 온보딩·수단 활성 여부를 확인하세요.",
+                    "TAZAPAY_APM_REDIRECT_MISSING");
         }
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", true);
         out.put("pgVendor", "ICOPAY");
         out.put("data", data);
-        log.info("TAZAPAY payin created mid={} order={} ref={} payin={} hosted={}", compCode, orderNo, pgOrderRef, payinId, hosted);
+        log.info("TAZAPAY payin created mid={} order={} ref={} payin={} method={} apm={} hosted={}",
+                compCode, orderNo, pgOrderRef, payinId, methodKey, apm, hosted);
         return out;
     }
 

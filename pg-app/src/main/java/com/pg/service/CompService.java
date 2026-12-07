@@ -2314,6 +2314,7 @@ public class CompService {
                                         bm.put("cardBrandScope", b.getCardBrandScope() != null ? b.getCardBrandScope() : "ALL");
                                         bm.put("currencyScope", b.getCurrencyScope() != null ? b.getCurrencyScope() : "ALL");
                                         bm.put("qrWalletScope", b.getQrWalletScope() != null ? b.getQrWalletScope() : "");
+                                        bm.put("tazapayMethodScope", b.getTazapayMethodScope() != null ? b.getTazapayMethodScope() : "");
                                         bm.put("extSettleMode", b.getExtSettleMode() != null ? b.getExtSettleMode() : "");
                                         bm.put("extSettleLag", b.getExtSettleLag() != null ? String.valueOf(b.getExtSettleLag()) : "");
                                         bm.put("extSettleBatchTime", b.getExtSettleBatchTime() != null ? b.getExtSettleBatchTime().toString() : "");
@@ -3153,6 +3154,8 @@ public class CompService {
                                         binding.setCardBrandScope(resolveMerchantPgCardBrandScopeForSave(pc, optStr(m, "cardBrandScope")));
                                         binding.setCurrencyScope(resolveMerchantPgCurrencyScopeForSave(pc, optStr(m, "currencyScope")));
                                         binding.setQrWalletScope(resolveMerchantPgQrWalletScopeForSave(pc, optStr(m, "qrWalletScope")));
+                                        binding.setTazapayMethodScope(
+                                                TazapayMerchantMethodScopeService.normalizeScopeForPersist(pc, optStr(m, "tazapayMethodScope")));
                                         applyExtSettlementFromJsonMap(binding, m);
                                         merchantPgBindingRepository.save(binding);
                                     }
@@ -5528,6 +5531,8 @@ public class CompService {
                     binding.setCardBrandScope(resolveMerchantPgCardBrandScopeForSave(pc, optStr(m, "cardBrandScope")));
                     binding.setCurrencyScope(resolveMerchantPgCurrencyScopeForSave(pc, optStr(m, "currencyScope")));
                     binding.setQrWalletScope(resolveMerchantPgQrWalletScopeForSave(pc, optStr(m, "qrWalletScope")));
+                    binding.setTazapayMethodScope(
+                            TazapayMerchantMethodScopeService.normalizeScopeForPersist(pc, optStr(m, "tazapayMethodScope")));
                     binding.setSortOrder(++order);
                     applyExtSettlementFromJsonMap(binding, m);
                     merchantPgBindingRepository.save(binding);
@@ -8112,6 +8117,7 @@ public class CompService {
                                                      String cardBrandScope,
                                                      String currencyScope,
                                                      String qrWalletScope,
+                                                     String tazapayMethodScope,
                                                      boolean extSettlementFieldsPresent,
                                                      String extSettleMode, String extSettleLagStr, String extSettleBatchHm) {
         OrgUnit ou = orgUnitRepository.findByCode(compId != null ? compId.trim() : "")
@@ -8185,6 +8191,8 @@ public class CompService {
         binding.setCardBrandScope(resolveMerchantPgCardBrandScopeForSave(pc, cardBrandScope));
         binding.setCurrencyScope(resolveMerchantPgCurrencyScopeForSave(pc, currencyScope));
         binding.setQrWalletScope(resolveMerchantPgQrWalletScopeForSave(pc, qrWalletScope));
+        binding.setTazapayMethodScope(
+                TazapayMerchantMethodScopeService.normalizeScopeForPersist(pc, tazapayMethodScope));
         if (extSettlementFieldsPresent) {
             applyMerchantPgBindingExtSettlementFields(binding, extSettleMode, extSettleLagStr, extSettleBatchHm);
         }
@@ -8207,6 +8215,7 @@ public class CompService {
         bm.put("cardBrandScope", binding.getCardBrandScope() != null ? binding.getCardBrandScope() : "ALL");
         bm.put("currencyScope", binding.getCurrencyScope() != null ? binding.getCurrencyScope() : "ALL");
         bm.put("qrWalletScope", binding.getQrWalletScope() != null ? binding.getQrWalletScope() : "");
+        bm.put("tazapayMethodScope", binding.getTazapayMethodScope() != null ? binding.getTazapayMethodScope() : "");
         bm.put("extSettleMode", binding.getExtSettleMode() != null ? binding.getExtSettleMode() : "");
         bm.put("extSettleLag", binding.getExtSettleLag() != null ? String.valueOf(binding.getExtSettleLag()) : "");
         bm.put("extSettleBatchTime", binding.getExtSettleBatchTime() != null ? binding.getExtSettleBatchTime().toString() : "");

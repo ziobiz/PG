@@ -1,6 +1,7 @@
 package com.pg.service;
 
 import com.pg.api.dto.PayListSearchRequest;
+import com.pg.service.recon.AcquirerReconPolicy;
 import com.pg.util.PayListStatusBarBuckets;
 import com.pg.util.ViewDisplayTimezoneResolver;
 import org.springframework.security.core.Authentication;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -265,22 +267,37 @@ public class IntegratedCheckService {
 
         List<Map<String, Object>> out = new ArrayList<>();
         int rowNo = 1;
+        Instant now = Instant.now();
+        AcquirerReconPolicy.Policy reconPolicy = AcquirerReconPolicy.forAcquirer(acquirer);
         for (LocalDate d : orderedDays) {
             String day = d.toString();
             Map<String, Object> jRow = jpayByDay.getOrDefault(day, emptyJpayDay(day));
             Map<String, Object> iRow = icopayByDay.getOrDefault(day, emptyIcopayDay(day));
             Map<String, Object> jSnap = snapshotFromExternalDay(jRow, acquirer);
             Map<String, Object> iSnap = snapshotFromIcopayDay(iRow);
-            boolean queryReady = !"OX".equals(acquirer);
+            boolean reconDataAvailable;
+            if (jRow.containsKey("reconAvailable")) {
+                reconDataAvailable = Boolean.TRUE.equals(jRow.get("reconAvailable"));
+            } else {
+                reconDataAvailable = reconPolicy.deliveryMode() != AcquirerReconPolicy.ReconDeliveryMode.UNAVAILABLE;
+            }
+            boolean confirmReached = reconPolicy.isConfirmWindowReached(d, now);
+            boolean queryReady = confirmReached && reconDataAvailable;
             if (!queryReady) {
                 jSnap.put("queryPending", Boolean.TRUE);
             }
             List<String> mismatchKeys = queryReady ? diffKeys(jSnap, iSnap) : List.of();
+            AcquirerReconPolicy.ReconStatus reconStatus = AcquirerReconPolicy.resolveStatus(
+                    acquirer, d, reconDataAvailable, mismatchKeys.isEmpty(), now);
             Map<String, Object> one = new LinkedHashMap<>();
             one.put("day", day);
             one.put("rowNo", rowNo++);
-            one.put("match", queryReady && mismatchKeys.isEmpty());
+            one.put("match", reconStatus == AcquirerReconPolicy.ReconStatus.CONFIRMED);
             one.put("acquirerQueryReady", queryReady);
+            one.put("reconStatus", reconStatus.name());
+            one.put("reconStatusLabel", reconStatus.koLabel());
+            one.put("reconDeliveryMode", reconPolicy.deliveryMode().name());
+            one.put("reconConfirmRule", reconPolicy.confirmRuleKo());
             one.put("mismatchKeys", mismatchKeys);
             one.put("acquirerCode", acquirer);
             one.put("acquirerLabel", acquirerLabel(acquirer));
@@ -296,6 +313,7 @@ public class IntegratedCheckService {
         meta.put("integratedCheck", true);
         meta.put("acquirer", acquirer);
         meta.put("acquirerLabel", acquirerLabel(acquirer));
+        meta.put("reconPolicy", reconPolicy.toMetaMap());
         meta.putAll(jpaySyncMeta);
         meta.put("jpayIntegrated", "JPAY".equals(acquirer));
         if ("ELEMENTPAY".equals(acquirer)) {
@@ -314,8 +332,8 @@ public class IntegratedCheckService {
             }
         } else if ("KSNET".equals(acquirer)) {
             meta.put("integratedCheckNote",
-                    "KSNET 적재 거래·WebFEP 거래조회(대사)와 ICOPAY KSNET 거래를 일자별로 대조합니다. "
-                            + "금액은 실결제 USD 승인금액입니다.");
+                    "KSNET 거래내역 대사(PGLST·익일 03:00 KST 이후 확정)와 ICOPAY KSNET 거래를 일자별로 대조합니다. "
+                            + "당일·03시 이전 거래는 미확정으로 표시되며, 당일 승인·취소 짝은 무효 1건으로 묶어 집계합니다.");
         } else if ("OX".equals(acquirer)) {
             meta.put("acquirerQueryReady", false);
             meta.put("integratedCheckNote",

@@ -5218,6 +5218,24 @@
           ]
         },
         {
+          title: 'Tazapay 결제방식',
+          notice: '가맹은 <strong>본사설정 따름</strong>입니다. 운영 PG가 Tazapay인 가맹 결제창에 적용됩니다. 카드는 기존 embed, 카카오·네이버·페이코·삼성페이는 리다이렉트입니다. <strong>토스 제외</strong>. Tazapay 온보딩 승인 후 실제 APM이 동작합니다. 가맹·구매자에는 ICOPAY만 노출됩니다.',
+          rows: [
+            [{
+              type: 'customHtml',
+              col: 12,
+              html: '<input type="hidden" name="tazapayMethodsVisible" id="hqTazapayMethodsVisible" value="CARD,KAKAOPAY,NAVERPAY,PAYCO,SAMSUNGPAY">' +
+                '<div class="d-flex flex-wrap gap-3 align-items-center" id="hqTazapayMethodsChecks">' +
+                '<label class="form-check mb-0"><input class="form-check-input hq-tazapay-method-chk" type="checkbox" data-tz-key="CARD" checked> <span class="form-check-label" data-pg-ui-t="신용카드">신용카드</span></label>' +
+                '<label class="form-check mb-0"><input class="form-check-input hq-tazapay-method-chk" type="checkbox" data-tz-key="KAKAOPAY" checked> <span class="form-check-label" data-pg-ui-t="카카오페이">카카오페이</span></label>' +
+                '<label class="form-check mb-0"><input class="form-check-input hq-tazapay-method-chk" type="checkbox" data-tz-key="NAVERPAY" checked> <span class="form-check-label" data-pg-ui-t="네이버페이">네이버페이</span></label>' +
+                '<label class="form-check mb-0"><input class="form-check-input hq-tazapay-method-chk" type="checkbox" data-tz-key="PAYCO" checked> <span class="form-check-label" data-pg-ui-t="페이코">페이코</span></label>' +
+                '<label class="form-check mb-0"><input class="form-check-input hq-tazapay-method-chk" type="checkbox" data-tz-key="SAMSUNGPAY" checked> <span class="form-check-label" data-pg-ui-t="삼성페이">삼성페이</span></label>' +
+                '</div>'
+            }]
+          ]
+        },
+        {
           title: '결제창 구성',
           notice: '가맹이 「본사정책 따름」일 때 적용되는 본사 기본값입니다. ① URL 채널 화면 표시 · ② API 인라인 채널 화면 표시. 구매자 연락처는 「결제창 표시 기본값」.',
           rows: hqCheckoutCompositionFormRows()
@@ -11428,7 +11446,7 @@
       } else if (sec.type === 'pgBindingList') {
         var omitExtSettleCols = !!sec.omitExtSettleColumns;
         html += '<div class="pg-binding-list-wrap table-no-col-resize-wrap"' + (omitExtSettleCols ? ' data-pg-omit-ext-settle-cols="1"' : '') + '><table class="table table-sm table-bordered pg-binding-table table-no-col-resize"><thead><tr>' +
-          '<th data-pg-ui-t="운영">운영</th><th data-pg-ui-t="착신화">착신화</th><th data-pg-ui-t="결제대행사">결제대행사</th><th data-pg-ui-t="결제구분">결제구분</th><th>MID</th><th data-pg-ui-t="루트번호">루트번호</th><th>API KEY</th><th>IV KEY</th><th data-pg-ui-t="할부">할부</th><th data-pg-ui-t="최대할부">최대할부</th><th data-pg-ui-t="카드브랜드">카드브랜드</th><th data-pg-ui-t="라우팅통화">라우팅통화</th><th data-pg-ui-t="QR">QR</th>' +
+          '<th data-pg-ui-t="운영">운영</th><th data-pg-ui-t="착신화">착신화</th><th data-pg-ui-t="결제대행사">결제대행사</th><th data-pg-ui-t="결제구분">결제구분</th><th>MID</th><th data-pg-ui-t="루트번호">루트번호</th><th>API KEY</th><th>IV KEY</th><th data-pg-ui-t="할부">할부</th><th data-pg-ui-t="최대할부">최대할부</th><th data-pg-ui-t="카드브랜드">카드브랜드</th><th data-pg-ui-t="라우팅통화">라우팅통화</th><th data-pg-ui-t="QR">QR</th><th data-pg-ui-t="tp수단">tp수단</th>' +
           (omitExtSettleCols ? '' : '<th data-pg-ui-title="비우면 연동(tb_pg_agency) 기본" title="비우면 연동(tb_pg_agency) 기본" data-pg-ui-t="예정모드">예정모드</th><th>N</th><th data-pg-ui-t="D시각">D시각</th>') +
           '<th data-pg-ui-t="작업">작업</th></tr></thead><tbody id="pgBindingTbody"></tbody></table>' +
           '<p class="text-muted small mb-2" data-pg-ui-t="QR은 크립토·카드와 별도입니다. 같은 행에 카드브랜드+QR(PayPay·QBANG)을 함께 둘 수 있고, QR만 쓰려면 카드브랜드=없음 + QR=QBANG(또는 PayPay) 행을 둡니다. 카드+QR·카드+QR+크립토면 /checkout-all, QR만이면 /checkout-qr. 수수료는 「QR 수수료정책」·수수료관리 QR 채널(FIAT·CRYPTO와 분리)입니다.">QR은 크립토·카드와 별도입니다. 같은 행에 카드브랜드+QR(PayPay·QBANG)을 함께 둘 수 있고, QR만 쓰려면 카드브랜드=없음 + QR=QBANG(또는 PayPay) 행을 둡니다. 카드+QR·카드+QR+크립토면 /checkout-all, QR만이면 /checkout-qr. 수수료는 「QR 수수료정책」·수수료관리 QR 채널(FIAT·CRYPTO와 분리)입니다.</p>' +

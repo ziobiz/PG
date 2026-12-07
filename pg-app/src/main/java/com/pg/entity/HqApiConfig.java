@@ -434,6 +434,13 @@ public class HqApiConfig {
     @Column(name = "eximbay_methods_visible", length = 200)
     private String eximbayMethodsVisible = "CARD,PAYPAY,JPCONVBANK,UNIONPAY";
 
+    /**
+     * Tazapay URL/인라인 결제창 노출 수단 — 본사 결제 라우팅.
+     * CSV: CARD,KAKAOPAY,NAVERPAY,PAYCO,SAMSUNGPAY (토스 제외). 가맹은 본사설정 따름.
+     */
+    @Column(name = "tazapay_methods_visible", length = 200)
+    private String tazapayMethodsVisible = "CARD,KAKAOPAY,NAVERPAY,PAYCO,SAMSUNGPAY";
+
     /** JPAY 구독 인라인 결제창(jpay-subscribe.html) 제공 여부 */
     @Column(name = "jpay_subscription_inline_enabled_yn", length = 1)
     private String jpaySubscriptionInlineEnabledYn = "N";
@@ -1042,6 +1049,12 @@ public class HqApiConfig {
     public void setEximbayMethodsVisible(String eximbayMethodsVisible) {
         this.eximbayMethodsVisible = com.pg.service.EximbayPaymentMethodCatalog.toCsv(
                 com.pg.service.EximbayPaymentMethodCatalog.resolveVisible(eximbayMethodsVisible));
+    }
+
+    public String getTazapayMethodsVisible() { return tazapayMethodsVisible; }
+    public void setTazapayMethodsVisible(String tazapayMethodsVisible) {
+        this.tazapayMethodsVisible = com.pg.service.TazapayPaymentMethodCatalog.toCsv(
+                com.pg.service.TazapayPaymentMethodCatalog.resolveVisible(tazapayMethodsVisible));
     }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

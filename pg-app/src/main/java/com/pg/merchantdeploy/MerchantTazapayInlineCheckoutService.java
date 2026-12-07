@@ -10,6 +10,8 @@ import com.pg.repository.PgTrnsctnRepository;
 import com.pg.service.ChillPayService;
 import com.pg.service.MerchantChatbotProductService;
 import com.pg.service.OrgServiceUseService;
+import com.pg.service.TazapayMerchantMethodScopeService;
+import com.pg.service.TazapayPaymentMethodCatalog;
 import com.pg.service.UrlPayDisplayFxService;
 import com.pg.urlpay.IcipayBuyerContactUtil;
 import com.pg.urlpay.NeutralCheckoutRoute;
@@ -19,10 +21,11 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** 가맹 통합 API — Tazapay 카드 embed prepare / status. */
+/** 가맹 통합 API — Tazapay 카드 embed / 한국 APM prepare / status. 응답 pgVendor=ICOPAY. */
 @Service
 public class MerchantTazapayInlineCheckoutService {
 
@@ -36,6 +39,7 @@ public class MerchantTazapayInlineCheckoutService {
     private final ChillPayService chillPayService;
     private final UrlPayDisplayFxService urlPayDisplayFxService;
     private final MerchantCheckoutPrepareCurrencyService prepareCurrencyService;
+    private final TazapayMerchantMethodScopeService methodScopeService;
 
     public MerchantTazapayInlineCheckoutService(OrgUnitRepository orgUnitRepository,
                                                 MerchantProfileRepository merchantProfileRepository,
@@ -46,7 +50,8 @@ public class MerchantTazapayInlineCheckoutService {
                                                 MerchantApiIntegrationChannelService integrationChannelService,
                                                 ChillPayService chillPayService,
                                                 UrlPayDisplayFxService urlPayDisplayFxService,
-                                                MerchantCheckoutPrepareCurrencyService prepareCurrencyService) {
+                                                MerchantCheckoutPrepareCurrencyService prepareCurrencyService,
+                                                TazapayMerchantMethodScopeService methodScopeService) {
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
         this.orgServiceUseService = orgServiceUseService;
@@ -57,6 +62,7 @@ public class MerchantTazapayInlineCheckoutService {
         this.chillPayService = chillPayService;
         this.urlPayDisplayFxService = urlPayDisplayFxService;
         this.prepareCurrencyService = prepareCurrencyService;
+        this.methodScopeService = methodScopeService;
     }
 
     public Map<String, Object> prepare(Long orgUnitId, Map<String, Object> body, HttpServletRequest request) {
@@ -128,6 +134,8 @@ public class MerchantTazapayInlineCheckoutService {
         data.put("embedScriptUrl", (base.isEmpty() ? "" : base) + "/v1/embed-checkout/" + ou.getCode());
         data.put("integrationMode", "INLINE");
         data.put("pgVendor", MerchantApiResponseMapper.MERCHANT_FACING_BRAND);
+        List<String> visible = methodScopeService.resolveOrEmpty(orgUnitId);
+        data.put("paymentMethods", TazapayPaymentMethodCatalog.toPublicMethodList(visible));
         prepareCurrencyService.putPublicFields(data, curResolved);
         if (langCode != null && !langCode.isBlank()) {
             data.put("langCode", langCode);

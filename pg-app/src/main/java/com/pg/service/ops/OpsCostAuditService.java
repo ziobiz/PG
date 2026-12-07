@@ -109,25 +109,44 @@ public class OpsCostAuditService {
             Map<String, Object> icopay = dayRow.get("icopay") instanceof Map<?, ?> i
                     ? (Map<String, Object>) i : Map.of();
 
+            String reconStatus = dayRow.get("reconStatus") != null
+                    ? String.valueOf(dayRow.get("reconStatus")).trim().toUpperCase(Locale.ROOT) : "";
             boolean queryReady = !Boolean.FALSE.equals(dayRow.get("acquirerQueryReady"))
-                    && !Boolean.TRUE.equals(acq.get("queryPending"));
+                    && !Boolean.TRUE.equals(acq.get("queryPending"))
+                    && !"UNCONFIRMED".equals(reconStatus)
+                    && !"RECON_PENDING".equals(reconStatus);
             long acqCnt = longVal(acq.get("totalCount"));
             long icoCnt = longVal(icopay.get("totalCount"));
             BigDecimal acqAmt = sumCurrency(acq.get("paymentByCurrency"));
             BigDecimal icoAmt = sumCurrency(icopay.get("paymentByCurrency"));
 
             /*
-             * 적용건수·적용금액·원가 = 대사(대행사)만. ICOPAY는 참고 열만.
-             * 대사가 없다고 ICOPAY 건수·금액을 적용(원가 산출)에 쓰지 않음.
+             * 적용건수·적용금액·원가 = 대사(대행사) 확정분만. ICOPAY·미확정은 참고 열만.
+             * 대사가 없거나 미확정이면 ICOPAY 건수·금액을 적용(원가 산출)에 쓰지 않음.
              */
             boolean useRecon = queryReady && (acqCnt > 0 || acqAmt.signum() > 0);
-            String dataSource = useRecon ? "RECON" : "RECON_NONE";
-            String dataSourceLabel = useRecon ? "대사" : "대사없음(참고만)";
+            String dataSource;
+            String dataSourceLabel;
+            if (useRecon) {
+                dataSource = "RECON";
+                dataSourceLabel = "대사";
+            } else if ("UNCONFIRMED".equals(reconStatus)) {
+                dataSource = "UNCONFIRMED";
+                dataSourceLabel = "미확정(참고만)";
+            } else if ("RECON_PENDING".equals(reconStatus)) {
+                dataSource = "RECON_NONE";
+                dataSourceLabel = "대사 대기(참고만)";
+            } else {
+                dataSource = "RECON_NONE";
+                dataSourceLabel = "대사없음(참고만)";
+            }
             long baseCnt = useRecon ? acqCnt : 0L;
             BigDecimal baseAmt = useRecon ? acqAmt : BigDecimal.ZERO;
 
             row.put("dataSource", dataSource);
             row.put("dataSourceLabel", dataSourceLabel);
+            row.put("reconStatus", reconStatus);
+            row.put("reconStatusLabel", dayRow.get("reconStatusLabel"));
             row.put("reconCount", acqCnt);
             row.put("icopayCount", icoCnt);
             row.put("baseCount", baseCnt);

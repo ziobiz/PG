@@ -8572,6 +8572,26 @@
       '<option value="QBANG">QBANG</option>';
   }
 
+  /** tp(Tazapay) 가맹 수단 스코프 — 빈값=본사따름. APM=카드제외 간편결제. 복수는 CSV. */
+  function pgTazapayMethodScopeOptionsHtml() {
+    return '<option value="" data-pg-ui-t="본사설정 따름">본사설정 따름</option>' +
+      '<option value="CARD" data-pg-ui-t="신용카드만">신용카드만</option>' +
+      '<option value="APM" data-pg-ui-t="간편결제만(카드제외)">간편결제만(카드제외)</option>' +
+      '<option value="KAKAOPAY" data-pg-ui-t="카카오페이">카카오페이</option>' +
+      '<option value="NAVERPAY" data-pg-ui-t="네이버페이">네이버페이</option>' +
+      '<option value="PAYCO" data-pg-ui-t="페이코">페이코</option>' +
+      '<option value="SAMSUNGPAY" data-pg-ui-t="삼성페이">삼성페이</option>' +
+      '<option value="KAKAOPAY,NAVERPAY" data-pg-ui-t="카카오+네이버">카카오+네이버</option>' +
+      '<option value="CARD,KAKAOPAY" data-pg-ui-t="카드+카카오">카드+카카오</option>' +
+      '<option value="CARD,KAKAOPAY,NAVERPAY,PAYCO,SAMSUNGPAY" data-pg-ui-t="카드+간편전체">카드+간편전체</option>';
+  }
+
+  function pgIsTazapayFamilyPgCd(pgCd) {
+    if (!pgCd) return false;
+    var u = pgNormalizePgCdKey(pgCd);
+    return u === 'TAZAPAY' || u.indexOf('TAZAPAY') === 0 || u === 'TP';
+  }
+
   function pgIsQbangFamilyPgCd(pgCd) {
     if (!pgCd) return false;
     var u = pgNormalizePgCdKey(pgCd);
@@ -10606,6 +10626,7 @@
     var cardBrandScopeOpts = function () { return pgCardBrandScopeOptionsHtml(); };
     var currencyScopeOpts = function () { return pgCurrencyScopeOptionsHtml(); };
     var qrWalletScopeOpts = function () { return pgQrWalletScopeOptionsHtml(); };
+    var tazapayMethodScopeOpts = function () { return pgTazapayMethodScopeOptionsHtml(); };
     var extSettleModeOpts = function () {
       return pgBindingSelectOptsHtml([
         { v: '', t: '연동기본' },
@@ -10669,6 +10690,7 @@
         cardBrandScope: sel('cardBrandScope'),
         currencyScope: sel('currencyScope'),
         qrWalletScope: sel('qrWalletScope'),
+        tazapayMethodScope: sel('tazapayMethodScope'),
         extSettleMode: omitExtSettleCols ? '' : sel('extSettleMode'),
         extSettleLag: omitExtSettleCols ? '' : sel('extSettleLag'),
         extSettleBatchTime: omitExtSettleCols ? '' : sel('extSettleBatchTime'),
@@ -10694,6 +10716,7 @@
       setSel('cardBrandScope', snap.cardBrandScope);
       setSel('currencyScope', snap.currencyScope);
       setSel('qrWalletScope', snap.qrWalletScope);
+      setSel('tazapayMethodScope', snap.tazapayMethodScope);
       if (!omitExtSettleCols) {
         setSel('extSettleMode', snap.extSettleMode);
         setSel('extSettleLag', snap.extSettleLag);
@@ -10701,6 +10724,22 @@
       }
       var opInp = tr.querySelector('input[name="pgOperational"]');
       if (opInp) opInp.checked = !!snap.operationalChecked;
+      syncPgBindingTazapayMethodScope(tr);
+    }
+
+    function syncPgBindingTazapayMethodScope(tr) {
+      if (!tr) return;
+      var pgEl = tr.querySelector('[data-field="pgCd"]');
+      var scEl = tr.querySelector('[data-field="tazapayMethodScope"]');
+      if (!scEl) return;
+      var isTp = pgIsTazapayFamilyPgCd(pgEl && pgEl.value ? pgEl.value : '');
+      scEl.disabled = !isTp;
+      if (!isTp) {
+        scEl.value = '';
+        scEl.title = pgAdminUiT('tp(Tazapay) 행에서만 설정');
+      } else {
+        scEl.title = pgAdminUiT('본사 허용 ∩ 이 값. 빈값=본사설정 따름. APM=카드제외 간편결제');
+      }
     }
 
     function syncPgBindingExtSettleBatchTime(tr) {
@@ -10764,6 +10803,7 @@
         pgSel.addEventListener('change', function () {
           applyPgAgencyTemplateDefaults(tr, true);
           syncPgBindingUnusedSelect(tr);
+          syncPgBindingTazapayMethodScope(tr);
           if (typeof window.pgApplyUrlPayWebSettingsCardState === 'function') window.pgApplyUrlPayWebSettingsCardState(pane);
           else {
             var cidPg = getCompId();
@@ -10907,6 +10947,7 @@
             cardBrandScope: sel('cardBrandScope') || 'ALL',
             currencyScope: sel('currencyScope') || 'ALL',
             qrWalletScope: sel('qrWalletScope') || '',
+            tazapayMethodScope: sel('tazapayMethodScope') || '',
             extSettleMode: extMRow,
             extSettleLag: extLagRow,
             extSettleBatchTime: String(extMRow || '').toUpperCase() === 'D' ? extBtRow : ''
@@ -10993,6 +11034,7 @@
         '<td><select class="form-control form-control-sm" data-field="cardBrandScope">' + cardBrandScopeOpts() + '</select></td>' +
         '<td><select class="form-control form-control-sm" data-field="currencyScope">' + currencyScopeOpts() + '</select></td>' +
         '<td><select class="form-control form-control-sm" data-field="qrWalletScope">' + qrWalletScopeOpts() + '</select></td>' +
+        '<td><select class="form-control form-control-sm" data-field="tazapayMethodScope" title="' + escPgOpt(pgAdminUiT('본사 허용 ∩ 이 값. 빈값=본사설정 따름')) + '">' + tazapayMethodScopeOpts() + '</select></td>' +
         extSettleCells +
         '<td class="pg-binding-actions">' + actionsCell + '</td>';
 
@@ -11056,6 +11098,21 @@
         qrEl.querySelectorAll('option').forEach(function (o) { if (o.value === qr) okQr = true; });
         qrEl.value = okQr ? qr : '';
       }
+      var tzEl = tr.querySelector('[data-field="tazapayMethodScope"]');
+      if (tzEl) {
+        var tz = (data.tazapayMethodScope != null && String(data.tazapayMethodScope).trim() !== '')
+          ? String(data.tazapayMethodScope).trim().toUpperCase() : '';
+        var okTz = false;
+        tzEl.querySelectorAll('option').forEach(function (o) { if (o.value === tz) okTz = true; });
+        if (tz && !okTz) {
+          var tzOpt = document.createElement('option');
+          tzOpt.value = tz;
+          tzOpt.textContent = tz;
+          tzEl.appendChild(tzOpt);
+        }
+        tzEl.value = tz || '';
+      }
+      syncPgBindingTazapayMethodScope(tr);
       if (!omitExtSettleCols) {
         tr.querySelector('[data-field="extSettleMode"]').value = data.extSettleMode != null ? String(data.extSettleMode) : '';
         tr.querySelector('[data-field="extSettleLag"]').value = data.extSettleLag != null && String(data.extSettleLag) !== '' ? String(data.extSettleLag) : '';
@@ -11213,6 +11270,7 @@
             cardBrandScope: b.cardBrandScope || 'ALL',
             currencyScope: b.currencyScope || 'ALL',
             qrWalletScope: b.qrWalletScope || '',
+            tazapayMethodScope: b.tazapayMethodScope || '',
             extSettleMode: b.extSettleMode != null ? String(b.extSettleMode) : '',
             extSettleLag: b.extSettleLag != null ? String(b.extSettleLag) : '',
             extSettleBatchTime: b.extSettleBatchTime != null ? String(b.extSettleBatchTime) : ''
@@ -18660,9 +18718,27 @@
         var toneStatusCls = (rowNoNum % 2 === 1) ? 'integrated-check-tone--odd' : 'integrated-check-tone--even';
         var rowNoTd = '<td rowspan="2" class="text-center text-nowrap integrated-check-meta-cell">' + esc(rowNo) + '</td>';
         var dayTd = '<td rowspan="2" class="text-nowrap integrated-check-meta-cell">' + esc(day) + '</td>';
-        var statusWord = pending ? '대기' : (match ? 'Ok' : 'Check');
-        var statusTd = '<td rowspan="2" class="text-center text-nowrap ' +
-          (pending ? 'text-muted' : (match ? ('integrated-check-status--ok ' + toneStatusCls) : 'integrated-check-status--check')) + '">' +
+        var reconStatus = item.reconStatus != null ? String(item.reconStatus).trim().toUpperCase() : '';
+        var statusWord;
+        var statusCls;
+        if (reconStatus === 'CONFIRMED') {
+          statusWord = '확정';
+          statusCls = 'integrated-check-status--ok ' + toneStatusCls;
+        } else if (reconStatus === 'MISMATCH') {
+          statusWord = '불일치';
+          statusCls = 'integrated-check-status--check';
+        } else if (reconStatus === 'UNCONFIRMED') {
+          statusWord = '미확정';
+          statusCls = 'text-warning fw-semibold';
+        } else if (reconStatus === 'RECON_PENDING') {
+          statusWord = '대사 대기';
+          statusCls = 'text-muted';
+        } else {
+          statusWord = pending ? '대기' : (match ? 'Ok' : 'Check');
+          statusCls = pending ? 'text-muted' : (match ? ('integrated-check-status--ok ' + toneStatusCls) : 'integrated-check-status--check');
+        }
+        var reconRuleTip = item.reconConfirmRule ? (' title="' + escAttr(uiT(String(item.reconConfirmRule))) + '"') : '';
+        var statusTd = '<td rowspan="2" class="text-center text-nowrap ' + statusCls + '"' + reconRuleTip + '>' +
           esc(uiT(statusWord)) + '</td>';
         rowsHtml += '<tr class="integrated-check-row integrated-check-operator-row daily-master-row' + toneCls + pairCls + '" data-day="' + escAttr(day) + '" data-operator="' + escAttr(acquirerCode) + '" data-pair-acquirer="' + escAttr(acquirerCode) + '" style="cursor:pointer">';
         cols.forEach(function (col) {
@@ -24897,6 +24973,7 @@
                 cardBrandScope: sel('cardBrandScope') || 'ALL',
                 currencyScope: sel('currencyScope') || 'ALL',
                 qrWalletScope: sel('qrWalletScope') || '',
+                tazapayMethodScope: sel('tazapayMethodScope') || '',
                 extSettleMode: extM,
                 extSettleLag: extLag,
                 extSettleBatchTime: extBt
@@ -27880,6 +27957,7 @@
                     cardBrandScope: sel('cardBrandScope') || 'ALL',
                     currencyScope: sel('currencyScope') || 'ALL',
                     qrWalletScope: sel('qrWalletScope') || '',
+                    tazapayMethodScope: sel('tazapayMethodScope') || '',
                     extSettleMode: extMI,
                     extSettleLag: extLagI,
                     extSettleBatchTime: extBtI
@@ -28783,6 +28861,7 @@
                   cardBrandScope: sel('cardBrandScope') || 'ALL',
                   currencyScope: sel('currencyScope') || 'ALL',
                   qrWalletScope: sel('qrWalletScope') || '',
+                  tazapayMethodScope: sel('tazapayMethodScope') || '',
                   extSettleMode: extMD,
                   extSettleLag: extLagD,
                   extSettleBatchTime: extBtD
@@ -39210,6 +39289,56 @@
         if (saveBtn) saveBtn.addEventListener('click', syncHidden, true);
       }
     }
+    function initHqTazapayMethodsVisible(pane) {
+      var hidden = pane.querySelector('#hqTazapayMethodsVisible');
+      var checks = pane.querySelectorAll('.hq-tazapay-method-chk');
+      if (!hidden || !checks.length) return;
+      function order() { return ['CARD', 'KAKAOPAY', 'NAVERPAY', 'PAYCO', 'SAMSUNGPAY']; }
+      function syncHidden() {
+        var picked = [];
+        order().forEach(function (k) {
+          checks.forEach(function (c) {
+            if (String(c.getAttribute('data-tz-key') || '') === k && c.checked) picked.push(k);
+          });
+        });
+        if (!picked.length) {
+          picked = ['CARD'];
+          checks.forEach(function (c) {
+            c.checked = String(c.getAttribute('data-tz-key') || '') === 'CARD';
+          });
+        }
+        hidden.value = picked.join(',');
+      }
+      function applyFromHidden() {
+        var raw = String(hidden.value || '').toUpperCase();
+        var set = {};
+        raw.split(/[,;\s]+/).forEach(function (p) {
+          var k = String(p || '').replace(/[^A-Z]/g, '');
+          if (k) set[k] = true;
+        });
+        var any = false;
+        checks.forEach(function (c) {
+          var k = String(c.getAttribute('data-tz-key') || '');
+          c.checked = !!set[k];
+          if (c.checked) any = true;
+        });
+        if (!any) {
+          checks.forEach(function (c) {
+            c.checked = String(c.getAttribute('data-tz-key') || '') === 'CARD';
+          });
+        }
+        syncHidden();
+      }
+      applyFromHidden();
+      if (!pane._hqTazapayMethodsBound) {
+        pane._hqTazapayMethodsBound = true;
+        checks.forEach(function (c) {
+          c.addEventListener('change', syncHidden);
+        });
+        var saveBtn = pane.querySelector('#hqPaymentOrchSaveBtn');
+        if (saveBtn) saveBtn.addEventListener('click', syncHidden, true);
+      }
+    }
     /** 본사 결제로직설정 — 결제통화 스케일 규칙 JSON 편집기 (추가·수정·삭제·목록 반영·하단 저장) */
     function initHqPayCurrencyScaleRulesEditor(pane) {
       var mount = pane.querySelector('#hqPayCurrencyScaleMount');
@@ -40207,6 +40336,7 @@
             'multiPgRoutingEnabledYn',
             'multiPgRoutingMode',
             'eximbayMethodsVisible',
+            'tazapayMethodsVisible',
             'splitPayContractCancelDefaultYn',
             'splitPayContractCancelOrgOpYn',
             'jpaySubscriptionEnabledYn', 'jpaySubscriptionInlineEnabledYn', 'jpaySubscriptionPathTemplate', 'jpaySubscriptionConfigJson'
@@ -40225,6 +40355,7 @@
           pgBindHqCheckoutDisplayProductUi(pane);
           initHqCheckoutFieldPresetTable(pane);
           initHqEximbayMethodsVisible(pane);
+          initHqTazapayMethodsVisible(pane);
         }
       });
       var hqApiSave = pane.querySelector('#hqApiConfigSaveBtn') || pane.querySelector('#hqPaymentOrchSaveBtn');
@@ -47602,7 +47733,7 @@
           var tokenSave = tokenElSave && tokenElSave.value ? String(tokenElSave.value).trim() : '';
           var tokenMaskSave = tokenElSave && tokenElSave.dataset && tokenElSave.dataset.pgSecretMask
             ? String(tokenElSave.dataset.pgSecretMask).trim() : '';
-          if (tokenSave && tokenSave !== tokenMaskSave && !/^.{1,3}\*{3,}$/.test(tokenSave)) {
+          if (tokenSave && tokenSave !== tokenMaskSave && !/^.{1,3}\*{3,}$/.test(tokenSave) && !/^.{0,4}\*{5}.{0,4}$/.test(tokenSave)) {
             obj.clientApiToken = tokenSave;
           }
           body.credentialsExtraJson = JSON.stringify(obj);
@@ -47617,8 +47748,8 @@
           if (!v) return false;
           var mask = el.dataset && el.dataset.pgSecretMask != null ? String(el.dataset.pgSecretMask).trim() : '';
           if (mask && v === mask) return false;
-          /* 마스킹 패턴(앞1~3자+별표)은 원문으로 저장하지 않음 */
-          if (/^.{1,3}\*{3,}$/.test(v) || v === '********') return false;
+          /* 마스킹 패턴(앞1~3자+별표 또는 앞4자+*****+뒤4자)은 원문으로 저장하지 않음 */
+          if (/^.{1,3}\*{3,}$/.test(v) || /^.{0,4}\*{5}.{0,4}$/.test(v) || v === '********') return false;
           return true;
         }
         if (pgAgencySecretShouldSend(ak)) body.apiKey = ak.value.trim();

@@ -1242,13 +1242,14 @@ public class ApiCompController {
             String cardBrandScope = body.get("cardBrandScope") != null ? body.get("cardBrandScope").toString() : "";
             String currencyScope = body.get("currencyScope") != null ? body.get("currencyScope").toString() : "";
             String qrWalletScope = body.get("qrWalletScope") != null ? body.get("qrWalletScope").toString() : "";
+            String tazapayMethodScope = body.get("tazapayMethodScope") != null ? body.get("tazapayMethodScope").toString() : "";
             boolean extPresent = body.containsKey("extSettleMode");
             String extMode = body.get("extSettleMode") != null ? body.get("extSettleMode").toString() : "";
             String extLag = body.get("extSettleLag") != null ? body.get("extSettleLag").toString() : "";
             String extBt = body.get("extSettleBatchTime") != null ? body.get("extSettleBatchTime").toString() : "";
             Map<String, Object> saved = compService.saveMerchantPgBinding(compId, bindingId, pgCd, payMethod,
                     mid, rootNo, apiKey, ivKey, activationYn, operationalYn, installmentYn, maxMo, urlPayPricingMode,
-                    cardBrandScope, currencyScope, qrWalletScope,
+                    cardBrandScope, currencyScope, qrWalletScope, tazapayMethodScope,
                     extPresent, extMode, extLag, extBt);
             return ResponseEntity.ok(ApiResponse.ok(saved));
         } catch (NumberFormatException e) {

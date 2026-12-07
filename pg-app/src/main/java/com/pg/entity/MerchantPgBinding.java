@@ -85,6 +85,15 @@ public class MerchantPgBinding {
     @Column(name = "qr_wallet_scope", nullable = false, length = 64)
     private String qrWalletScope = "";
 
+    /**
+     * tp(Tazapay) 가맹 허용 결제수단 CSV.
+     * 빈 값 = 본사 {@code tazapay_methods_visible} 따름.
+     * 예: {@code CARD}, {@code KAKAOPAY}, {@code APM}(카드제외 간편결제), {@code KAKAOPAY,NAVERPAY}.
+     * 실제 노출 = 본사 허용 ∩ 이 값.
+     */
+    @Column(name = "tazapay_method_scope", nullable = false, length = 120)
+    private String tazapayMethodScope = "";
+
     /** {@code null}: {@code tb_pg_agency} 기본 따름. {@code OFF}/{@code T}/{@code D}: 가맹 MID별 덮어쓰기 */
     @Column(name = "ext_settle_mode", length = 8)
     private String extSettleMode;
@@ -137,6 +146,10 @@ public class MerchantPgBinding {
     public void setCurrencyScope(String currencyScope) { this.currencyScope = currencyScope; }
     public String getQrWalletScope() { return qrWalletScope; }
     public void setQrWalletScope(String qrWalletScope) { this.qrWalletScope = qrWalletScope; }
+    public String getTazapayMethodScope() { return tazapayMethodScope; }
+    public void setTazapayMethodScope(String tazapayMethodScope) {
+        this.tazapayMethodScope = tazapayMethodScope != null ? tazapayMethodScope.trim() : "";
+    }
     public String getExtSettleMode() { return extSettleMode; }
     public void setExtSettleMode(String extSettleMode) { this.extSettleMode = extSettleMode; }
     public Integer getExtSettleLag() { return extSettleLag; }

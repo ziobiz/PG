@@ -189,6 +189,10 @@ public class KsnetPaymentService {
         /* KSNET orderNumb = ICOPAY 불투명 ref(숫자 12자리, PAYSO와 동일). DB order_no = 가맹 orderNo, pay_no·approval_no = ref, tid = chill_transaction_id */
         final String pgOrderRef = com.pg.util.IcopayPgOrderRef.ksnetOrderNumb();
         com.pg.util.IcopayPgOrderRef.putInSaleBody(body, pgOrderRef);
+        String resolvedOpPg = chillPayService.resolveUrlPayOperationalPgCdPreferringFamily(orgUnitId, PgVendor::isKsnetFamily);
+        if (resolvedOpPg != null && !resolvedOpPg.isBlank()) {
+            body.put("_icopayResolvedPgCd", resolvedOpPg.trim());
+        }
         ksnetSaleRecordService.recordOrTouchPending(orgUnitId, orderNo, amountUsd, CURRENCY_USD, routeNo,
                 productName, txnOrigin, shopAmt, shopCur, buyerName, buyerEmail, buyerTel, body);
 
