@@ -9,8 +9,10 @@ import com.pg.integration.pg.ksnet.KsnetCredentials;
 import com.pg.repository.MerchantPgBindingRepository;
 import com.pg.repository.OrgUnitRepository;
 import com.pg.repository.PgAgencyRepository;
+import com.pg.noti.NotiProvisionClient;
 import com.pg.urlpay.CheckoutFailI18n;
 import com.pg.urlpay.PayerContextCapture;
+import com.pg.urlpay.UrlPayCheckoutDisplayPolicyService;
 import com.pg.urlpay.UrlPayPublicCheckoutService;
 import com.pg.util.PayPresaleRiskFilterCodes;
 import com.pg.util.PgOutboundUrlPolicy;
@@ -47,6 +49,7 @@ public class KsnetPaymentService {
     private static final Logger log = LoggerFactory.getLogger(KsnetPaymentService.class);
 
     public static final String CURRENCY_USD = "USD";
+    public static final String NOTI_RESULT_PATH = "/noti/result/ksnet";
 
     private final OrgUnitRepository orgUnitRepository;
     private final PgAgencyRepository pgAgencyRepository;
@@ -58,6 +61,7 @@ public class KsnetPaymentService {
     private final KsnetPostApproveService ksnetPostApproveService;
     private final PayPresaleRiskFilterService payPresaleRiskFilterService;
     private final UrlPayPublicCheckoutService urlPayPublicCheckoutService;
+    private final UrlPayCheckoutDisplayPolicyService urlPayCheckoutDisplayPolicyService;
 
     private final ConcurrentHashMap<String, Object> approveLocks = new ConcurrentHashMap<>();
 
@@ -73,7 +77,8 @@ public class KsnetPaymentService {
                                KsnetSaleRecordService ksnetSaleRecordService,
                                KsnetPostApproveService ksnetPostApproveService,
                                PayPresaleRiskFilterService payPresaleRiskFilterService,
-                               @Lazy UrlPayPublicCheckoutService urlPayPublicCheckoutService) {
+                               @Lazy UrlPayPublicCheckoutService urlPayPublicCheckoutService,
+                               UrlPayCheckoutDisplayPolicyService urlPayCheckoutDisplayPolicyService) {
         this.orgUnitRepository = orgUnitRepository;
         this.pgAgencyRepository = pgAgencyRepository;
         this.merchantPgBindingRepository = merchantPgBindingRepository;
@@ -84,6 +89,7 @@ public class KsnetPaymentService {
         this.ksnetPostApproveService = ksnetPostApproveService;
         this.payPresaleRiskFilterService = payPresaleRiskFilterService;
         this.urlPayPublicCheckoutService = urlPayPublicCheckoutService;
+        this.urlPayCheckoutDisplayPolicyService = urlPayCheckoutDisplayPolicyService;
     }
 
     /* ================= 자격증명 · 컨텍스트 ================= */
@@ -157,7 +163,10 @@ public class KsnetPaymentService {
         if (orderNo.isBlank()) {
             return fail("orderNo가 필요합니다.", "INVALID_ORDER_NO");
         }
-        String productName = firstNonBlank(str(body.get("item")), str(body.get("productName")), "Order");
+        /* ICOPAY 내부 저장용 실상품명(가맹 API·입력창). KSNET 전송명은 정책에 따라 분리 */
+        String productNameInternal = firstNonBlank(str(body.get("item")), str(body.get("productName")), "");
+        String productNameForPg = urlPayCheckoutDisplayPolicyService.resolvePgOutboundProductName(
+                orgUnitId, productNameInternal);
         String buyerName = firstNonBlank(str(body.get("customerNm")), str(body.get("buyerName")),
                 joinName(str(body.get("payFirstname")), str(body.get("payLastname"))), "Customer");
         String buyerEmail = firstNonBlank(str(body.get("payEmailAddress")), str(body.get("buyerEmail")),
@@ -175,16 +184,20 @@ public class KsnetPaymentService {
                     payPresaleRiskFilterService.evaluate(orgUnitId, compCode, PgVendor.KSNET, body);
             if (presale.isPresent()) {
                 return presaleRiskBlockOut(presale.get(), orgUnitId, compCode, orderNo, txnOrigin,
-                        amountUsd, routeNo, productName, buyerName, buyerEmail, buyerTel,
+                        amountUsd, routeNo, productNameInternal, buyerName, buyerEmail, buyerTel,
                         shopAmt, shopCur, body);
             }
         }
 
         boolean mobile = resolveMobile(req, str(body.get("deviceType")));
         String publicBase = resolvePublicApiBase(req);
-        /* 가맹 식별정보 미포함 — 복귀 URL 에는 주문번호만(가맹 MID·코드 금지) */
+        /*
+         * 복귀 URL: /api/pay/ksnet/browser-return/{orderNo} (permitAll·GET/POST).
+         * 경로에 주문번호를 넣어 KSNET 이 쿼리를 버려도 서버 승인에 쓸 수 있게 한다.
+         * 가맹 MID·코드는 넣지 않는다.
+         */
         String callbackUrl = PgOutboundUrlPolicy.enforceOwnDomain(
-                publicBase + "/ksnet-pay.html?ksnetReturn=1&orderNo=" + enc(orderNo), publicBase, publicBase);
+                publicBase + "/api/pay/ksnet/browser-return/" + enc(orderNo), publicBase, publicBase);
 
         /* KSNET orderNumb = ICOPAY 불투명 ref(숫자 12자리, PAYSO와 동일). DB order_no = 가맹 orderNo, pay_no·approval_no = ref, tid = chill_transaction_id */
         final String pgOrderRef = com.pg.util.IcopayPgOrderRef.ksnetOrderNumb();
@@ -194,11 +207,11 @@ public class KsnetPaymentService {
             body.put("_icopayResolvedPgCd", resolvedOpPg.trim());
         }
         ksnetSaleRecordService.recordOrTouchPending(orgUnitId, orderNo, amountUsd, CURRENCY_USD, routeNo,
-                productName, txnOrigin, shopAmt, shopCur, buyerName, buyerEmail, buyerTel, body);
+                productNameInternal, txnOrigin, shopAmt, shopCur, buyerName, buyerEmail, buyerTel, body);
 
         String ksnetLang = mapIcopayLangToKsnetLanguage(
                 firstNonBlank(str(body.get("lang")), str(body.get("langCode")), str(body.get("language"))));
-        Map<String, Object> params = buildRequestPayParams(creds, pgOrderRef, productName, amountUsd,
+        Map<String, Object> params = buildRequestPayParams(creds, pgOrderRef, productNameForPg, amountUsd,
                 buyerName, buyerEmail, buyerTel, mobile, callbackUrl, ksnetLang);
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -258,7 +271,8 @@ public class KsnetPaymentService {
         p.put("goodType", "1");
         /* KSNET: language=ENG → 결제창 상점 영문명. 미지정·미지원은 ENG(해외 USD 기본). */
         p.put("language", mapIcopayLangToKsnetLanguage(language));
-        if (mobile && callbackUrl != null && !callbackUrl.isBlank()) {
+        /* PC POPUP 도 3DS ACS 복귀에 callbackUrl 이 쓰일 수 있음 — 모바일만 넣으면 루트(/)→로그인으로 떨어짐 */
+        if (callbackUrl != null && !callbackUrl.isBlank()) {
             p.put("callbackUrl", callbackUrl);
         }
         return p;
@@ -475,7 +489,8 @@ public class KsnetPaymentService {
         if (ouOpt.isEmpty()) {
             return fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND");
         }
-        Optional<PgTrnsctn> txn = ksnetSaleRecordService.findByMerchantAndOrder(ouOpt.get().getCode(), orderNo.trim());
+        String mid = ouOpt.get().getCode() != null ? ouOpt.get().getCode().trim() : "";
+        Optional<PgTrnsctn> txn = ksnetSaleRecordService.findByMerchantAndOrder(mid, orderNo.trim());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("orderNo", orderNo.trim());
         data.put("pgVendor", "ICOPAY");
@@ -497,10 +512,28 @@ public class KsnetPaymentService {
             data.put("paid", "10".equals(st) || "00".equals(st));
             data.put("amount", t.getAmtKrw());
             data.put("currency", t.getCurType());
+            String origin = t.getOrigin() != null ? t.getOrigin().trim() : "";
+            boolean merchantApi = "MERCHANT_API".equalsIgnoreCase(origin);
+            data.put("txnOrigin", origin.isBlank() ? "URL" : origin);
+            data.put("merchantApi", merchantApi);
+            if (merchantApi && !mid.isBlank()) {
+                data.put("siteBackUrl", buildNotiResultSiteBackUrl(mid, orderNo.trim()));
+            }
         }
         out.put("success", true);
         out.put("data", data);
         return out;
+    }
+
+    /** 가맹 API REDIRECT — NOTI Result → 가맹 resultUrl 사이트백 */
+    String buildNotiResultSiteBackUrl(String merchantCode, String orderNo) {
+        String notiBase = NotiProvisionClient.defaultBaseUrlIfBlank(
+                hqNotifyEnvService.getOrCreate().getNotiProvisionBaseUrl());
+        return notiBase + NOTI_RESULT_PATH
+                + "?order=" + enc(orderNo)
+                + "&orderNo=" + enc(orderNo)
+                + "&compId=" + enc(merchantCode)
+                + "&merchantId=" + enc(merchantCode);
     }
 
     /* ================= 내부 ================= */
@@ -517,6 +550,15 @@ public class KsnetPaymentService {
         data.put("amount", t.getAmtKrw());
         data.put("currency", t.getCurType());
         data.put("pgVendor", "ICOPAY");
+        String origin = t.getOrigin() != null ? t.getOrigin().trim() : "";
+        boolean merchantApi = "MERCHANT_API".equalsIgnoreCase(origin);
+        data.put("merchantApi", merchantApi);
+        data.put("txnOrigin", origin.isBlank() ? "URL" : origin);
+        String mid = t.getMerchantId() != null ? t.getMerchantId().trim() : "";
+        String on = t.getOrderNo() != null ? t.getOrderNo().trim() : "";
+        if (merchantApi && !mid.isBlank() && !on.isBlank()) {
+            data.put("siteBackUrl", buildNotiResultSiteBackUrl(mid, on));
+        }
         out.put("data", data);
         return out;
     }

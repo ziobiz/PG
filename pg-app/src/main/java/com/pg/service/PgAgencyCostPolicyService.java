@@ -225,6 +225,7 @@ public class PgAgencyCostPolicyService {
         }
         String useYn = str(body, "useYn");
         p.setUseYn("N".equalsIgnoreCase(useYn) ? "N" : "Y");
+        p.setFxSource(normalizeFxSource(str(body, "fxSource"), p.getPgCd(), p.getVendorNm(), p.getCostNm()));
         policyRepository.save(p);
         appendHistory(p);
         Map<String, Object> res = new LinkedHashMap<>();
@@ -332,6 +333,7 @@ public class PgAgencyCostPolicyService {
         m.put("settleLagN", 1);
         m.put("settleBatchTime", "");
         m.put("useYn", "Y");
+        m.put("fxSource", "BOT");
         return m;
     }
 
@@ -512,8 +514,89 @@ public class PgAgencyCostPolicyService {
         m.put("settleBatchTime", p.getSettleBatchTime() != null ? p.getSettleBatchTime().format(TIME_FMT) : "");
         m.put("settleScheduleLabel", settleScheduleLabel(p));
         m.put("useYn", p.getUseYn() != null ? p.getUseYn() : "Y");
+        m.put("fxSource", normalizeFxSource(p.getFxSource(), p.getPgCd(), p.getVendorNm(), p.getCostNm()));
         m.put("updatedAt", p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : "");
         return m;
+    }
+
+    /**
+     * 운영 PG 코드(예: {@code KSNET USDP})에 대한 DP FX 출처.
+     * 근원원가 {@code fx_source} 우선, 없으면 벤더 휴리스틱(KSNET·TAZAPAY→ECOS, 그 외 BOT).
+     */
+    public String resolveFxSourceForOperationalPg(String operationalPgCd) {
+        String u = operationalPgCd != null ? operationalPgCd.trim().toUpperCase(Locale.ROOT) : "";
+        if (u.isEmpty()) {
+            return defaultFxSourceForNames("", "", "");
+        }
+        String compact = u.replace(' ', '_');
+        Optional<PgAgencyCostPolicy> byCd = policyRepository.findByPgCd(compact);
+        if (byCd.isEmpty() && !compact.equals(u.replace(" ", ""))) {
+            byCd = policyRepository.findByPgCd(u.replace(" ", ""));
+        }
+        if (byCd.isPresent()) {
+            return normalizeFxSource(byCd.get().getFxSource(), byCd.get().getPgCd(),
+                    byCd.get().getVendorNm(), byCd.get().getCostNm());
+        }
+        PgAgencyCostPolicy best = null;
+        int bestScore = 0;
+        for (PgAgencyCostPolicy p : policyRepository.findAllByOrderByPgCdAsc()) {
+            int score = fxMatchScore(u, compact, p);
+            if (score > bestScore) {
+                bestScore = score;
+                best = p;
+            }
+        }
+        if (best != null && bestScore > 0) {
+            return normalizeFxSource(best.getFxSource(), best.getPgCd(), best.getVendorNm(), best.getCostNm());
+        }
+        return defaultFxSourceForNames(u, u, u);
+    }
+
+    private static int fxMatchScore(String opUpper, String opCompact, PgAgencyCostPolicy p) {
+        if (p == null) {
+            return 0;
+        }
+        String cd = p.getPgCd() != null ? p.getPgCd().trim().toUpperCase(Locale.ROOT) : "";
+        String vendor = p.getVendorNm() != null ? p.getVendorNm().trim().toUpperCase(Locale.ROOT) : "";
+        String cost = p.getCostNm() != null ? p.getCostNm().trim().toUpperCase(Locale.ROOT) : "";
+        if (!cd.isEmpty() && (opCompact.equals(cd) || opUpper.replace(" ", "").equals(cd.replace("_", "")))) {
+            return 100;
+        }
+        if (!cd.isEmpty() && (opCompact.startsWith(cd) || opUpper.startsWith(cd.replace('_', ' ')))) {
+            return 80;
+        }
+        if (!vendor.isEmpty() && (opUpper.contains(vendor) || opCompact.contains(vendor.replace(' ', '_')))) {
+            return 60;
+        }
+        if (!cost.isEmpty() && (opUpper.contains(cost) || opCompact.contains(cost.replace(' ', '_')))) {
+            return 40;
+        }
+        return 0;
+    }
+
+    /** {@code BOT}|{@code ECOS}. 비어 있으면 벤더 휴리스틱. */
+    public static String normalizeFxSource(String raw, String pgCd, String vendorNm, String costNm) {
+        String u = raw != null ? raw.trim().toUpperCase(Locale.ROOT) : "";
+        if ("ECOS".equals(u) || "BOK".equals(u) || "BOK_ECOS".equals(u) || "KR".equals(u) || "KOREA".equals(u)) {
+            return "ECOS";
+        }
+        if ("BOT".equals(u) || "TH".equals(u) || "THAILAND".equals(u) || "AUTO".equals(u)) {
+            return "BOT";
+        }
+        if (!u.isEmpty()) {
+            return "BOT";
+        }
+        return defaultFxSourceForNames(pgCd, vendorNm, costNm);
+    }
+
+    public static String defaultFxSourceForNames(String pgCd, String vendorNm, String costNm) {
+        String blob = ((pgCd != null ? pgCd : "") + " "
+                + (vendorNm != null ? vendorNm : "") + " "
+                + (costNm != null ? costNm : "")).toUpperCase(Locale.ROOT);
+        if (blob.contains("KSNET") || blob.contains("TAZAPAY") || blob.contains("TAZA")) {
+            return "ECOS";
+        }
+        return "BOT";
     }
 
     private Map<String, Object> toSummaryMap(PgAgencyCostPolicy p, Map<Long, String> chargebackNames) {

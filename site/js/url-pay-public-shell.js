@@ -686,7 +686,7 @@
     return dial + local.replace(/^0+/, '');
   }
 
-  /** checkout-context — 상품명·가맹점명·다국어 메뉴 표시 옵션(결제 전문과 별개, 화면 노출만) */
+  /** checkout-context — 상품명·가맹점명·다국어 메뉴 표시 옵션(결제 전문과 별개, 화면 노출만). 상품명 입력란은 Y(활성)만. N·MERCHANT 는 숨김 */
   function applyUrlPayPresentationOptions(ctx, opts) {
     opts = opts || {};
     if (!ctx) return;
@@ -1118,8 +1118,8 @@
         if (!custom) custom = ctx.checkoutHeaderSubtitleText ? String(ctx.checkoutHeaderSubtitleText).trim() : '';
         resolved = custom ? { show: true, text: custom } : { show: false, text: '' };
       } else {
-        var def = opts.t ? (opts.t('brandSub3ds') || opts.t('brandSub') || '3DS Secure Payment') : '3DS Secure Payment';
-        resolved = { show: true, text: def };
+        var def = opts.t ? (opts.t('brandSub3ds') || opts.t('brandSub') || '') : '';
+        resolved = def ? { show: true, text: def } : { show: false, text: '' };
       }
     }
     if (!resolved.show) {

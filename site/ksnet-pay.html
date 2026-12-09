@@ -21,7 +21,7 @@
     <div class="pay-card">
       <div class="pay-brand" id="ksnetBrandBlock">
         <div class="pay-brand-logo">ICOPAY</div>
-        <div class="pay-brand-sub" data-i18n="brandSub">Global Payment</div>
+        <div class="pay-brand-sub" data-i18n="brandSub" style="display:none"></div>
       </div>
       <div class="pay-lang" role="group" aria-label="Language" data-i18n-aria="langGroup">
         <button type="button" data-lang="JPN">JPN</button>
@@ -142,7 +142,7 @@
 
       var I18N = {
         KOR: {
-          title: 'ICOPAY 간편결제', brandSub: '해외·간편결제', merchant: '가맹점', item: '상품명', amount: '금액',
+          title: 'ICOPAY 간편결제', brandSub: '', merchant: '가맹점', item: '상품명', amount: '금액',
           firstName: '이름', lastName: '성', email: '이메일', phone: '전화번호', phoneOptional: '전화번호(선택)', pay: '결제하기',
           lead: '주문·구매자 정보를 확인한 뒤 결제 페이지로 이동합니다.',
           name: '성명', order: '주문번호',
@@ -165,7 +165,7 @@
           needFxQuote: '환율 견적을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.'
         },
         ENG: {
-          title: 'ICOPAY Easy Payment', brandSub: 'Global Payment', merchant: 'Merchant', item: 'Item', amount: 'Amount',
+          title: 'ICOPAY Easy Payment', brandSub: '', merchant: 'Merchant', item: 'Item', amount: 'Amount',
           firstName: 'First name', lastName: 'Last name', email: 'Email', phone: 'Phone', phoneOptional: 'Phone (optional)', pay: 'Pay',
           lead: 'Confirm order and shopper details, then continue to payment.',
           name: 'Name', order: 'Order no.',
@@ -188,7 +188,7 @@
           needFxQuote: 'FX quote is missing or expired. Refresh the page and try again.'
         },
         JPN: {
-          title: 'ICOPAY かんたん決済', brandSub: '海外・かんたん決済', merchant: '加盟店', item: '商品名', amount: '金額',
+          title: 'ICOPAY かんたん決済', brandSub: '', merchant: '加盟店', item: '商品名', amount: '金額',
           firstName: '名', lastName: '姓', email: 'メール', phone: '電話番号', phoneOptional: '電話番号(任意)', pay: '支払う',
           lead: '注文・購入者情報を確認してからお支払い画面へ進みます。',
           name: '氏名', order: '注文番号',
@@ -211,7 +211,7 @@
           needFxQuote: '為替見積がありません。ページを再読み込みしてから再度お試しください。'
         },
         CHN: {
-          title: 'ICOPAY 便捷支付', brandSub: '海外·便捷支付', merchant: '商户', item: '商品', amount: '金额',
+          title: 'ICOPAY 便捷支付', brandSub: '', merchant: '商户', item: '商品', amount: '金额',
           firstName: '名', lastName: '姓', email: '邮箱', phone: '电话', phoneOptional: '电话(可选)', pay: '支付',
           lead: '请确认订单与购买人信息后进入支付页。',
           name: '姓名', order: '订单号',
@@ -234,7 +234,7 @@
           needFxQuote: '汇率报价无效或已过期。请刷新页面后重试。'
         },
         THA: {
-          title: 'ICOPAY ชำระเงินง่าย', brandSub: 'ชำระเงินระหว่างประเทศ', merchant: 'ร้านค้า', item: 'สินค้า', amount: 'จำนวนเงิน',
+          title: 'ICOPAY ชำระเงินง่าย', brandSub: '', merchant: 'ร้านค้า', item: 'สินค้า', amount: 'จำนวนเงิน',
           firstName: 'ชื่อ', lastName: 'นามสกุล', email: 'อีเมล', phone: 'โทรศัพท์', phoneOptional: 'โทรศัพท์ (ไม่บังคับ)', pay: 'ชำระเงิน',
           lead: 'ตรวจคำสั่งซื้อและข้อมูลผู้ซื้อ แล้วไปหน้าชำระเงิน',
           name: 'ชื่อ', order: 'เลขคำสั่งซื้อ',
@@ -318,6 +318,10 @@
           } catch (eRl) { /* ignore */ }
         }
         applyBuyerVisibility(checkoutCtx);
+        /* 언어 전환 후 상단 부제(비활성·본사/가맹 설정) 다시 적용 — i18n이 brandSub를 덮어쓰지 않도록 */
+        if (window.PG_URL_PAY_SHELL && PG_URL_PAY_SHELL.applyCheckoutHeaderSubtitle) {
+          PG_URL_PAY_SHELL.applyCheckoutHeaderSubtitle(checkoutCtx, { t: t, getLang: function () { return LANG; } });
+        }
         if (window.PG_URL_PAY_SHELL && PG_URL_PAY_SHELL.applyRedirectCheckoutCopy && checkoutCtx) {
           PG_URL_PAY_SHELL.applyRedirectCheckoutCopy(checkoutCtx, { t: t, getLang: function () { return LANG; } });
         }
@@ -396,6 +400,38 @@
       function hideErr() {
         var el = document.getElementById('configError');
         if (el) el.style.display = 'none';
+      }
+      function isMerchantApiFlow() {
+        if (PAY_ENTRY_MERCHANT_API) return true;
+        try {
+          if (String(new URLSearchParams(location.search).get('entry') || '').toLowerCase() === 'merchant_api') return true;
+        } catch (eE) { /* ignore */ }
+        var pend = readPending();
+        return !!(pend && pend.merchantApi);
+      }
+      function buildNotiSiteBackUrl(orderNo, compId) {
+        var on = String(orderNo || '').trim();
+        var cid = String(compId || '').trim();
+        if (!on || !cid) return '';
+        return 'https://noti.icopay.net/noti/result/ksnet'
+          + '?order=' + encodeURIComponent(on)
+          + '&orderNo=' + encodeURIComponent(on)
+          + '&compId=' + encodeURIComponent(cid)
+          + '&merchantId=' + encodeURIComponent(cid);
+      }
+      function goSiteBack(url) {
+        var u = String(url || '').trim();
+        if (!u) return false;
+        try { clearPending(); } catch (eC) { /* ignore */ }
+        try { location.replace(u); } catch (eL) { location.href = u; }
+        return true;
+      }
+      function finishPaidWithSiteBack(orderNo, compId, apiData, msg) {
+        var api = isMerchantApiFlow() || !!(apiData && apiData.merchantApi);
+        var siteBack = apiData && apiData.siteBackUrl ? String(apiData.siteBackUrl).trim() : '';
+        if (api && !siteBack) siteBack = buildNotiSiteBackUrl(orderNo, compId);
+        if (api && siteBack && goSiteBack(siteBack)) return;
+        showFinished(true, msg || (t('paid') + (orderNo ? (' (' + orderNo + ')') : '')));
       }
       function showFinished(ok, msg) {
         var f = document.getElementById('ksnetForm'); if (f) f.style.display = 'none';
@@ -601,7 +637,12 @@
 
       /* ============ 결제 대기 마커(모바일 복귀 대비) ============ */
       function savePending(orderNo, compId, deviceType) {
-        try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ orderNo: orderNo, compId: compId, deviceType: deviceType, at: Date.now() })); } catch (e) {}
+        try {
+          sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+            orderNo: orderNo, compId: compId, deviceType: deviceType, at: Date.now(),
+            merchantApi: !!PAY_ENTRY_MERCHANT_API
+          }));
+        } catch (e) {}
       }
       function clearPending() {
         try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
@@ -616,32 +657,37 @@
         return postJson('/api/pay/ksnet/approve', {
           orderNo: orderNo, compId: compId || '', payKey: payKey, deviceType: deviceType || 'POPUP'
         }).then(function (res) {
-          clearPending();
           if (res && res.success) {
-            showFinished(true, t('paid') + (orderNo ? (' (' + orderNo + ')') : ''));
+            finishPaidWithSiteBack(orderNo, compId, (res && res.data) || {}, t('paid') + (orderNo ? (' (' + orderNo + ')') : ''));
           } else {
+            clearPending();
             showFinished(false, resolveApiErrorMessage(res));
           }
         }).catch(function (err) {
+          clearPending();
           showFinished(false, (err && err.message) || t('networkErr'));
         });
       }
-      function pollResult(orderNo, compId, tries) {
+      function pollResult(orderNo, compId, tries, maxTries) {
         showProcessing();
         var n = tries || 0;
+        var max = (maxTries != null && maxTries > 0) ? maxTries : 20;
         fetchJson(apiUrl('/api/pay/ksnet/result-status',
           'orderNo=' + encodeURIComponent(orderNo) + (compId ? ('&compId=' + encodeURIComponent(compId)) : '')))
           .then(function (res) {
             var d = (res && res.data) || {};
             var st = String(d.paymentStatus || '').toUpperCase();
-            if (d.paid === true || st === 'PAID') { clearPending(); showFinished(true, t('paid') + ' (' + orderNo + ')'); return; }
+            if (d.paid === true || st === 'PAID') {
+              finishPaidWithSiteBack(orderNo, compId, d, t('paid') + ' (' + orderNo + ')');
+              return;
+            }
             if (st === 'FAILED' || st === 'CANCELED' || st === 'CANCELLED') { clearPending(); showFinished(false, t('authCancelled')); return; }
-            if (n >= 20) { showFinished(false, t('payFailed')); return; }
-            setTimeout(function () { pollResult(orderNo, compId, n + 1); }, 2500);
+            if (n >= max) { showFinished(false, t('payFailed')); return; }
+            setTimeout(function () { pollResult(orderNo, compId, n + 1, max); }, 2500);
           })
           .catch(function () {
-            if (n >= 20) { showFinished(false, t('networkErr')); return; }
-            setTimeout(function () { pollResult(orderNo, compId, n + 1); }, 2500);
+            if (n >= max) { showFinished(false, t('networkErr')); return; }
+            setTimeout(function () { pollResult(orderNo, compId, n + 1, max); }, 2500);
           });
       }
       function abortOnServer(orderNo, compId, reason) {
@@ -658,17 +704,47 @@
         var f = document.getElementById('ksnetForm'); if (f) f.style.display = 'none';
         applyI18n();
         var p = new URLSearchParams(location.search);
-        var orderNo = (p.get('orderNo') || p.get('orderNumber') || '').trim();
+        var orderNo = (p.get('orderNo') || p.get('orderNumber') || p.get('orderNumb') || p.get('ordernumber') || '').trim();
         var payKey = (p.get('payKey') || p.get('commConId') || p.get('reCommConId') || '').trim();
+        var authYn = String(p.get('authyn') || p.get('authYn') || '').trim().toUpperCase();
+        var outcome = String(p.get('outcome') || '').trim().toLowerCase();
+        var outcomeMsg = (p.get('msg') || '').trim();
         var compId = (p.get('m') || p.get('compId') || '').trim();
         var pend = readPending();
         if (!orderNo && pend) orderNo = pend.orderNo || '';
         if (!compId && pend) compId = pend.compId || '';
-        if (!orderNo) { showFinished(false, t('payFailed')); return; }
+        /* 서버 browser-return 에서 이미 승인한 경우 — 가맹 API 는 NOTI Result 로 사이트백 */
+        if (outcome === 'paid') {
+          if (isMerchantApiFlow()) {
+            showProcessing();
+            fetchJson(apiUrl('/api/pay/ksnet/result-status',
+              'orderNo=' + encodeURIComponent(orderNo) + (compId ? ('&compId=' + encodeURIComponent(compId)) : '')))
+              .then(function (res) {
+                var d = (res && res.data) || {};
+                finishPaidWithSiteBack(orderNo, compId, d, t('paid') + (orderNo ? (' (' + orderNo + ')') : ''));
+              })
+              .catch(function () {
+                finishPaidWithSiteBack(orderNo, compId, { merchantApi: true }, t('paid') + (orderNo ? (' (' + orderNo + ')') : ''));
+              });
+            return;
+          }
+          clearPending();
+          showFinished(true, t('paid') + (orderNo ? (' (' + orderNo + ')') : ''));
+          return;
+        }
+        if (outcome === 'fail' || authYn === 'X' || authYn === 'N') {
+          clearPending();
+          showFinished(false, outcomeMsg || t('authCancelled'));
+          return;
+        }
+        if (!orderNo && !payKey) { showFinished(false, t('payFailed')); return; }
         if (payKey) {
-          approveOnServer(orderNo, compId, payKey, 'MOBILE');
+          approveOnServer(orderNo || (pend && pend.orderNo) || '', compId, payKey, 'MOBILE');
+        } else if (orderNo) {
+          /* pending: 짧은 폴링(서버 승인·웹훅 대기). 예전처럼 1분 끌지 않음 */
+          pollResult(orderNo, compId, 0, outcome === 'pending' ? 8 : 20);
         } else {
-          pollResult(orderNo, compId, 0);
+          showFinished(false, t('payFailed'));
         }
       }
 

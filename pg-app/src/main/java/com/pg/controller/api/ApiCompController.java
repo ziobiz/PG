@@ -603,13 +603,22 @@ public class ApiCompController {
 
     @GetMapping("/check-login-id")
     public ResponseEntity<ApiResponse<Map<String, Object>>> checkLoginId(
-            @RequestParam(required = false) String loginId) {
+            @RequestParam(required = false) String loginId,
+            @RequestParam(required = false) String excludeCompId,
+            @RequestParam(required = false) String compId) {
         String lid = loginId != null ? loginId.trim() : "";
         if (lid.isEmpty()) {
             return ResponseEntity.ok(ApiResponse.fail("로그인ID를 입력하세요.", "VALIDATION"));
         }
-        boolean available = compService.isLoginIdAvailable(lid);
-        return ResponseEntity.ok(ApiResponse.ok(Map.of("loginId", lid, "available", available)));
+        /* excludeCompId 또는 레거시 alias compId — 상세 수정 시 본인 업체 로그인ID는 사용 가능으로 본다 */
+        String exclude = excludeCompId != null && !excludeCompId.isBlank()
+                ? excludeCompId.trim()
+                : (compId != null ? compId.trim() : "");
+        boolean available = compService.isLoginIdAvailable(lid, exclude.isEmpty() ? null : exclude);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of(
+                "loginId", lid,
+                "available", available,
+                "excludeCompId", exclude)));
     }
 
     /**

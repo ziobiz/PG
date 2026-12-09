@@ -33,6 +33,8 @@ import java.util.Set;
  *       {@code displayCurrencyMode}({@value #DISPLAY_CURRENCY_MODE_FIXED}|{@value #DISPLAY_CURRENCY_MODE_MULTI}),
  *       멀티 시 선택지는 {@code displayCurrencies} 배열 또는 전역 순서, FX 자동(BOT)·수동, 마진.
  *       수동(THB 정산) 시 표시통화별 환산은 {@code manualThbPerByDisplayCurrency} JSON 객체(예: 키 KRW·JPY)로 지정 가능</li>
+ *   <li>{@code fxMode=AUTO} 일 때 연동·배포 「결제대행사 등록」 {@code fx_source}(BOT|ECOS)를 따름.
+ *       한국 결제사(KSNET·TAZAPAY)는 ECOS, 그 외는 BOT. URL설정에서 ECOS·MANUAL 명시 시 그 값을 유지</li>
  *   <li>레거시: {@code pgSettings} 없을 때 가맹점 바인딩 {@code DISPLAY_FX_THB} + 전역 마진, 실결제 THB</li>
  * </ul>
  * <p>{@link #MODE_DISPLAY_FX_THB} 는 레거시 코드명입니다. 의미는 「표시통화 DP → PG 실결제 통화(THB에 한정되지 않음)」입니다.
@@ -93,6 +95,7 @@ public class UrlPayDisplayFxService {
     private final HqApiConfigRepository hqApiConfigRepository;
     private final BotThailandExchangeRateService botThailandExchangeRateService;
     private final BokEcosExchangeRateService bokEcosExchangeRateService;
+    private final PgAgencyCostPolicyService pgAgencyCostPolicyService;
 
     private final String configuredHmacSecret;
 
@@ -100,10 +103,12 @@ public class UrlPayDisplayFxService {
             HqApiConfigRepository hqApiConfigRepository,
             BotThailandExchangeRateService botThailandExchangeRateService,
             BokEcosExchangeRateService bokEcosExchangeRateService,
+            PgAgencyCostPolicyService pgAgencyCostPolicyService,
             @Value("${pg.url-pay-fx.quote-hmac-secret:}") String configuredHmacSecret) {
         this.hqApiConfigRepository = hqApiConfigRepository;
         this.botThailandExchangeRateService = botThailandExchangeRateService;
         this.bokEcosExchangeRateService = bokEcosExchangeRateService;
+        this.pgAgencyCostPolicyService = pgAgencyCostPolicyService;
         this.configuredHmacSecret = configuredHmacSecret != null ? configuredHmacSecret.trim() : "";
     }
 
@@ -115,6 +120,26 @@ public class UrlPayDisplayFxService {
         }
         if ("ECOS".equals(u) || "BOK".equals(u) || "BOK_ECOS".equals(u)) {
             return "ECOS";
+        }
+        return "AUTO";
+    }
+
+    /**
+     * URL결제 {@code fxMode} + 결제대행사 등록 {@code fx_source} 합성.
+     * MANUAL·ECOS 명시는 유지. AUTO 이면 근원원가 FX(BOT|ECOS)를 따른다.
+     */
+    public String resolveEffectiveFxMode(String operationalPgCd, String configuredFxMode) {
+        String mode = normalizeFxMode(configuredFxMode);
+        if ("MANUAL".equals(mode) || "ECOS".equals(mode)) {
+            return mode;
+        }
+        try {
+            String src = pgAgencyCostPolicyService.resolveFxSourceForOperationalPg(operationalPgCd);
+            if ("ECOS".equalsIgnoreCase(src)) {
+                return "ECOS";
+            }
+        } catch (Exception ignored) {
+            /* cost lookup best-effort — AUTO=BOT */
         }
         return "AUTO";
     }
@@ -332,7 +357,7 @@ public class UrlPayDisplayFxService {
         if (settlement == null || settlement.isBlank()) {
             settlement = defaultSettlementForBuild(pgNode);
         }
-        String fxMode = normalizeFxMode(pgNode != null && pgNode.size() > 0
+        String fxMode = resolveEffectiveFxMode(pgU, pgNode != null && pgNode.size() > 0
                 ? pgNode.path("fxMode").asText("AUTO")
                 : "AUTO");
         BigDecimal settlementPerUnit;
@@ -875,7 +900,7 @@ public class UrlPayDisplayFxService {
             return Optional.of(amount);
         }
         JsonNode pgNode = pgSettingsNode(normalizePgCd(operationalPgCd));
-        String fxMode = normalizeFxMode(pgNode != null && pgNode.isObject()
+        String fxMode = resolveEffectiveFxMode(operationalPgCd, pgNode != null && pgNode.isObject()
                 ? pgNode.path("fxMode").asText("AUTO") : "AUTO");
         if ("ECOS".equals(fxMode)) {
             Optional<BigDecimal> ecos = bokEcosExchangeRateService.settlementPerUnit(from, to);

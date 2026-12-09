@@ -37,18 +37,18 @@ public class PaysoSaleRecordService {
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
-    private final MerchantOutboundNotifyService merchantOutboundNotifyService;
+    private final PaysoNotiMirrorService paysoNotiMirrorService;
     private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
 
     public PaysoSaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                    OrgUnitRepository orgUnitRepository,
                                    @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
-                                   @Lazy MerchantOutboundNotifyService merchantOutboundNotifyService,
+                                   @Lazy PaysoNotiMirrorService paysoNotiMirrorService,
                                    HqLedgerSysSettingsService hqLedgerSysSettingsService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
-        this.merchantOutboundNotifyService = merchantOutboundNotifyService;
+        this.paysoNotiMirrorService = paysoNotiMirrorService;
         this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
     }
 
@@ -482,8 +482,7 @@ public class PaysoSaleRecordService {
     }
 
     /**
-     * PAYSO PG 웹훅과 무관 — ICOPAY가 실패(99)로 확정한 건은 수신통보로 가맹에 맞춤.
-     * 이미 동일 status로 송신된 경우 {@link MerchantOutboundNotifyService} 가 스킵.
+     * PAYSO PG 웹훅과 무관 — ICOPAY가 실패(99)로 확정한 건은 NOTI {@code /noti/payso} 미러로 가맹 릴레이.
      */
     private void scheduleIcopayOriginFailNotify(PgTrnsctn t, String notifyChannel) {
         if (t == null || t.getTrnId() == null || t.getTrnId().isBlank()) {
@@ -496,8 +495,8 @@ public class PaysoSaleRecordService {
                 ? notifyChannel.trim()
                 : "PAYSO_PENDING_EXPIRED";
         try {
-            merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, ch);
-            log.info("PAYSO ICOPAY-origin fail notify scheduled mid={} order={} trnId={} channel={} (no PAYSO webhook required)",
+            paysoNotiMirrorService.scheduleFailMirrorAfterCommit(t, ch);
+            log.info("PAYSO ICOPAY-origin fail notify via NOTI mid={} order={} trnId={} channel={}",
                     t.getMerchantId(), t.getOrderNo(), t.getTrnId(), ch);
         } catch (Exception e) {
             log.warn("PAYSO ICOPAY-origin fail notify schedule failed mid={} order={}: {}",

@@ -6,13 +6,568 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.59';
+  var CURRENT_LIVE = '8.76';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.76', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '가맹 서버 통보: 수신통보의 NOTI PG 입구(/noti/ksnet·payso 등)로 ICOPAY 직송·HMAC 금지 — NOTI 미러→가맹 callback만(raw-body 서명 안정화)',
+          'KSNET·PAYSO 대기만료·승인·후속무효: NOTI 경유 통보. 웹훅 서명 안내 문구 보강'
+        ],
+        EN: [
+          'Merchant server notify: no ICOPAY direct HMAC POST to NOTI PG ingress (/noti/ksnet·payso) — NOTI mirror→merchant callback only (stable raw-body HMAC)',
+          'KSNET·PAYSO pending-expire / approve / follow-up: notify via NOTI; webhook sign help text updated'
+        ],
+        JP: [
+          '加盟サーバ通知: 受信通知のNOTI PG入口(/noti/ksnet·payso等)へICOPAY直送・HMAC禁止 — NOTIミラー→加盟callbackのみ(raw-body署名安定)',
+          'KSNET・PAYSO待機期限切れ・承認・後続取消はNOTI経由。Webhook署名案内を補強'
+        ],
+        CH: [
+          '商户服务器通知：禁止 ICOPAY 向接收通知里的 NOTI PG 入口(/noti/ksnet·payso)直送并带 HMAC — 仅 NOTI 镜像→商户 callback（稳定 raw-body 签名）',
+          'KSNET·PAYSO 等待超时/批准/后续作废经 NOTI；Webhook 签名说明已更新'
+        ],
+        TH: [
+          'แจ้งร้าน: ห้าม ICOPAY POST+HMAC ตรงไปทางเข้า NOTI PG (/noti/ksnet·payso) — ใช้มิเรอร์ NOTI→callback ร้านเท่านั้น (HMAC raw-body คงที่)',
+          'KSNET·PAYSO หมดเวลารอ/อนุมัติ/ติดตาม: แจ้งผ่าน NOTI · อัปเดตข้อความลายเซ็น Webhook'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: [
+          'KSNET 결제 성공 후 가맹이 NOTI 릴레이 1통만 받는지(이중 통보·서명 불일치 없음)',
+          '대기 만료 실패 시에도 NOTI→가맹으로 FAILED 통보·X-Icopay-Signature 검증 가능',
+          '수신통보 URL이 /noti/ksnet 이어도 ICOPAY 로그에 NOTI_PG_INGRESS_SKIPPED_USE_MIRROR'
+        ]}],
+        EN: [{ title: 'Check', steps: [
+          'After KSNET paid: merchant gets one NOTI relay (no dual HMAC mismatch)',
+          'Pending expire fail still reaches merchant via NOTI with verifiable signature',
+          'If recv URL is /noti/ksnet, ICOPAY logs NOTI_PG_INGRESS_SKIPPED_USE_MIRROR'
+        ]}],
+        JP: [{ title: '確認', steps: [
+          'KSNET成功後、加盟はNOTIリレー1通のみ',
+          '待機期限切れ失敗もNOTI経由で署名検証可能',
+          '受信URL=/noti/ksnetならSKIPログ'
+        ]}],
+        CH: [{ title: '确认', steps: [
+          'KSNET 成功后商户仅收到一条 NOTI 转发',
+          '等待超时失败仍经 NOTI 且可验签',
+          '接收 URL=/noti/ksnet 时见 SKIP 日志'
+        ]}],
+        TH: [{ title: 'ตรวจ', steps: [
+          'หลัง KSNET สำเร็จ ร้านได้รีเลย์ NOTI ครั้งเดียว',
+          'หมดเวลารอล้มเหลวยังไปร้านผ่าน NOTI และตรวจลายเซ็นได้',
+          'ถ้า URL รับ=/noti/ksnet จะมีล็อก SKIP'
+        ]}]
+      }
+    },
+    {
+      version: '8.75', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '가맹 웹훅 서명 「실효」칸: 읽기 전용(회색)·직접 입력 불가. Y=파스텔 녹색, N=회색. 「본사설정 따름」이면 본사 실효 Y/N 그대로 표시'
+        ],
+        EN: [
+          'Merchant webhook sign Effective field: read-only (gray), not editable. Y=pastel green, N=gray. Follow HQ shows HQ effective Y/N as-is'
+        ],
+        JP: [
+          '加盟Webhook署名「実効」欄: 読み取り専用(灰)・入力不可。Y=パステル緑、N=灰。「本社設定に従う」は本社実効Y/Nをそのまま表示'
+        ],
+        CH: [
+          '商户 Webhook 签名「实效」栏：只读（灰）、不可编辑。Y=淡绿，N=灰。「跟随总部」原样显示总部实效 Y/N'
+        ],
+        TH: [
+          'ช่อง「ผลจริง」ลายเซ็น Webhook ร้าน: อ่านอย่างเดียว(เทา)·แก้ไม่ได้ Y=เขียวพาสเทล N=เทา · ตามสำนักงานใหญ่ แสดง Y/N ของ HQ ตามจริง'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: [
+          '업체관리 → 가맹 상세 → 웹훅 서명 카드의 「실효」칸이 입력 불가(회색 계열)인지',
+          '웹훅 서명=활성 → 실효 Y(파스텔 녹색), 비활성 → N(회색)',
+          '본사설정 따름 → 본사 기본에 따른 Y/N이 실효에 표시되는지'
+        ]}],
+        EN: [{ title: 'Check', steps: [
+          'Merchant detail → Webhook sign → Effective is read-only',
+          'Active → Effective Y (pastel green); Inactive → N (gray)',
+          'Follow HQ → Effective shows HQ Y/N'
+        ]}],
+        JP: [{ title: '確認', steps: [
+          '加盟詳細→Webhook署名の実効が入力不可',
+          '有効→Y(緑)、無効→N(灰)',
+          '本社設定に従う→本社のY/N表示'
+        ]}],
+        CH: [{ title: '确认', steps: [
+          '商户详情→Webhook 签名实效只读',
+          '启用→Y（淡绿），停用→N（灰）',
+          '跟随总部→显示总部 Y/N'
+        ]}],
+        TH: [{ title: 'ตรวจ', steps: [
+          'รายละเอียดร้าน→ลายเซ็น Webhook ช่องผลจริงอ่านอย่างเดียว',
+          'เปิด→Y (เขียว) / ปิด→N (เทา)',
+          'ตาม HQ→แสดง Y/N ของ HQ'
+        ]}]
+      }
+    },
+    {
+      version: '8.74', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '결제대행사 등록 기본정보에 FX(BOT·ECOS) 추가 — 목록에 FX 열 표시',
+          'DP 환산: AUTO일 때 근원원가 FX를 따름. KSNET·TAZAPAY=ECOS(한국은행), 그 외=BOT(태국은행)으로 기존 원가 백필'
+        ],
+        EN: [
+          'PG cost register: FX (BOT·ECOS) on basic info + FX column in list',
+          'DP FX AUTO follows cost FX source; backfill KSNET·TAZAPAY=ECOS (BOK), others=BOT (Thailand)'
+        ],
+        JP: [
+          '決済代行登録の基本情報にFX(BOT・ECOS)追加・一覧にFX列',
+          'DP換算AUTOは原価FXに従う。KSNET・TAZAPAY=ECOS(韓国銀行)、他=BOT(タイ中央銀行)で既存を埋める'
+        ],
+        CH: [
+          '收单方成本登记基本信息增加 FX(BOT·ECOS)，列表显示 FX 列',
+          'DP 自动汇率跟随成本 FX；既有 KSNET·TAZAPAY=ECOS（韩国银行），其余=BOT（泰国）'
+        ],
+        TH: [
+          'ลงทะเบียนต้นทุน PG: เพิ่ม FX (BOT·ECOS) ในข้อมูลพื้นฐาน + คอลัมน์ FX',
+          'DP AUTO ตาม FX ของต้นทุน; เติม KSNET·TAZAPAY=ECOS (เกาหลี), อื่นๆ=BOT (ไทย)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: [
+          '연동·배포 → 결제대행사 등록 → 기본정보에서 FX=BOT/ECOS 선택·저장',
+          '목록에 FX 열이 BOT 또는 ECOS로 보이는지',
+          'KSNET·TAZAPAY 행이 ECOS인지, 기타는 BOT인지',
+          'KSNET USDP 표시 JPY→청구 USD 견적이 ECOS(한국은행) 기준인지'
+        ]}],
+        EN: [{ title: 'Check', steps: [
+          'Integration → PG cost register → set FX=BOT/ECOS and save',
+          'List FX column shows BOT or ECOS',
+          'KSNET·TAZAPAY = ECOS; others = BOT',
+          'KSNET USDP JPY→USD quote uses ECOS (BOK)'
+        ]}],
+        JP: [{ title: '確認', steps: [
+          '連携・配信 → 決済代行登録 → FX=BOT/ECOS を保存',
+          '一覧のFX列がBOT/ECOS',
+          'KSNET・TAZAPAY=ECOS、他=BOT',
+          'KSNET USDP のJPY→USD見積がECOSか'
+        ]}],
+        CH: [{ title: '确认', steps: [
+          '对接·部署 → 收单方成本登记 → 选择 FX=BOT/ECOS 并保存',
+          '列表 FX 列为 BOT 或 ECOS',
+          'KSNET·TAZAPAY=ECOS，其余=BOT',
+          'KSNET USDP JPY→USD 报价走 ECOS'
+        ]}],
+        TH: [{ title: 'ตรวจ', steps: [
+          'เชื่อมต่อ·ดีพลอย → ลงทะเบียนต้นทุน PG → เลือก FX=BOT/ECOS แล้วบันทึก',
+          'คอลัมน์ FX แสดง BOT หรือ ECOS',
+          'KSNET·TAZAPAY=ECOS ที่เหลือ=BOT',
+          'KSNET USDP JPY→USD ใช้ ECOS'
+        ]}]
+      }
+    },
+    {
+      version: '8.73', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '긴급: NOTI→ICOPAY pg-notify 경로 코드 KSNET(및 OMSPAY·PAYSO·Tazapay) 허용 — UNKNOWN_NOTIFY_TARGET「경로 코드 미등록」으로 노티 미러가 거절되던 문제 수정'
+        ],
+        EN: [
+          'Hotfix: allow KSNET (and OMSPAY·PAYSO·Tazapay) on NOTI→ICOPAY pg-notify path — fixed UNKNOWN_NOTIFY_TARGET rejecting notify mirror'
+        ],
+        JP: [
+          '緊急: NOTI→ICOPAY pg-notify の経路コード KSNET(およびOMSPAY・PAYSO・Tazapay)を許可 — UNKNOWN_NOTIFY_TARGETでノティミラーが拒否される不具合を修正'
+        ],
+        CH: [
+          '紧急：允许 NOTI→ICOPAY pg-notify 路径码 KSNET（及 OMSPAY·PAYSO·Tazapay）— 修复 UNKNOWN_NOTIFY_TARGET 导致通知镜像被拒'
+        ],
+        TH: [
+          'ด่วน: อนุญาตรหัสพาธ KSNET (และ OMSPAY·PAYSO·Tazapay) บน pg-notify NOTI→ICOPAY — แก้ UNKNOWN_NOTIFY_TARGET ที่ทำให้มิเรอร์โนติถูกปฏิเสธ'
+        ]
+      }
+    },
+    {
+      version: '8.72', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          'KSNET 가맹 API: 결제 성공 후 ICOPAY 완료화면에 머물지 않고 NOTI Result → 가맹 resultUrl 사이트백',
+          '상품명 사용 3모드: 활성(직접입력)·미사용(PG 중립명 Online Payment)·가맹점 사용(API 상품명) — ICOPAY 전산 실명과 KSNET 전송명 분리'
+        ],
+        EN: [
+          'KSNET merchant API: after paid, site-back via NOTI Result → merchant resultUrl (no stuck ICOPAY done page)',
+          'Product name 3 modes: Active (form) · Off (neutral Online Payment to PG) · Merchant API name — ICOPAY keeps real name separately'
+        ],
+        JP: [
+          'KSNET加盟API: 決済成功後ICOPAY完了画面に止まらず NOTI Result→加盟resultUrlへサイトバック',
+          '商品名3モード: 有効(直接入力)・未使用(PGへ中立名Online Payment)・加盟API名 — ICOPAY内部実名とKSNET送信名を分離'
+        ],
+        CH: [
+          'KSNET 商户 API：支付成功后经 NOTI Result→商户 resultUrl 回跳，不停留 ICOPAY 完成页',
+          '商品名三模式：启用(直接输入)·未使用(PG 中立名 Online Payment)·商户 API 名 — ICOPAY 实名与 KSNET 发送分离'
+        ],
+        TH: [
+          'KSNET API ร้าน: หลังจ่ายสำเร็จ กลับร้านผ่าน NOTI Result→resultUrl ไม่ค้างหน้าเสร็จ ICOPAY',
+          'โหมดชื่อสินค้า 3 แบบ: เปิด (พิมพ์)·ปิด (ชื่อกลาง Online Payment ถึง PG)·ชื่อจาก API ร้าน — แยกชื่อจริงใน ICOPAY กับที่ส่ง KSNET'
+        ]
+      }
+    },
+    {
+      version: '8.71', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          'KSNET 복귀: k.payKey(승인키)를 주문번호로 오인해 「주문을 찾을 수 없습니다」가 나던 오류 수정',
+          'callback 경로 주문번호 우선·authYn은 Y/N/X만 인정, 승인키 별도 추출 보강'
+        ],
+        EN: [
+          'KSNET return: fixed mistaking k.payKey (approve key) for orderNo → “order not found”',
+          'Prefer callback path orderNo; authYn only Y/N/X; stronger payKey extraction'
+        ],
+        JP: [
+          'KSNET復帰: k.payKey(承認キー)を注文番号と誤認し「注文が見つかりません」になる不具合を修正',
+          'callback経路の注文番号を優先、authYnはY/N/Xのみ、承認キー抽出を強化'
+        ],
+        CH: [
+          'KSNET 回跳: 修复将 k.payKey（批准键）误当作订单号导致“找不到订单”',
+          '优先 callback 路径订单号；authYn 仅认 Y/N/X；加强批准键提取'
+        ],
+        TH: [
+          'KSNET กลับมา: แก้จับ k.payKey เป็นเลขคำสั่งซื้อแล้วขึ้น “ไม่พบคำสั่งซื้อ”',
+          'ใช้เลขคำสั่งใน path ก่อน, authYn รับแค่ Y/N/X, ดึง payKey ให้ชัดขึ้น'
+        ]
+      }
+    },
+    {
+      version: '8.70', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          'KSNET 모바일·3DS 복귀 시 reCommConId(승인키) 수신 후 서버에서 바로 승인',
+          '「Checking the payment result」에서 폴링만 하다 실패하던 문제 수정'
+        ],
+        EN: [
+          'KSNET mobile/3DS return: approve on server when reCommConId (pay key) is received',
+          'Fixed hang on “Checking the payment result” then fail after polling only'
+        ],
+        JP: [
+          'KSNETモバイル・3DS復帰でreCommConId(承認キー)受信後にサーバーで即承認',
+          '「Checking the payment result」でポーリングのみして失敗する問題を修正'
+        ],
+        CH: [
+          'KSNET 移动/3DS 回跳收到 reCommConId（批准键）后由服务器直接批准',
+          '修复停在 Checking the payment result 仅轮询后失败'
+        ],
+        TH: [
+          'KSNET มือถือ/3DS กลับมาแล้วได้ reCommConId แล้วอนุมัติที่เซิร์ฟเวอร์ทันที',
+          'แก้ค้างที่ Checking the payment result แล้วล้มเหลวหลังโพลอย่างเดียว'
+        ]
+      }
+    },
+    {
+      version: '8.69', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          'KSNET 3DS 후 api 루트(/)로 복귀 시 관리자 로그인 화면으로 떨어지던 오류 수정',
+          '브라우저 복귀 URL을 /api/pay/ksnet/browser-return 으로 통일(PC·모바일), 루트 오인입도 결제창으로 재연결'
+        ],
+        EN: [
+          'Fixed KSNET 3DS return to api root (/) dropping buyers on the admin login screen',
+          'Unified browser return to /api/pay/ksnet/browser-return (PC+mobile); root misfires re-route to checkout'
+        ],
+        JP: [
+          'KSNET 3DS後にapiルート(/)へ戻り管理ログイン画面になる不具合を修正',
+          'ブラウザ復帰URLを /api/pay/ksnet/browser-return に統一(PC・モバイル)、ルート誤着も決済画面へ'
+        ],
+        CH: [
+          '修复 KSNET 3DS 后回到 api 根路径(/) 落入管理登录页的问题',
+          '浏览器回跳统一为 /api/pay/ksnet/browser-return（PC+移动）；误入根路径也导回支付页'
+        ],
+        TH: [
+          'แก้ KSNET 3DS แล้วกลับ root api (/) แล้วเจอหน้าล็อกอินแอดมิน',
+          'รวม URL กลับเป็น /api/pay/ksnet/browser-return (PC+มือถือ) และพา root ผิดทางกลับหน้าชำระ'
+        ]
+      }
+    },
+    {
+      version: '8.68', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '월 거래액 약정: 금액·비율 빈칸 저장 시 「금액/비율 형식이 올바르지 않습니다」오류 수정(빈값=0)'
+        ],
+        EN: [
+          'Volume commitment: fixed “invalid amount/rate format” when saving blank amount/rate fields (blank = 0)'
+        ],
+        JP: [
+          '月取引額約定: 金額・比率が空欄の保存で「形式が正しくない」エラーになる不具合を修正(空=0)'
+        ],
+        CH: [
+          '月交易额约定: 修复金额/比例留空保存时报“格式不正确”(空白按0处理)'
+        ],
+        TH: [
+          'ข้อผูกพันยอดรายเดือน: แก้ข้อผิดพลาดรูปแบบจำนวน/% เมื่อช่องว่าง (ว่าง=0)'
+        ]
+      }
+    },
+    {
+      version: '8.67', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '업체등록(이동 복사 포함): 로그인ID를 저장한 뒤 중복검사해 본인 ID를 「사용 중」으로 오인하던 오류 수정',
+          '이동 복사 시 원본과 같은 로그인ID 입력·저장을 막고 새 ID 안내'
+        ],
+        EN: [
+          'Company register (incl. move-copy): fixed false “login ID in use” after saving own ID before duplicate check',
+          'Move-copy blocks reusing the source merchant login ID and prompts for a new one'
+        ],
+        JP: [
+          '業者登録(移動コピー含む): ログインID保存後の重複検査で自IDを使用中と誤判定する不具合を修正',
+          '移動コピー時、元と同じログインIDの入力・保存を防ぎ新IDを案内'
+        ],
+        CH: [
+          '商户注册(含移动复制): 修复先保存登录ID再查重导致把自身判为“已占用”的错误',
+          '移动复制禁止沿用原商户登录ID并提示使用新ID'
+        ],
+        TH: [
+          'ลงทะเบียนร้าน(รวมย้ายคัดลอก): แก้ตรวจซ้ำหลังบันทึกแล้วคิดว่ารหัสตัวเองถูกใช้',
+          'ย้ายคัดลอกห้ามใช้รหัสเข้าใช้ต้นทาง และแนะนำให้ใส่รหัสใหม่'
+        ]
+      }
+    },
+    {
+      version: '8.66', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          'KSNET·Eximbay 결제창 하드코딩 부제「해외·간편결제」제거',
+          '상단 부제 비활성 시 언어 전환 후에도 다시 나타나지 않도록 수정'
+        ],
+        EN: [
+          'Removed hardcoded KSNET/Eximbay subtitle “overseas / simple pay”',
+          'Header subtitle stays hidden after language switch when set to Disabled'
+        ],
+        JP: [
+          'KSNET・Eximbay決済の固定サブタイトル「海外・かんたん決済」を削除',
+          '上部サブタイトル非活性時、言語切替後も再表示されないよう修正'
+        ],
+        CH: [
+          '移除 KSNET/Eximbay 支付页硬编码副标题「海外·便捷支付」',
+          '顶部副标题设为停用后，切换语言也不再显示'
+        ],
+        TH: [
+          'ลบคำบรรทัดรองฮาร์ดโค้ด「ชำระต่างประเทศ/ง่าย」ในหน้า KSNET/Eximbay',
+          'เมื่อปิดคำบรรทัดบน สลับภาษาแล้วยังไม่โชว์ซ้ำ'
+        ]
+      }
+    },
+    {
+      version: '8.65', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '노티관리: PG=KSNET·PAYSO·Tazapay·QBANG 선택 시 정산대상이 JPAY/ChillPay로 잘못 나오던 오류 수정',
+          'KSNET 선택 시 KSNET 전산 대상만 표시(없으면 노티 추가등록 안내)'
+        ],
+        EN: [
+          'NOTI provision: fixed KSNET/PAYSO/Tazapay/QBANG wrongly listing JPAY/ChillPay ledger targets',
+          'KSNET shows only KSNET ledger targets (or register guidance if none)'
+        ],
+        JP: [
+          'ノティ管理: PG=KSNET・PAYSO・Tazapay・QBANGで全算対象がJPAY/ChillPayになる不具合を修正',
+          'KSNET選択時はKSNET全算対象のみ(無ければ追加登録案内)'
+        ],
+        CH: [
+          '通知管理：修复选 KSNET/PAYSO/Tazapay/QBANG 时账务目标误显示为 JPAY/ChillPay',
+          '选 KSNET 时仅显示 KSNET 账务目标（无则提示追加登记）'
+        ],
+        TH: [
+          'จัดการ NOTI: แก้เลือก KSNET/PAYSO/Tazapay/QBANG แล้วโชว์เป้าหมาย JPAY/ChillPay ผิด',
+          'เลือก KSNET แสดงเฉพาะเป้าหมาย KSNET (ถ้าไม่มีจะแนะนำให้ลงทะเบียน)'
+        ]
+      }
+    },
+    {
+      version: '8.64', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '가맹 상세·수정 저장 시 본인 로그인ID를 「사용 중」으로 잘못 막는 오류 수정',
+          '로그인ID 중복확인·ID변경이 동일 가맹 소속 계정은 허용(excludeCompId)'
+        ],
+        EN: [
+          'Fixed merchant detail save wrongly treating own login ID as already in use',
+          'Login ID check / change allows the same merchant’s account (excludeCompId)'
+        ],
+        JP: [
+          '加盟詳細保存で自ログインIDを使用中と誤判定する不具合を修正',
+          'ログインID重複確認・変更は同一加盟のアカウントを許可(excludeCompId)'
+        ],
+        CH: [
+          '修复商户详情保存时将本店登录ID误判为已占用',
+          '登录ID查重/变更允许同一商户账号（excludeCompId）'
+        ],
+        TH: [
+          'แก้บันทึกรายละเอียดร้านที่ติดว่า Login ID ตัวเองถูกใช้แล้ว',
+          'ตรวจซ้ำ/เปลี่ยน Login ID อนุญาตบัญชีร้านเดียวกัน (excludeCompId)'
+        ]
+      }
+    },
+    {
+      version: '8.63', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '「추가등록」→ 버튼명 「이동 복사」(관리자 전용, 가맹점 비노출)',
+          '이동 복사는 업체등록 미리채움만 — 하단 [저장] 후에야 등록 반영',
+          '이동 복사 세션 반영 실패 수정(대상 총판 상위 유지·성공 후 세션 삭제)'
+        ],
+        EN: [
+          '“Additional registration” button renamed “Move copy” (admins only; hidden for merchants)',
+          'Move copy only pre-fills registration — applied after bottom Save',
+          'Fixed move-copy session apply (keep target parent; clear session only on success)'
+        ],
+        JP: [
+          '「追加登録」ボタン名を「移動コピー」に(管理者専用・加盟非表示)',
+          '移動コピーは登録の事前入力のみ — 下部[保存]後に反映',
+          '移動コピーのセッション反映失敗を修正(対象総販維持・成功後に削除)'
+        ],
+        CH: [
+          '「追加注册」按钮更名为「移动复制」（仅管理员；商户不显示）',
+          '移动复制仅预填注册页 — 底部[保存]后才生效',
+          '修复移动复制会话未生效（保留目标总代；成功后才清除会话）'
+        ],
+        TH: [
+          'ปุ่ม「ลงทะเบียนเพิ่ม」→「ย้ายคัดลอก」(ผู้ดูแลเท่านั้น ซ่อนจากร้าน)',
+          'ย้ายคัดลอกเติมล่วงหน้าเท่านั้น — มีผลหลังกด[บันทึก]ด้านล่าง',
+          'แก้เซสชันย้ายคัดลอกไม่ติด (คงต้นสังกัดปลายทาง ล้างเซสชันเมื่อสำเร็จ)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '사용', steps: [
+          '관리자: 원본 가맹 업체정보 → 「추가등록」에서 대상 총판 선택 → [이동 복사]',
+          '업체등록에서 미리 채워진 항목·상위 확인, 로그인ID·비밀번호 입력',
+          '하단 [저장]을 눌러야 신규 가맹으로 반영 (이동 복사만으로는 미등록)',
+          '저장 후 수수료·결제대행사 설정'
+        ]}],
+        EN: [{ title: 'How to', steps: [
+          'Admin: source merchant detail → Additional registration → choose target → Move copy',
+          'On registration, confirm pre-filled fields/parent, enter login ID/password',
+          'Press Save at the bottom to register (move copy alone does not create the merchant)',
+          'Then set fees and PG'
+        ]}],
+        JP: [{ title: '使い方', steps: [
+          '管理者: 元加盟情報→「追加登録」で対象総販選択→[移動コピー]',
+          '登録で事前入力・上位を確認しログインID・パスワード入力',
+          '下部[保存]で新規加盟として反映(移動コピーだけでは未登録)',
+          '保存後に手数料・決済代行を設定'
+        ]}],
+        CH: [{ title: '用法', steps: [
+          '管理员：原商户详情 →「追加注册」选择目标总代 →[移动复制]',
+          '在注册页确认预填与上级，输入登录ID/密码',
+          '必须点底部[保存]才注册（仅移动复制不会建档）',
+          '保存后设置手续费与支付机构'
+        ]}],
+        TH: [{ title: 'วิธีใช้', steps: [
+          'ผู้ดูแล: รายละเอียดร้านต้นทาง →「ลงทะเบียนเพิ่ม」เลือกตัวแทน →[ย้ายคัดลอก]',
+          'ในหน้าลงทะเบียนตรวจข้อมูลที่เติมไว้/ต้นสังกัด กรอก Login ID/รหัสผ่าน',
+          'ต้องกด[บันทึก]ด้านล่างจึงลงทะเบียน (ย้ายคัดลอกอย่างเดียวไม่สร้างร้าน)',
+          'หลังบันทึกตั้งค่าธรรมเนียมและ PG'
+        ]}]
+      }
+    },
+    {
+      version: '8.62', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '가맹 업체정보에 빨강 파스텔 「추가등록」 카드(기본정보↔가맹점 상세 사이)',
+          '대상 총판 드롭다운 선택 + 더블확인 후 다른 총판으로 복사'
+        ],
+        EN: [
+          'Merchant detail: red-pastel “Additional registration” card (between Basic and Merchant detail)',
+          'Target distributor dropdown + double confirm before copy'
+        ],
+        JP: [
+          '加盟情報に赤パステル「追加登録」カード(基本情報↔加盟詳細の間)',
+          '対象総販ドロップダウン＋ダブル確認後にコピー'
+        ],
+        CH: [
+          '商户详情新增红色粉彩「追加注册」卡片（基本信息与商户详细之间）',
+          '目标总代下拉选择 + 双重确认后复制'
+        ],
+        TH: [
+          'หน้ารายละเอียดร้าน: การ์ด「ลงทะเบียนเพิ่ม」โทนแดงพาสเทล (ระหว่างข้อมูลพื้นฐานกับรายละเอียดร้าน)',
+          'เลือกตัวแทนปลายทางแบบดรอปดาวน์ + ยืนยันสองครั้งก่อนคัดลอก'
+        ]
+      }
+    },
+    {
+      version: '8.61', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '「다른 총판으로 복사」 버튼을 가맹 업체정보 기본정보 카드 상단으로 이동(찾기 쉽게)'
+        ],
+        EN: [
+          'Moved “Copy to another distributor” to the top of merchant Basic info card'
+        ],
+        JP: [
+          '「別の総販へコピー」を加盟基本情報カード上部へ移動'
+        ],
+        CH: [
+          '「复制到其他总代」移到商户基本信息卡片顶部'
+        ],
+        TH: [
+          'ย้ายปุ่ม「คัดลอกไปตัวแทนหลักอื่น」ไปด้านบนการ์ดข้อมูลพื้นฐาน'
+        ]
+      }
+    },
+    {
+      version: '8.60', kind: 'minor', date: '2026-12-09',
+      items: {
+        KO: [
+          '가맹 「다른 총판으로 복사」: 업체상세→업체등록으로 기본·웹결제·정산방법 가져오기(대상 총판에서 등록)',
+          '수수료·결제대행사·로그인은 복사하지 않음(저장 후 수동 설정). 기준통화는 대상 총판 상속'
+        ],
+        EN: [
+          'Merchant “Copy to another distributor”: detail → registration imports basic/web-pay/settlement (register under target)',
+          'Fees, PG bindings, and login are not copied (set after save). Base currency inherits from target distributor'
+        ],
+        JP: [
+          '加盟「別の総販へコピー」: 詳細→登録で基本・WEB決済・精算方法を取込(対象総販配下で登録)',
+          '手数料・決済代行・ログインは未コピー(保存後設定)。基準通貨は対象総販を継承'
+        ],
+        CH: [
+          '商户「复制到其他总代」：详情→注册带入基本/网页支付/结算方式（在目标总代下注册）',
+          '不复制手续费、支付机构、登录（保存后设置）。基准货币继承目标总代'
+        ],
+        TH: [
+          'ร้าน「คัดลอกไปตัวแทนหลักอื่น」: รายละเอียด→ลงทะเบียน ดึงพื้นฐาน/เว็บเพย์/วิธีชำระ (ลงใต้ตัวแทนปลายทาง)',
+          'ไม่คัดลอกค่าธรรมเนียม/PG/ล็อกอิน (ตั้งหลังบันทึก) สกุลฐานสืบทอดจากตัวแทนปลายทาง'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '사용', steps: [
+          '원본 가맹 업체정보 → 기본정보 상단 [다른 총판으로 복사]',
+          '업체등록에서 상위=USD 총판(예: OTL JP USD) 선택·로그인 입력 후 저장',
+          '저장 후 수수료·결제대행사 설정'
+        ]}],
+        EN: [{ title: 'How to', steps: [
+          'Source merchant detail → Basic info top “Copy to another distributor”',
+          'On registration, set parent = target distributor, enter login, save',
+          'Then set fees and PG bindings'
+        ]}],
+        JP: [{ title: '使い方', steps: [
+          '元加盟の情報→基本情報上部「別の総販へコピー」',
+          '登録で上位=対象総販・ログイン入力後保存',
+          '保存後に手数料・決済代行を設定'
+        ]}],
+        CH: [{ title: '用法', steps: [
+          '原商户详情→基本信息顶部「复制到其他总代」',
+          '注册页选择上级=目标总代、填写登录后保存',
+          '保存后再设手续费与支付机构'
+        ]}],
+        TH: [{ title: 'วิธีใช้', steps: [
+          'หน้ารายละเอียดร้าน → ด้านบนข้อมูลพื้นฐาน「คัดลอกไปตัวแทนหลักอื่น」',
+          'หน้าลงทะเบียนเลือกต้นสังกัด=ตัวแทนปลายทาง กรอกล็อกอินแล้วบันทึก',
+          'หลังบันทึกตั้งค่าธรรมเนียมและ PG'
+        ]}]
+      }
+    },
     {
       version: '8.59', kind: 'minor', date: '2026-12-07',
       items: {

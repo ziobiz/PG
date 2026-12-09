@@ -1022,8 +1022,11 @@
         });
       });
     },
-    compCheckLoginId: function (loginId) {
-      return get('/api/comp/check-login-id', { loginId: loginId || '' }).then(function (r) { return r.data; });
+    compCheckLoginId: function (loginId, excludeCompId) {
+      var q = { loginId: loginId || '' };
+      var ex = excludeCompId != null ? String(excludeCompId).trim() : '';
+      if (ex) q.excludeCompId = ex;
+      return get('/api/comp/check-login-id', q).then(function (r) { return r.data; });
     },
     compCheckChatbotAdminUsername: function (compId, chatbotAdminUsername) {
       return get('/api/comp/check-chatbot-admin-username', {

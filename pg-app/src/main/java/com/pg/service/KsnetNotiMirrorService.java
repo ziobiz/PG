@@ -50,6 +50,28 @@ public class KsnetNotiMirrorService {
     }
 
     /**
+     * ICOPAY-origin 실패(대기 만료 등) — NOTI {@code /noti/ksnet} → 가맹 callback 릴레이(HMAC).
+     * 수신통보 URL({@code /noti/ksnet})로 MerchantOutbound 직송하지 않는다.
+     */
+    public void scheduleFailAfterCommit(PgTrnsctn txn, String outcomeReasonCode) {
+        if (txn == null || !PgVendor.isKsnetFamily(txn.getVan())) {
+            return;
+        }
+        final Map<String, Object> body = buildFailBody(txn, outcomeReasonCode);
+        Runnable job = () -> post(body);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    job.run();
+                }
+            });
+        } else {
+            job.run();
+        }
+    }
+
+    /**
      * ICOPAY 후속조치(자동무효·자동환불·강제환불) 커밋 후 NOTI {@code /noti/ksnet} 로 무효·환불 통보.
      * KSNET 은 취소 웹훅이 없으므로 ICOPAY 가 상태 변경을 NOTI 에 알린다.
      *
@@ -125,6 +147,28 @@ public class KsnetNotiMirrorService {
         }
         body.put("pgKind", "ksnet");
         body.put("icopay_source", "ksnet_approve_mirror");
+        return body;
+    }
+
+    Map<String, Object> buildFailBody(PgTrnsctn txn, String outcomeReasonCode) {
+        Map<String, Object> body = buildBody(txn, false);
+        body.put("status", "99");
+        body.put("paymentStatus", "FAILED");
+        body.put("PaymentStatus", "1");
+        body.put("notifyChannel", "PENDING_EXPIRE");
+        body.put("icopay_source", "ksnet_fail_mirror");
+        body.put("ts", System.currentTimeMillis());
+        String code = outcomeReasonCode != null && !outcomeReasonCode.isBlank()
+                ? outcomeReasonCode.trim()
+                : "KSNET_PENDING_EXPIRED";
+        body.put("outcomeReasonCode", code);
+        if (txn.getOutcomeReason() != null && !txn.getOutcomeReason().isBlank()) {
+            String or = txn.getOutcomeReason().trim();
+            body.put("outcomeReason", or.length() > 500 ? or.substring(0, 500) : or);
+        }
+        if (txn.getTrnId() != null && !txn.getTrnId().isBlank()) {
+            body.put("trnId", txn.getTrnId().trim());
+        }
         return body;
     }
 

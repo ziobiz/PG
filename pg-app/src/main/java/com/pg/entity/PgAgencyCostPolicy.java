@@ -239,6 +239,13 @@ public class PgAgencyCostPolicy {
     @Column(name = "use_yn", nullable = false, length = 1)
     private String useYn = "Y";
 
+    /**
+     * DP FX 환율 출처. {@code BOT}=태국은행(THB 경유), {@code ECOS}=한국은행(KRW 경유).
+     * 한국 결제사(KSNET·TAZAPAY 등)는 ECOS, 그 외는 BOT 권장.
+     */
+    @Column(name = "fx_source", nullable = false, length = 8)
+    private String fxSource = "BOT";
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -420,6 +427,10 @@ public class PgAgencyCostPolicy {
     public void setSettleBatchTime(LocalTime settleBatchTime) { this.settleBatchTime = settleBatchTime; }
     public String getUseYn() { return useYn; }
     public void setUseYn(String useYn) { this.useYn = useYn != null ? useYn : "Y"; }
+    public String getFxSource() { return fxSource; }
+    public void setFxSource(String fxSource) {
+        this.fxSource = fxSource != null && !fxSource.isBlank() ? fxSource.trim().toUpperCase() : "BOT";
+    }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

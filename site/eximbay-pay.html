@@ -22,7 +22,7 @@
     <div class="pay-card">
       <div class="pay-brand" id="eximbayBrandBlock">
         <div class="pay-brand-logo">ICOPAY</div>
-        <div class="pay-brand-sub" data-i18n="brandSub">Global Payment</div>
+        <div class="pay-brand-sub" data-i18n="brandSub" style="display:none"></div>
       </div>
       <div class="pay-lang" role="group" aria-label="Language" data-i18n-aria="langGroup">
         <button type="button" data-lang="JPN">JPN</button>
@@ -142,7 +142,7 @@
 
       var I18N = {
         KOR: {
-          title: 'ICOPAY 간편결제', brandSub: '해외·간편결제', merchant: '가맹점', item: '상품명', amount: '금액',
+          title: 'ICOPAY 간편결제', brandSub: '', merchant: '가맹점', item: '상품명', amount: '금액',
           payMethod: '결제수단', firstName: '이름', lastName: '성', email: '이메일', phoneOptional: '전화번호(선택)', pay: '결제하기',
           hostedNote: '안전한 결제창에서 신용카드·PayPay·일본 편의점·은행·UnionPay를 진행합니다.',
           hostedNoteCard: '카드 정보를 입력한 뒤 결제를 진행합니다.',
@@ -168,7 +168,7 @@
           errInvalidSession: '결제 세션이 유효하지 않거나 만료되었습니다. 가맹점에서 다시 시도해 주세요.'
         },
         ENG: {
-          title: 'ICOPAY Easy Payment', brandSub: 'Global Payment', merchant: 'Merchant', item: 'Item', amount: 'Amount',
+          title: 'ICOPAY Easy Payment', brandSub: '', merchant: 'Merchant', item: 'Item', amount: 'Amount',
           payMethod: 'Payment method', firstName: 'First name', lastName: 'Last name', email: 'Email', phoneOptional: 'Phone (optional)', pay: 'Pay',
           hostedNote: 'You will complete credit card, PayPay, Japan convenience store/bank, or UnionPay on a secure window.',
           hostedNoteCard: 'Enter your card details to pay.',
@@ -194,7 +194,7 @@
           errInvalidSession: 'The payment session is invalid or has expired. Please try again from the merchant.'
         },
         JPN: {
-          title: 'ICOPAY かんたん決済', brandSub: '海外・かんたん決済', merchant: '加盟店', item: '商品名', amount: '金額',
+          title: 'ICOPAY かんたん決済', brandSub: '', merchant: '加盟店', item: '商品名', amount: '金額',
           payMethod: '決済手段', firstName: '名', lastName: '姓', email: 'メール', phoneOptional: '電話番号(任意)', pay: '支払う',
           hostedNote: '安全な決済画面でクレジットカード・PayPay・コンビニ/銀行・UnionPayを行います。',
           hostedNoteCard: 'カード情報を入力して決済します。',
@@ -220,7 +220,7 @@
           errInvalidSession: '決済セッションが無効か期限切れです。加盟店から再度お試しください。'
         },
         CHN: {
-          title: 'ICOPAY 便捷支付', brandSub: '海外·便捷支付', merchant: '商户', item: '商品', amount: '金额',
+          title: 'ICOPAY 便捷支付', brandSub: '', merchant: '商户', item: '商品', amount: '金额',
           payMethod: '支付方式', firstName: '名', lastName: '姓', email: '邮箱', phoneOptional: '电话(可选)', pay: '支付',
           hostedNote: '将在安全窗口完成银行卡、PayPay、日本便利店/银行、银联支付。',
           hostedNoteCard: '请填写卡号后支付。',
@@ -246,7 +246,7 @@
           errInvalidSession: '支付会话无效或已过期。请从商户重新发起。'
         },
         THA: {
-          title: 'ICOPAY ชำระเงินง่าย', brandSub: 'ชำระเงินระหว่างประเทศ', merchant: 'ร้านค้า', item: 'สินค้า', amount: 'จำนวนเงิน',
+          title: 'ICOPAY ชำระเงินง่าย', brandSub: '', merchant: 'ร้านค้า', item: 'สินค้า', amount: 'จำนวนเงิน',
           payMethod: 'วิธีชำระเงิน', firstName: 'ชื่อ', lastName: 'นามสกุล', email: 'อีเมล', phoneOptional: 'โทรศัพท์ (ไม่บังคับ)', pay: 'ชำระเงิน',
           hostedNote: 'ชำระด้วยบัตรเครดิต, PayPay, ร้านสะดวกซื้อ/ธนาคารญี่ปุ่น หรือ UnionPay ในหน้าต่างที่ปลอดภัย',
           hostedNoteCard: 'กรอกข้อมูลบัตรแล้วชำระเงิน',
@@ -334,6 +334,9 @@
         LANG = c;
         applyI18n();
         renderMethodButtons();
+        if (window.PG_URL_PAY_SHELL && PG_URL_PAY_SHELL.applyCheckoutHeaderSubtitle) {
+          PG_URL_PAY_SHELL.applyCheckoutHeaderSubtitle(checkoutCtx, { t: t, getLang: function () { return LANG; } });
+        }
       }
       function applyI18n() {
         document.querySelectorAll('[data-i18n]').forEach(function (el) {

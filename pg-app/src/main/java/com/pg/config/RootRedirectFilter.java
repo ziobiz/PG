@@ -19,6 +19,10 @@ public class RootRedirectFilter extends OncePerRequestFilter {
         if (!"GET".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
+        /* KSNET 3DS 복귀 파라미터가 있으면 로그인으로 보내지 않음(KsnetBrowserReturnFilter가 처리) */
+        if (com.pg.config.KsnetBrowserReturnFilter.looksLikeKsnetBrowserReturn(request)) {
+            return true;
+        }
         String uri = request.getRequestURI();
         String ctx = request.getContextPath() == null ? "" : request.getContextPath();
         if (ctx.isEmpty()) {

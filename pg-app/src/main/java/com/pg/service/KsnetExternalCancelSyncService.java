@@ -16,7 +16,7 @@ import java.util.Optional;
  * KSNET 관리자 콘솔에서 이미 취소된 거래를 ICOPAY 상태에 동기화하는 무효 처리.
  * <p>
  * KSNET 취소 API는 호출하지 않는다(이미 KSNET에서 취소된 건에 중복 취소 요청을 막기 위함).
- * 상태를 성공(10) → 무효(40)로 바꾸고, 가맹 통보(PAY_FOLLOW)와 NOTI 무효 미러를 커밋 후 보낸다.
+ * 상태를 성공(10) → 무효(40)로 바꾸고, NOTI 무효 미러(가맹 릴레이)를 커밋 후 보낸다.
  * 정산 완료 건은 정산 환수 처리가 필요하므로 여기서 처리하지 않는다.
  */
 @Service
@@ -25,16 +25,13 @@ public class KsnetExternalCancelSyncService {
     static final String ACTION_CODE = "KSNET_EXTERNAL_VOID";
 
     private final PgTrnsctnRepository trnsctnRepository;
-    private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final KsnetNotiMirrorService ksnetNotiMirrorService;
     private final OutcomeReasonWarmCoordinator outcomeReasonWarmCoordinator;
 
     public KsnetExternalCancelSyncService(PgTrnsctnRepository trnsctnRepository,
-                                          MerchantOutboundNotifyService merchantOutboundNotifyService,
                                           KsnetNotiMirrorService ksnetNotiMirrorService,
                                           OutcomeReasonWarmCoordinator outcomeReasonWarmCoordinator) {
         this.trnsctnRepository = trnsctnRepository;
-        this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.ksnetNotiMirrorService = ksnetNotiMirrorService;
         this.outcomeReasonWarmCoordinator = outcomeReasonWarmCoordinator;
     }
@@ -75,7 +72,6 @@ public class KsnetExternalCancelSyncService {
         trnsctnRepository.save(t);
         outcomeReasonWarmCoordinator.onRecorded(recorded);
 
-        merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, "PAY_FOLLOW");
         ksnetNotiMirrorService.scheduleFollowUpAfterCommit(t, "VOID");
         return result(t, "40", "KSNET 외부취소 동기화 무효 처리되었습니다. (KSNET 취소 API 미호출)");
     }

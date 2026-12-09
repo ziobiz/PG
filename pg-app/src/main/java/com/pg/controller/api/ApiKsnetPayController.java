@@ -7,17 +7,26 @@ import com.pg.repository.OrgUnitRepository;
 import com.pg.service.KsnetPaymentService;
 import com.pg.service.KsnetSaleRecordService;
 import com.pg.service.OrgServiceUseService;
+import com.pg.util.KsnetBrowserReturnParams;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -29,6 +38,8 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/pay/ksnet")
 public class ApiKsnetPayController {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiKsnetPayController.class);
 
     private final KsnetPaymentService ksnetPaymentService;
     private final KsnetSaleRecordService ksnetSaleRecordService;
@@ -109,6 +120,90 @@ public class ApiKsnetPayController {
             return ResponseEntity.ok(ApiResponse.fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND"));
         }
         return wrap(ksnetPaymentService.buyerResultStatus(orgUnitId, orderNo), "상태 조회 실패", "STATUS_FAILED");
+    }
+
+    /**
+     * KSNET 브라우저 복귀(3DS·MOBILE callbackUrl). GET/POST 모두 허용.
+     * 모바일은 보통 {@code reCommConId} POST → 여기서 서버 승인 후 결과 HTML 로 303.
+     * (클라이언트에 payKey 를 맡기지 않음 — URL 누락·폴링 실패 방지)
+     */
+    @GetMapping(value = "/browser-return")
+    public ResponseEntity<Void> browserReturnGet(HttpServletRequest request) {
+        return browserReturnFinish(request, null);
+    }
+
+    @PostMapping(value = "/browser-return")
+    public ResponseEntity<Void> browserReturnPost(HttpServletRequest request) {
+        return browserReturnFinish(request, null);
+    }
+
+    @GetMapping(value = "/browser-return/{orderNo}")
+    public ResponseEntity<Void> browserReturnGetPath(HttpServletRequest request,
+                                                     @PathVariable("orderNo") String orderNoPath) {
+        return browserReturnFinish(request, orderNoPath);
+    }
+
+    @PostMapping(value = "/browser-return/{orderNo}")
+    public ResponseEntity<Void> browserReturnPostPath(HttpServletRequest request,
+                                                      @PathVariable("orderNo") String orderNoPath) {
+        return browserReturnFinish(request, orderNoPath);
+    }
+
+    private ResponseEntity<Void> browserReturnFinish(HttpServletRequest request, String orderNoPath) {
+        String payKey = KsnetBrowserReturnParams.payKey(request);
+        /*
+         * 경로 /browser-return/{orderNo} 를 최우선.
+         * KSNET 은 k.payKey 만 POST 하는 경우가 많고, 과거 공통 폴백이 승인키를 주문번호로 오인해 NOT_FOUND 가 났다.
+         */
+        String orderNo = KsnetBrowserReturnParams.resolveOrderNo(request, orderNoPath, payKey);
+        String authYn = KsnetBrowserReturnParams.authYn(request);
+        String method = request.getMethod() != null ? request.getMethod() : "";
+        log.info("KSNET browser-return method={} orderNo={} pathOrder={} payKeyPresent={} authYn={} params={}",
+                method, orderNo.isEmpty() ? "-" : orderNo,
+                KsnetBrowserReturnParams.pathOrderNo(orderNoPath).isEmpty() ? "-"
+                        : KsnetBrowserReturnParams.pathOrderNo(orderNoPath),
+                !payKey.isEmpty(),
+                authYn.isEmpty() ? "-" : authYn, KsnetBrowserReturnParams.paramNamesCsv(request));
+
+        StringBuilder loc = new StringBuilder("/ksnet-pay.html?ksnetReturn=1");
+        if (!orderNo.isEmpty()) {
+            loc.append("&orderNo=").append(encQ(orderNo));
+        }
+
+        String authU = authYn.toUpperCase(Locale.ROOT);
+        if ("X".equals(authU) || "N".equals(authU)) {
+            loc.append("&outcome=fail&msg=").append(encQ("auth_cancelled"));
+            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(loc.toString())).build();
+        }
+
+        if (!payKey.isEmpty()) {
+            Map<String, Object> result = ksnetPaymentService.executeApprove(
+                    "", orderNo, payKey, true, request.getRemoteAddr());
+            boolean ok = Boolean.TRUE.equals(result.get("success"));
+            Object dataObj = result.get("data");
+            if (ok && dataObj instanceof Map<?, ?> dm) {
+                Object on = dm.get("orderNo");
+                if (on != null && !String.valueOf(on).isBlank() && orderNo.isEmpty()) {
+                    orderNo = String.valueOf(on).trim();
+                    loc = new StringBuilder("/ksnet-pay.html?ksnetReturn=1&orderNo=").append(encQ(orderNo));
+                }
+            }
+            if (ok) {
+                loc.append("&outcome=paid");
+            } else {
+                String msg = String.valueOf(result.getOrDefault("message", "approve_failed"));
+                loc.append("&outcome=fail&msg=").append(encQ(msg.length() > 180 ? msg.substring(0, 180) : msg));
+            }
+            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(loc.toString())).build();
+        }
+
+        /* payKey 없음 — 결과 HTML 에서 폴링(서버 승인 전 웹훅 등). 키 없이 장시간 대기하지 않도록 안내 파라미터 */
+        loc.append("&outcome=pending");
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(loc.toString())).build();
+    }
+
+    private static String encQ(String s) {
+        return URLEncoder.encode(s != null ? s : "", StandardCharsets.UTF_8);
     }
 
     /** NOTI ingress {@code icopayOrderLookupUrl} — {@code GET .../order-lookup?order=} (헤더 X-Icopay-Comp-Id). */

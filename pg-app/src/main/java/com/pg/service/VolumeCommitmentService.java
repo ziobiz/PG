@@ -160,7 +160,18 @@ public class VolumeCommitmentService {
     private static boolean isExempt(String csv,YearMonth ym){return Arrays.stream(nz(csv).split("[,\\s]+")).anyMatch(ym.toString()::equals);}
     private static String exempt(String s){if(s==null||s.isBlank())return "";for(String x:s.split("[,\\s]+"))if(!x.matches("\\d{4}-(0[1-9]|1[0-2])"))throw new IllegalArgumentException("면제월은 YYYY-MM 형식입니다.");return s.trim();}
     private static String mode(String s,boolean follow){String u=s!=null?s.trim().toUpperCase(Locale.ROOT):"";if("USE".equals(u)||"UNUSED".equals(u)||(follow&&"FOLLOW".equals(u)))return u;return follow?"FOLLOW":"UNUSED";}
-    private static BigDecimal nonNegative(Object o){try{return new BigDecimal(o!=null?o.toString():"0").max(BigDecimal.ZERO);}catch(Exception e){throw new IllegalArgumentException("금액/비율 형식이 올바르지 않습니다.");}}
+    /** 빈값·공백·null → 0. 천단위 콤마·공백 제거 후 파싱. */
+    private static BigDecimal nonNegative(Object o) {
+        if (o == null) return BigDecimal.ZERO;
+        String s = o.toString().trim();
+        if (s.isEmpty() || "-".equals(s) || "—".equals(s)) return BigDecimal.ZERO;
+        s = s.replace(",", "").replace(" ", "").replace("%", "");
+        try {
+            return new BigDecimal(s).max(BigDecimal.ZERO);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("금액/비율 형식이 올바르지 않습니다.");
+        }
+    }
     private static String ccy(String s){String u=s!=null?s.trim().toUpperCase(Locale.ROOT):"KRW";return u.matches("[A-Z]{3}")?u:"KRW";}
     private static String str(Map<String,Object> m,String k){Object v=m!=null?m.get(k):null;return v!=null?v.toString():null;}
     private static String normKey(String s){return s!=null?s.trim():"";} private static BigDecimal nz(BigDecimal v){return v!=null?v:BigDecimal.ZERO;} private static String nz(String v){return v!=null?v:"";} private static String plain(BigDecimal v){return nz(v).stripTrailingZeros().toPlainString();}

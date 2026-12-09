@@ -91,7 +91,8 @@
         if (dv && dv !== dk) { def = dv; break; }
       }
     }
-    if (!def) def = '3DS Secure Payment';
+    /* 기본 문구 키가 비어 있으면 표시하지 않음(하드코딩 「해외·간편결제」 등 제거). 비활성(DISABLED)과 동일하게 숨김 */
+    if (!def) return { show: false, text: '' };
     return { show: true, text: def };
   }
 

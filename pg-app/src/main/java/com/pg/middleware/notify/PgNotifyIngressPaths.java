@@ -55,8 +55,44 @@ public final class PgNotifyIngressPaths {
         return lower.contains("/noti/result/");
     }
 
-    /** 아웃바운드 가맹 통보로 보내면 안 되는 URL(루프·브라우저 Result). */
+    /**
+     * NOTI PG 웹훅 입구({@code /noti/ksnet}, {@code /noti/payso} 등) —
+     * 업체 「수신통보 URL」에 고정 입구로 저장되지만, ICOPAY→가맹 직통 아웃바운드 대상이 아니다.
+     * 여기에 서명(HMAC) POST 하면 PG 웹훅으로 재진입·본문 재직렬화로 raw-body 검증이 들쭉날쭉해진다.
+     * 가맹 서버 통보는 NOTI 미러(릴레이)만 사용한다.
+     */
+    public static boolean isNotiPgWebhookIngressUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        String lower = url.trim().toLowerCase(Locale.ROOT);
+        if (isNotiBrowserResultUrl(lower)) {
+            return false;
+        }
+        /* /noti/{slug} — slug 에 / 없음. result·api 제외 */
+        int idx = lower.indexOf("/noti/");
+        if (idx < 0) {
+            return false;
+        }
+        String rest = lower.substring(idx + "/noti/".length());
+        if (rest.isEmpty()) {
+            return false;
+        }
+        if (rest.startsWith("result/") || rest.startsWith("api/") || rest.startsWith("callback/")) {
+            return false;
+        }
+        int slash = rest.indexOf('/');
+        String slug = slash < 0 ? rest : rest.substring(0, slash);
+        if (slug.isEmpty() || slug.contains("?")) {
+            slug = slug.contains("?") ? slug.substring(0, slug.indexOf('?')) : slug;
+        }
+        return !slug.isEmpty() && slug.indexOf('.') < 0;
+    }
+
+    /** 아웃바운드 가맹 통보로 보내면 안 되는 URL(루프·브라우저 Result·NOTI PG 입구). */
     public static boolean isForbiddenMerchantOutboundUrl(String url) {
-        return isIcopayNotifyIngressUrl(url) || isNotiBrowserResultUrl(url);
+        return isIcopayNotifyIngressUrl(url)
+                || isNotiBrowserResultUrl(url)
+                || isNotiPgWebhookIngressUrl(url);
     }
 }

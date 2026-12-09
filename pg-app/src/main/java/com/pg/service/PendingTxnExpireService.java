@@ -34,6 +34,8 @@ public class PendingTxnExpireService {
     private final KsnetSaleRecordService ksnetSaleRecordService;
     private final TazapaySaleRecordService tazapaySaleRecordService;
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
+    private final KsnetNotiMirrorService ksnetNotiMirrorService;
+    private final PaysoNotiMirrorService paysoNotiMirrorService;
     private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
 
     /** 기본 30분 — OMSPAY 기존 정책과 동일. */
@@ -52,6 +54,8 @@ public class PendingTxnExpireService {
                                    KsnetSaleRecordService ksnetSaleRecordService,
                                    TazapaySaleRecordService tazapaySaleRecordService,
                                    MerchantOutboundNotifyService merchantOutboundNotifyService,
+                                   KsnetNotiMirrorService ksnetNotiMirrorService,
+                                   PaysoNotiMirrorService paysoNotiMirrorService,
                                    HqLedgerSysSettingsService hqLedgerSysSettingsService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.omspayPendingExpireService = omspayPendingExpireService;
@@ -59,6 +63,8 @@ public class PendingTxnExpireService {
         this.ksnetSaleRecordService = ksnetSaleRecordService;
         this.tazapaySaleRecordService = tazapaySaleRecordService;
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
+        this.ksnetNotiMirrorService = ksnetNotiMirrorService;
+        this.paysoNotiMirrorService = paysoNotiMirrorService;
         this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
     }
 
@@ -127,9 +133,9 @@ public class PendingTxnExpireService {
                 if (tag.isBlank()) {
                     tag = "PAYSO_PENDING_EXPIRED";
                 }
-                merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, tag);
+                paysoNotiMirrorService.scheduleFailMirrorAfterCommit(t, tag);
                 n++;
-                log.info("PAYSO fail-notify catch-up mid={} order={} trnId={} tag={}",
+                log.info("PAYSO fail-notify catch-up via NOTI mid={} order={} trnId={} tag={}",
                         t.getMerchantId(), t.getOrderNo(), t.getTrnId(), tag);
             } catch (Exception e) {
                 log.warn("PAYSO fail-notify catch-up skip order={}: {}", t.getOrderNo(), e.getMessage());
@@ -194,11 +200,22 @@ public class PendingTxnExpireService {
         if (!"99".equals(trim(txn.getStatus()))) {
             return "SKIP";
         }
-        /* PAYSO applyFailedOutcome 에서 이미 ICOPAY-origin 통보 스케줄 — 여기서는 누락분·타 PG 보강 */
+        String van = txn.getVan() != null ? txn.getVan().trim() : "";
+        /* 가맹 통보 = NOTI 경유. 수신통보에 저장된 /noti/{pg} 직송·HMAC 금지 */
         try {
-            merchantOutboundNotifyService.scheduleAfterTxnCommit(txn, null, notifyTag);
-            log.info("Pending expire fail notify mid={} order={} van={} tag={} (ICOPAY-origin, PG webhook optional)",
-                    txn.getMerchantId(), txn.getOrderNo(), txn.getVan(), notifyTag);
+            if (PgVendor.isKsnetFamily(van)) {
+                ksnetNotiMirrorService.scheduleFailAfterCommit(txn, notifyTag);
+                log.info("Pending expire fail notify via NOTI mid={} order={} tag={} (ksnet mirror)",
+                        txn.getMerchantId(), txn.getOrderNo(), notifyTag);
+            } else if (PgVendor.isPaysoFamily(van)) {
+                paysoNotiMirrorService.scheduleFailMirrorAfterCommit(txn, notifyTag);
+                log.info("Pending expire fail notify via NOTI mid={} order={} tag={} (payso mirror)",
+                        txn.getMerchantId(), txn.getOrderNo(), notifyTag);
+            } else {
+                merchantOutboundNotifyService.scheduleAfterTxnCommit(txn, null, notifyTag);
+                log.info("Pending expire fail notify mid={} order={} van={} tag={} (ICOPAY-origin)",
+                        txn.getMerchantId(), txn.getOrderNo(), van, notifyTag);
+            }
         } catch (Exception e) {
             log.warn("Pending expire notify {}: {}", notifyTag, e.getMessage());
         }

@@ -21,6 +21,9 @@ import java.util.Optional;
 @Service
 public class UrlPayCheckoutDisplayPolicyService {
 
+    /** 상품명 미사용(N) 시 PG로 보내는 중립 상품명 */
+    public static final String NEUTRAL_PG_PRODUCT_NAME = "Online Payment";
+
     private final HqApiConfigRepository hqApiConfigRepository;
     private final MerchantProfileRepository merchantProfileRepository;
     private final UrlPayCheckoutFieldPresetService checkoutFieldPresetService;
@@ -44,6 +47,20 @@ public class UrlPayCheckoutDisplayPolicyService {
         return UrlPayFollowHqYnUtil.resolveEffective(
                 merchantField(orgUnitId, MerchantProfile::getUrlPayProductNameUseYn),
                 hqOrEmpty().getUrlPayProductNameUseDefaultYn(), "Y");
+    }
+
+    /**
+     * PG(KSNET 등)로 보낼 상품명.
+     * N(미사용)=중립명만. Y·MERCHANT=가맹/입력 실명(없으면 중립).
+     * ICOPAY DB·결제내역용 상품명과 분리해 호출측에서 실명은 별도 저장한다.
+     */
+    public String resolvePgOutboundProductName(Long orgUnitId, String merchantOrFormProductName) {
+        String mode = effectiveProductNameUseYn(orgUnitId);
+        String raw = merchantOrFormProductName != null ? merchantOrFormProductName.trim() : "";
+        if (!UrlPayFollowHqYnUtil.sendRealProductNameToPg(mode)) {
+            return NEUTRAL_PG_PRODUCT_NAME;
+        }
+        return raw.isEmpty() ? NEUTRAL_PG_PRODUCT_NAME : raw;
     }
 
     public String effectiveCompanyNameShowYn(Long orgUnitId) {

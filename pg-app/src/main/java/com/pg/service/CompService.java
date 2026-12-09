@@ -2944,16 +2944,34 @@ public class CompService {
                             if (loginId != null) {
                                 String nextLoginId = loginId.trim();
                                 if (!nextLoginId.isEmpty()) {
-                                    Optional<AppUser> conflict = userRepository.findByUsername(nextLoginId);
-                                    if (conflict.isPresent() && (prevLoginId.isEmpty() || !nextLoginId.equalsIgnoreCase(prevLoginId))) {
+                                    Optional<AppUser> conflict = userRepository.findByUsernameIgnoreCase(nextLoginId);
+                                    if (conflict.isPresent()) {
+                                        String occ = conflict.get().getOrgUnitCode() != null
+                                                ? conflict.get().getOrgUnitCode().trim() : "";
+                                        boolean sameCompany = ou.getCode() != null
+                                                && !ou.getCode().trim().isEmpty()
+                                                && ou.getCode().trim().equalsIgnoreCase(occ);
+                                        boolean sameAsPrev = !prevLoginId.isEmpty()
+                                                && nextLoginId.equalsIgnoreCase(prevLoginId);
+                                        if (!sameCompany && !sameAsPrev) {
+                                            throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + nextLoginId);
+                                        }
+                                    }
+                                    Optional<MerchantProfile> loginMpConflict = merchantProfileRepository.findByLoginId(nextLoginId);
+                                    if (loginMpConflict.isPresent()
+                                            && loginMpConflict.get().getOrgUnitId() != null
+                                            && !loginMpConflict.get().getOrgUnitId().equals(ou.getId())
+                                            && (prevLoginId.isEmpty() || !nextLoginId.equalsIgnoreCase(prevLoginId))) {
                                         throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + nextLoginId);
                                     }
                                     mp.setLoginId(nextLoginId);
                                     if (!prevLoginId.isEmpty() && !nextLoginId.equalsIgnoreCase(prevLoginId)) {
-                                        userRepository.findByUsername(prevLoginId).ifPresent(u -> {
+                                        userRepository.findByUsernameIgnoreCase(prevLoginId).ifPresent(u -> {
                                             u.setUsername(nextLoginId);
                                             userRepository.save(u);
                                         });
+                                    } else if (prevLoginId.isEmpty() && conflict.isPresent()) {
+                                        /* 프로필 loginId 공백·미동기인데 동일 가맹 AppUser 만 있는 경우: 사용자명 유지 */
                                     }
                                     prevLoginId = nextLoginId;
                                 } else {
@@ -3619,7 +3637,7 @@ public class CompService {
             return;
         }
         if (productNameUseYn != null && !productNameUseYn.isBlank()) {
-            mp.setUrlPayProductNameUseYn(productNameUseYn.trim());
+            mp.setUrlPayProductNameUseYn(com.pg.urlpay.UrlPayFollowHqYnUtil.normalizeStored(productNameUseYn));
         }
         if (companyNameShowYn != null && !companyNameShowYn.isBlank()) {
             mp.setUrlPayCompanyNameShowYn(companyNameShowYn.trim());
@@ -4807,19 +4825,56 @@ public class CompService {
         if (newLoginId == null || newLoginId.trim().isEmpty())
             throw new IllegalArgumentException("새 로그인ID를 입력하세요.");
         String trimmed = newLoginId.trim();
-        if (userRepository.findByUsername(trimmed).isPresent())
-            throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + trimmed);
-        return orgUnitRepository.findByCode(compId != null ? compId : "")
+        String cid = compId != null ? compId.trim() : "";
+        Optional<AppUser> existingUser = userRepository.findByUsernameIgnoreCase(trimmed);
+        if (existingUser.isPresent()) {
+            String occ = existingUser.get().getOrgUnitCode() != null
+                    ? existingUser.get().getOrgUnitCode().trim() : "";
+            if (cid.isEmpty() || !cid.equalsIgnoreCase(occ)) {
+                throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + trimmed);
+            }
+        }
+        Optional<MerchantProfile> existingMp = merchantProfileRepository.findByLoginId(trimmed);
+        if (existingMp.isPresent()) {
+            Long mpOuId = existingMp.get().getOrgUnitId();
+            Optional<OrgUnit> mpOu = mpOuId != null ? orgUnitRepository.findById(mpOuId) : Optional.empty();
+            String mpCode = mpOu.map(OrgUnit::getCode).map(String::trim).orElse("");
+            if (cid.isEmpty() || !cid.equalsIgnoreCase(mpCode)) {
+                throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + trimmed);
+            }
+        }
+        return orgUnitRepository.findByCode(cid)
                 .flatMap(ou -> merchantProfileRepository.findByOrgUnitId(ou.getId())
                         .map(mp -> {
                             String oldLoginId = mp.getLoginId();
+                            if (oldLoginId != null && oldLoginId.trim().equalsIgnoreCase(trimmed)) {
+                                /* 동일 ID(대소문자만 다른 경우 포함) — 저장만 정규화 */
+                                if (!trimmed.equals(oldLoginId.trim())) {
+                                    mp.setLoginId(trimmed);
+                                    merchantProfileRepository.save(mp);
+                                    userRepository.findByUsernameIgnoreCase(trimmed).ifPresent(u -> {
+                                        if (!trimmed.equals(u.getUsername())) {
+                                            u.setUsername(trimmed);
+                                            userRepository.save(u);
+                                        }
+                                    });
+                                }
+                                return true;
+                            }
                             mp.setLoginId(trimmed);
                             merchantProfileRepository.save(mp);
                             if (oldLoginId != null && !oldLoginId.isEmpty()) {
-                                userRepository.findByUsername(oldLoginId).ifPresent(u -> {
+                                userRepository.findByUsernameIgnoreCase(oldLoginId).ifPresent(u -> {
                                     u.setUsername(trimmed);
                                     userRepository.save(u);
                                 });
+                            } else if (existingUser.isPresent()
+                                    && cid.equalsIgnoreCase(Optional.ofNullable(existingUser.get().getOrgUnitCode()).orElse("").trim())) {
+                                AppUser u = existingUser.get();
+                                if (!trimmed.equals(u.getUsername())) {
+                                    u.setUsername(trimmed);
+                                    userRepository.save(u);
+                                }
                             } else {
                                 AppUser appUser = new AppUser();
                                 appUser.setUsername(trimmed);
@@ -4828,7 +4883,7 @@ public class CompService {
                                 appUser.setName(mp.getCeoNm() != null ? mp.getCeoNm() : trimmed);
                                 appUser.setRole("USER");
                                 appUser.setEnabled(true);
-                                appUser.setOrgUnitCode(compId);
+                                appUser.setOrgUnitCode(cid);
                                 appUser.setPermissionGroupNm("업체사용자");
                                 appUser.setOtpRegisteredYn("N");
                                 appUser.setPasswordMustChangeYn("Y");
@@ -5277,6 +5332,20 @@ public class CompService {
                 && !"Y".equalsIgnoreCase(tabletFeatureUseYn.trim()) ? "N" : "Y");
         OrgUnit saved = orgUnitRepository.save(o);
 
+        /* 로그인ID·비밀번호는 프로필 저장 전에 검증.
+         * 저장 후 isLoginIdAvailable 하면 방금 넣은 본인 MerchantProfile 을 「사용 중」으로 오인한다. */
+        String lidForCreate = loginId != null ? loginId.trim() : "";
+        if (lidForCreate.isEmpty()) {
+            throw new IllegalArgumentException("로그인ID는 필수입니다.");
+        }
+        String rawPwdEarly = (pwd != null && !pwd.trim().isEmpty()) ? pwd.trim() : null;
+        if (rawPwdEarly == null) {
+            throw new IllegalArgumentException("비밀번호는 필수입니다.");
+        }
+        if (!isLoginIdAvailable(lidForCreate, null)) {
+            throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + lidForCreate);
+        }
+
         MerchantProfile mp = new MerchantProfile();
         mp.setOrgUnitId(saved.getId());
         mp.setCompDiv(compDiv);
@@ -5289,7 +5358,7 @@ public class CompService {
         mp.setCeoNm(ceoNm);
         mp.setCeoMobile(ceoMobile);
         mp.setUseYn(OrgUseYnUtil.normalize(useYn));
-        mp.setLoginId(loginId);
+        mp.setLoginId(lidForCreate);
         mp.setRegNo(regNo);
         mp.setBizType(bizType);
         mp.setIndustry(industry);
@@ -5570,33 +5639,25 @@ public class CompService {
             }
         }
 
-        String rawPwdFinal = (pwd != null && !pwd.trim().isEmpty()) ? pwd.trim() : null;
-        if (loginId == null || loginId.trim().isEmpty()) {
-            throw new IllegalArgumentException("로그인ID는 필수입니다.");
+        /* 상단에서 lidForCreate·rawPwdEarly 검증 완료. 본인 업체코드는 중복 제외(재검증 안전장치). */
+        if (!isLoginIdAvailable(lidForCreate, saved.getCode())) {
+            throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + lidForCreate);
         }
-        if (rawPwdFinal == null) {
-            throw new IllegalArgumentException("비밀번호는 필수입니다.");
-        }
-        if (loginId != null && !loginId.trim().isEmpty()) {
-            String lid = loginId.trim();
-            if (userRepository.findByUsername(lid).isPresent()) {
-                throw new IllegalArgumentException("이미 사용 중인 로그인ID입니다: " + lid);
-            }
-            String encodedPwd = passwordEncoder.encode(rawPwdFinal);
-            mp.setPwd(encodedPwd);
-            merchantProfileRepository.save(mp);
-            AppUser appUser = new AppUser();
-            appUser.setUsername(lid);
-            appUser.setPassword(encodedPwd);
-            appUser.setName(ceoNm != null && !ceoNm.trim().isEmpty() ? ceoNm.trim()
-                    : (name != null && !name.isEmpty() ? name : lid));
-            appUser.setRole("USER");
-            appUser.setEnabled(true);
-            appUser.setOrgUnitCode(saved.getCode());
-            appUser.setPermissionGroupNm("업체사용자");
-            appUser.setOtpRegisteredYn("N");
-            userRepository.save(appUser);
-        }
+        String encodedPwd = passwordEncoder.encode(rawPwdEarly);
+        mp.setPwd(encodedPwd);
+        mp.setLoginId(lidForCreate);
+        merchantProfileRepository.save(mp);
+        AppUser appUser = new AppUser();
+        appUser.setUsername(lidForCreate);
+        appUser.setPassword(encodedPwd);
+        appUser.setName(ceoNm != null && !ceoNm.trim().isEmpty() ? ceoNm.trim()
+                : (name != null && !name.isEmpty() ? name : lidForCreate));
+        appUser.setRole("USER");
+        appUser.setEnabled(true);
+        appUser.setOrgUnitCode(saved.getCode());
+        appUser.setPermissionGroupNm("업체사용자");
+        appUser.setOtpRegisteredYn("N");
+        userRepository.save(appUser);
 
         if (OrgUseYnUtil.S.equals(OrgUseYnUtil.normalize(useYn))) {
             applyOrgUseYnChange(saved, mp, useYn);
@@ -5610,10 +5671,38 @@ public class CompService {
     }
 
     public boolean isLoginIdAvailable(String loginId) {
+        return isLoginIdAvailable(loginId, null);
+    }
+
+    /**
+     * 로그인ID 사용 가능 여부.
+     * @param excludeCompId 지정 시 해당 업체코드 소속 AppUser·MerchantProfile 은 「사용 중」에서 제외(상세 수정·본인 ID 유지)
+     */
+    public boolean isLoginIdAvailable(String loginId, String excludeCompId) {
         if (loginId == null || loginId.trim().isEmpty()) return false;
         String lid = loginId.trim();
-        if (userRepository.findByUsername(lid).isPresent()) return false;
-        return merchantProfileRepository.findByLoginId(lid).isEmpty();
+        String exclude = excludeCompId != null ? excludeCompId.trim() : "";
+
+        Optional<AppUser> userOpt = userRepository.findByUsernameIgnoreCase(lid);
+        if (userOpt.isPresent()) {
+            String occ = userOpt.get().getOrgUnitCode() != null ? userOpt.get().getOrgUnitCode().trim() : "";
+            if (exclude.isEmpty() || !exclude.equalsIgnoreCase(occ)) {
+                return false;
+            }
+        }
+        Optional<MerchantProfile> mpOpt = merchantProfileRepository.findByLoginId(lid);
+        if (mpOpt.isEmpty()) {
+            return true;
+        }
+        Long ouId = mpOpt.get().getOrgUnitId();
+        if (exclude.isEmpty() || ouId == null) {
+            return false;
+        }
+        return orgUnitRepository.findById(ouId)
+                .map(OrgUnit::getCode)
+                .map(String::trim)
+                .filter(c -> !c.isEmpty() && exclude.equalsIgnoreCase(c))
+                .isPresent();
     }
 
     private static String mergeRegionalSettings(String baseJson, String incomingJson,

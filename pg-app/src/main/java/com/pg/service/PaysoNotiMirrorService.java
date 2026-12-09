@@ -32,6 +32,7 @@ public class PaysoNotiMirrorService {
 
     public static final String NOTI_WEBHOOK_PATH = "/noti/payso";
     public static final String SOURCE_PAY_FOLLOW = "payso_pay_follow";
+    public static final String SOURCE_FAIL_MIRROR = "payso_fail_mirror";
 
     private final HqNotifyEnvService hqNotifyEnvService;
     private final RestTemplate restTemplate = new RestTemplate();
@@ -39,6 +40,41 @@ public class PaysoNotiMirrorService {
 
     public PaysoNotiMirrorService(HqNotifyEnvService hqNotifyEnvService) {
         this.hqNotifyEnvService = hqNotifyEnvService;
+    }
+
+    /**
+     * ICOPAY-origin 실패(대기 만료 등) — NOTI {@code /noti/payso} → 가맹 callback 릴레이(HMAC).
+     */
+    public void scheduleFailMirrorAfterCommit(PgTrnsctn txn, String outcomeReasonCode) {
+        if (txn == null || !PgVendor.isPaysoFamily(txn.getVan())) {
+            return;
+        }
+        if (txn.getOrderNo() == null || txn.getOrderNo().isBlank()) {
+            return;
+        }
+        final String orderNo = txn.getOrderNo().trim();
+        final String compId = txn.getMerchantId() != null ? txn.getMerchantId().trim() : "";
+        final String trnId = txn.getTrnId() != null ? txn.getTrnId().trim() : "";
+        final String pgTxnId = firstNonBlank(txn.getChillTransactionId(), txn.getPayNo(), trnId);
+        final String amount = txn.getAmtKrw() != null
+                ? txn.getAmtKrw().stripTrailingZeros().toPlainString() : "";
+        final String currency = txn.getCurType() != null ? txn.getCurType().trim() : "THB";
+        final String code = outcomeReasonCode != null && !outcomeReasonCode.isBlank()
+                ? outcomeReasonCode.trim() : "PAYSO_PENDING_EXPIRED";
+        final String outcomeReason = txn.getOutcomeReason() != null ? txn.getOutcomeReason().trim() : "";
+
+        Runnable job = () -> mirrorFailToNoti(orderNo, compId, trnId, pgTxnId, amount, currency,
+                code, outcomeReason);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    job.run();
+                }
+            });
+        } else {
+            job.run();
+        }
     }
 
     /**
@@ -78,6 +114,89 @@ public class PaysoNotiMirrorService {
             });
         } else {
             job.run();
+        }
+    }
+
+    Map<String, Object> mirrorFailToNoti(String orderNo, String compId, String trnId, String pgTxnId,
+                                         String amount, String currency,
+                                         String outcomeCode, String outcomeReason) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        String dedupeKey = (orderNo != null ? orderNo : "") + "|FAIL|" + (outcomeCode != null ? outcomeCode : "");
+        long now = System.currentTimeMillis();
+        Long prev = recentlyMirrored.putIfAbsent(dedupeKey, now);
+        if (prev != null && now - prev < 120_000L) {
+            result.put("success", false);
+            result.put("errorCode", "DEDUPE_SKIP");
+            return result;
+        }
+        recentlyMirrored.put(dedupeKey, now);
+
+        String notiBase = NotiProvisionClient.defaultBaseUrlIfBlank(
+                hqNotifyEnvService.getOrCreate().getNotiProvisionBaseUrl());
+        String url = trimSlash(notiBase) + NOTI_WEBHOOK_PATH;
+        result.put("notiUrl", url);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("event", "pg.payment.status");
+        body.put("orderNo", orderNo != null ? orderNo : "");
+        body.put("status", "99");
+        body.put("paymentStatus", "FAILED");
+        body.put("PaymentStatus", "1");
+        body.put("amount", amount != null ? amount : "");
+        body.put("currency", currency != null && !currency.isBlank() ? currency : "THB");
+        body.put("notifyChannel", "PENDING_EXPIRE");
+        body.put("ts", System.currentTimeMillis());
+        body.put("icopay_source", SOURCE_FAIL_MIRROR);
+        body.put("outcomeReasonCode",
+                outcomeCode != null && !outcomeCode.isBlank() ? outcomeCode : "PAYSO_PENDING_EXPIRED");
+        if (trnId != null && !trnId.isBlank()) {
+            body.put("trnId", trnId);
+        }
+        if (pgTxnId != null && !pgTxnId.isBlank()) {
+            body.put("pgTxnId", pgTxnId);
+            body.put("transactionId", pgTxnId);
+        }
+        if (compId != null && !compId.isBlank()) {
+            body.put("compId", compId);
+            body.put("Comp-Id", compId);
+            body.put("merchantId", compId);
+        }
+        if (outcomeReason != null && !outcomeReason.isBlank()) {
+            String or = outcomeReason.length() > 500 ? outcomeReason.substring(0, 500) : outcomeReason;
+            body.put("outcomeReason", or);
+        }
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Icopay-Payso-Mirror", SOURCE_FAIL_MIRROR);
+        if (compId != null && !compId.isBlank()) {
+            headers.set("X-Icopay-Comp-Id", compId);
+            headers.set("X-Comp-Id", compId);
+        }
+        if (orderNo != null && !orderNo.isBlank()) {
+            headers.set("X-Icopay-Order-No", orderNo);
+        }
+        String apiKey = hqNotifyEnvService.getOrCreate().getNotiProvisionApiKey();
+        if (apiKey != null && !apiKey.isBlank()) {
+            headers.set("X-Api-Key", apiKey.trim());
+        }
+
+        try {
+            ResponseEntity<String> resp = restTemplate.postForEntity(
+                    url, new HttpEntity<>(body, headers), String.class);
+            int http = resp.getStatusCode().value();
+            log.info("PAYSO NOTI fail mirror order={} code={} http={} noti={}",
+                    orderNo, outcomeCode, http, url);
+            result.put("success", http >= 200 && http < 400);
+            result.put("httpStatus", http);
+            return result;
+        } catch (Exception e) {
+            log.warn("PAYSO NOTI fail mirror 실패 order={} code={}: {}",
+                    orderNo, outcomeCode, e.getMessage());
+            result.put("success", false);
+            result.put("errorCode", "NOTI_POST_FAILED");
+            result.put("message", e.getMessage());
+            return result;
         }
     }
 

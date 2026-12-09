@@ -264,9 +264,15 @@ public class MerchantOutboundNotifyService {
         String url = row.getNotiUrl() != null ? row.getNotiUrl().trim() : "";
         try {
             if (PgNotifyIngressPaths.isForbiddenMerchantOutboundUrl(url)) {
-                String reason = PgNotifyIngressPaths.isNotiBrowserResultUrl(url)
-                        ? "NOTI_BROWSER_RESULT_SKIPPED"
-                        : "ICOPAY_INGRESS_LOOPBACK_SKIPPED";
+                String reason;
+                if (PgNotifyIngressPaths.isNotiBrowserResultUrl(url)) {
+                    reason = "NOTI_BROWSER_RESULT_SKIPPED";
+                } else if (PgNotifyIngressPaths.isNotiPgWebhookIngressUrl(url)) {
+                    /* 수신통보에 저장된 NOTI 고정 입구 — 가맹 통보는 NOTI 미러·릴레이만 */
+                    reason = "NOTI_PG_INGRESS_SKIPPED_USE_MIRROR";
+                } else {
+                    reason = "ICOPAY_INGRESS_LOOPBACK_SKIPPED";
+                }
                 log.warn("{} 가맹 통보 스킵({}): {}", urlType, reason, url);
                 PostOutcome skipped = PostOutcome.skipped(reason);
                 recordOutboundLog(merchantCodeTrim, orgUnitId, t, notifyCh, urlType, url, "", skipped);

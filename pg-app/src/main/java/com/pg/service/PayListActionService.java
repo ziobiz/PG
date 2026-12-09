@@ -272,11 +272,14 @@ public class PayListActionService {
         }
         if ((elementPay || payso || ksnet) && (action == PayFollowAction.AUTO_REFUND || action == PayFollowAction.FORCE_REFUND
                 || action == PayFollowAction.AUTO_VOID)) {
-            try {
-                merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, "PAY_FOLLOW");
-            } catch (Exception e) {
-                org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
-                        .warn("후속 환불 가맹 통보 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
+            /* PAYSO·KSNET: 가맹 통보는 NOTI 미러만. ElementPay 등만 직통 아웃바운드 유지 */
+            if (elementPay && !payso && !ksnet) {
+                try {
+                    merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, "PAY_FOLLOW");
+                } catch (Exception e) {
+                    org.slf4j.LoggerFactory.getLogger(PayListActionService.class)
+                            .warn("후속 환불 가맹 통보 예약 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
+                }
             }
             String mirrorKind = action == PayFollowAction.AUTO_VOID ? "VOID" : "REFUND";
             if (payso) {

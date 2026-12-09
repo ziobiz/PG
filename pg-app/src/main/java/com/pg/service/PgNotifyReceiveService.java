@@ -540,8 +540,9 @@ public class PgNotifyReceiveService {
 
     /**
      * 본사 {@code tb_hq_notify_target} 에 없어도 허용하는 시스템/PG 벤더 ingress 경로.
-     * NOTI·PG 가 {@code …/pg-notify/{token}/ELEMENTPAY} 형태로 중계할 때
+     * NOTI·PG 가 {@code …/pg-notify/{token}/ELEMENTPAY}·{@code …/KSNET} 형태로 중계할 때
      * 총판 cb…/rs… 미등록으로 {@code UNKNOWN_NOTIFY_TARGET} 이 나지 않게 합니다.
+     * (가맹 NOTI Origin CB/Result 등록과 별개 — ICOPAY 경로 코드 허용)
      */
     static boolean isSystemVendorIngressTarget(String notifyTargetCode) {
         if (isJpayIngressTarget(notifyTargetCode)) {
@@ -552,7 +553,9 @@ public class PgNotifyReceiveService {
         }
         String c = notifyTargetCode.trim();
         return PgVendor.isElementPayVendorCode(c) || PgVendor.isIlkVendorCode(c)
-                || PgVendor.isOxVendorCode(c) || PgVendor.isQxipayVendorCode(c);
+                || PgVendor.isOxVendorCode(c) || PgVendor.isQxipayVendorCode(c)
+                || PgVendor.isOmspayVendorCode(c) || PgVendor.isPaysoVendorCode(c)
+                || PgVendor.isKsnetVendorCode(c) || PgVendor.isTazapayVendorCode(c);
     }
 
     /**

@@ -17,18 +17,15 @@ public class KsnetPostApproveService {
 
     private final SettlementCalcService settlementCalcService;
     private final SplitPayPaymentHookService splitPayPaymentHookService;
-    private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final KsnetNotiMirrorService ksnetNotiMirrorService;
     private final KsnetCardEnrichService ksnetCardEnrichService;
 
     public KsnetPostApproveService(SettlementCalcService settlementCalcService,
                                    SplitPayPaymentHookService splitPayPaymentHookService,
-                                   MerchantOutboundNotifyService merchantOutboundNotifyService,
                                    KsnetNotiMirrorService ksnetNotiMirrorService,
                                    KsnetCardEnrichService ksnetCardEnrichService) {
         this.settlementCalcService = settlementCalcService;
         this.splitPayPaymentHookService = splitPayPaymentHookService;
-        this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.ksnetNotiMirrorService = ksnetNotiMirrorService;
         this.ksnetCardEnrichService = ksnetCardEnrichService;
     }
@@ -54,16 +51,12 @@ public class KsnetPostApproveService {
                 log.warn("KSNET 실시간 자동정산 트리거 실패 trnId={}: {}", t.getTrnId(), e.getMessage());
             }
         }
-        try {
-            merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null,
-                    channel != null && !channel.isBlank() ? channel : "KSNET_APPROVE");
-        } catch (Exception e) {
-            log.warn("KSNET 가맹 아웃바운드 노티 예약 실패 orderNo={}: {}", t.getOrderNo(), e.getMessage());
-        }
+        /* 가맹 서버 통보는 NOTI(/noti/ksnet)→callback 만. 수신통보 고정 입구로 직송·이중 HMAC 금지 */
         try {
             ksnetNotiMirrorService.scheduleAfterCommit(t, paid);
         } catch (Exception e) {
-            log.warn("KSNET NOTI 미러 예약 실패 orderNo={}: {}", t.getOrderNo(), e.getMessage());
+            log.warn("KSNET NOTI 미러 예약 실패 orderNo={} channel={}: {}",
+                    t.getOrderNo(), channel, e.getMessage());
         }
         if (paid) {
             try {

@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  var LS_KEY = 'pg_hq_cost_policy_cols_v3';
+  var LS_KEY = 'pg_hq_cost_policy_cols_v4';
 
   var APM_KEYS = [
     'feeApmCrypto', 'feeApmPaypay', 'feeApmRakuten', 'feeApmPromptpay',
@@ -28,6 +28,7 @@
     { key: 'costNm', label: '대행사명', edit: true },
     { key: 'vendorNm', label: '계약대행사', edit: true },
     { key: 'pgCd', label: '결제코드', edit: true },
+    { key: 'fxSource', label: 'FX', edit: true },
     { key: 'multiYn', label: '멀티유무', edit: true },
     { key: 'displayCurrency', label: '표시통화', edit: true },
     { key: 'currencyCode', label: '청구통화', edit: true },
@@ -163,6 +164,7 @@
         displayCurrency: '#hqPgCostDisplayCurrency',
         vatRatePct: '#hqPgCostVatRatePct',
         useYn: '#hqPgCostUseYn',
+        fxSource: '#hqPgCostFxSource',
         settleScheduleType: '#hqPgCostSettleType',
         settleLagN: '#hqPgCostSettleLagN',
         settleBatchTime: '#hqPgCostSettleBatchTime',
@@ -174,6 +176,11 @@
         if (!el) return;
         if (d[k] != null) el.value = String(d[k]);
       });
+      var fxEl = pane.querySelector('#hqPgCostFxSource');
+      if (fxEl) {
+        var fx = String(d.fxSource || 'BOT').trim().toUpperCase();
+        fxEl.value = fx === 'ECOS' ? 'ECOS' : 'BOT';
+      }
       var idEl = pane.querySelector('#hqPgCostId');
       if (idEl) idEl.value = d.id != null ? String(d.id) : '';
       FEE_KEYS.forEach(function (k) {
@@ -207,7 +214,7 @@
       var body = {};
       var idEl = pane.querySelector('#hqPgCostId');
       if (idEl && idEl.value) body.id = idEl.value;
-      ['costNm', 'vendorNm', 'pgCd', 'multiYn', 'cardFeeMode', 'currencyCode', 'displayCurrency', 'vatRatePct', 'useYn',
+      ['costNm', 'vendorNm', 'pgCd', 'multiYn', 'cardFeeMode', 'currencyCode', 'displayCurrency', 'vatRatePct', 'useYn', 'fxSource',
         'settleBasis', 'settleScheduleType', 'settleLagN', 'settleBatchTime', 'policyRemark', 'chargebackPolicyId']
         .concat(FEE_KEYS).forEach(function (k) {
           var el = pane.querySelector('[name="' + k + '"]');
@@ -220,6 +227,7 @@
           if (k === 'displayCurrency') el = pane.querySelector('#hqPgCostDisplayCurrency');
           if (k === 'vatRatePct') el = pane.querySelector('#hqPgCostVatRatePct');
           if (k === 'useYn') el = pane.querySelector('#hqPgCostUseYn');
+          if (k === 'fxSource') el = pane.querySelector('#hqPgCostFxSource');
           if (k === 'settleScheduleType') el = pane.querySelector('#hqPgCostSettleType');
           if (k === 'settleLagN') el = pane.querySelector('#hqPgCostSettleLagN');
           if (k === 'settleBatchTime') el = pane.querySelector('#hqPgCostSettleBatchTime');
@@ -227,6 +235,11 @@
           if (k === 'chargebackPolicyId') el = pane.querySelector('#hqPgCostChargebackPolicyId');
           if (el) body[k] = el.value;
         });
+      if (!body.fxSource || !String(body.fxSource).trim()) {
+        body.fxSource = 'BOT';
+      } else {
+        body.fxSource = String(body.fxSource).trim().toUpperCase() === 'ECOS' ? 'ECOS' : 'BOT';
+      }
       var ei;
       for (ei = 1; ei <= 4; ei++) {
         ['Name', 'Mode', 'Value'].forEach(function (suf) {
@@ -247,6 +260,9 @@
     function validateRequired(body) {
       if (body.useYn == null || String(body.useYn).trim() === '') {
         return t('운영유무를 선택하세요.');
+      }
+      if (body.fxSource == null || String(body.fxSource).trim() === '') {
+        return t('FX를 선택하세요.');
       }
       if (!body.vendorNm || !String(body.vendorNm).trim()) {
         return t('계약대행사를 입력하세요.');

@@ -617,7 +617,8 @@
       { label: '상품명 사용', type: 'select', name: 'urlPayProductNameUseYn', options: [
         { v: 'FOLLOW_HQ', t: '본사설정 따름' },
         { v: 'Y', t: '활성(직접입력)' },
-        { v: 'N', t: '미사용' }
+        { v: 'N', t: '미사용(중립명)' },
+        { v: 'MERCHANT', t: '가맹점 사용(API)' }
       ], col: 2 },
       { label: '상품명', type: 'text', name: 'defaultProductName', col: 2, placeholder: '대표 상품명', blockExtraClass: 'url-pay-product-field' },
       { label: '상품코드', type: 'text', name: 'defaultProductCode', col: 1, blockExtraClass: 'url-pay-product-field' },
@@ -886,14 +887,14 @@
       id: 'merchantOutboundWebhookSignCard',
       sharedCard: true,
       merchantOnly: true,
-      notice: '일반 통보는 NOTI→가맹 callbackUrl POST입니다. 서명 활성 시 NOTI 릴레이·ICOPAY 직통(결제통보·수신통보) 모두 X-Icopay-Signature를 붙이며, 설정은 ICOPAY→NOTI로 동기됩니다. 「본사설정 따름」이면 본사정책 → 결제 라우팅 → 웹훅 서명. 가맹 활성/비활성이 우선. 서명 시크릿은 관리자만 발급·재발급(평문 1회). 이후에는 앞 5자리 마스킹만 보이며 복사는 불가합니다. 분실 시 재발급. 가맹점 계정에서는 이 카드가 비활성(그레이)입니다. 브라우저 Result와 별개.',
+      notice: '가맹 서버 통보는 NOTI→가맹 callbackUrl POST만 사용합니다(수신통보에 보이는 /noti/ksnet·/noti/payso 등은 PG 입구 표시용이며 ICOPAY가 가맹으로 직송하지 않습니다). 서명 활성 시 NOTI 릴레이가 X-Icopay-Signature(raw body HMAC)를 붙이며, 설정은 ICOPAY→NOTI로 동기됩니다. 「본사설정 따름」이면 본사정책 → 결제 라우팅 → 웹훅 서명. 가맹 활성/비활성이 우선. 서명 시크릿은 관리자만 발급·재발급(평문 1회). 이후에는 앞 5자리 마스킹만 보이며 복사는 불가합니다. 분실 시 재발급. 가맹점 계정에서는 이 카드가 비활성(그레이)입니다. 브라우저 Result와 별개.',
       rows: [
         [{ label: '웹훅 서명', type: 'select', name: 'outboundWebhookSignYn', options: [
           { v: 'FOLLOW_HQ', t: '본사설정 따름' },
           { v: 'Y', t: '활성' },
           { v: 'N', t: '비활성' }
         ], col: 3 },
-         { label: '실효', type: 'text', name: 'outboundWebhookSignEffectiveYn', readonly: true, col: 2 },
+         { label: '실효', type: 'text', name: 'outboundWebhookSignEffectiveYn', readonly: true, inputClass: 'pg-webhook-sign-effective-yn text-center', col: 2 },
          { label: '서명 시크릿(마스킹)', type: 'text', name: 'outboundWebhookSignSecretMasked', readonly: true, col: 4 },
          { label: '', type: 'customHtml', col: 3, html: function () {
            return '<div class="form-field-block mb-0">' +
@@ -2692,6 +2693,13 @@
       fieldBlock('col-6 col-md-2',
         lab('hqPgCostVatRatePct', '부가세율(%)', true) +
         '<input type="text" class="form-control form-control-sm" id="hqPgCostVatRatePct" name="vatRatePct" />') +
+      fieldBlock('col-6 col-md-2',
+        lab('hqPgCostFxSource', 'FX', true) +
+        '<select class="form-select form-select-sm" id="hqPgCostFxSource" name="fxSource" required>' +
+        '<option value="BOT" data-pg-ui-t="BOT">BOT</option>' +
+        '<option value="ECOS" data-pg-ui-t="ECOS">ECOS</option></select>' +
+        '<div class="form-text small text-muted mb-0" data-pg-ui-t="표시통화 DP 환산 환율 기준. 한국 결제사(KSNET·TAZAPAY)=ECOS(한국은행), 그 외=BOT(태국은행) 권장.">' +
+        escUi(L('표시통화 DP 환산 환율 기준. 한국 결제사(KSNET·TAZAPAY)=ECOS(한국은행), 그 외=BOT(태국은행) 권장.')) + '</div>') +
       '</div>' +
       '<div class="row g-3 mb-3">' +
       fieldBlock('col-6 col-md-2',
@@ -3255,6 +3263,8 @@
     '<div class="mb-3 d-none" id="opsNpQxipayHintWrap"><div class="small text-muted" data-pg-ui-t="QXIPAY는 PG 슬롯이 없습니다. Gateway Webhook=/noti/qxipay (GW-Signature). 가맹 API는 ICOPAY 통합 경로만 사용합니다.">QXIPAY는 PG 슬롯이 없습니다. Gateway Webhook=/noti/qxipay (GW-Signature). 가맹 API는 ICOPAY 통합 경로만 사용합니다.</div></div>' +
     '<div class="mb-3 d-none" id="opsNpOmspayHintWrap"><div class="small text-muted" data-pg-ui-t="OMSPAY는 PG 슬롯이 없습니다. OMS Webhook=/noti/omspay (x-waylar-signature). 가맹 API는 ICOPAY 통합 경로만 사용합니다.">OMSPAY는 PG 슬롯이 없습니다. OMS Webhook=/noti/omspay (x-waylar-signature). 가맹 API는 ICOPAY 통합 경로만 사용합니다.</div></div>' +
     '<div class="mb-3 d-none" id="opsNpPaysoHintWrap"><div class="small text-muted" data-pg-ui-t="PAYSO는 PG 슬롯이 없습니다. Postback Webhook=/noti/payso. 가맹 API는 ICOPAY 통합 경로만 사용합니다.">PAYSO는 PG 슬롯이 없습니다. Postback Webhook=/noti/payso. 가맹 API는 ICOPAY 통합 경로만 사용합니다.</div></div>' +
+    '<div class="mb-3 d-none" id="opsNpKsnetHintWrap"><div class="small text-muted" data-pg-ui-t="KSNET은 PG 슬롯이 없습니다. ICOPAY 승인 미러 Webhook=/noti/ksnet. 노티 정산대상은 NOTI「노티 추가등록」에서 PG=KSNET로 등록한 전산 대상만 선택합니다. JPAY·ChillPay 항목을 고르지 마세요.">KSNET은 PG 슬롯이 없습니다. ICOPAY 승인 미러 Webhook=/noti/ksnet. 노티 정산대상은 NOTI「노티 추가등록」에서 PG=KSNET로 등록한 전산 대상만 선택합니다. JPAY·ChillPay 항목을 고르지 마세요.</div></div>' +
+    '<div class="mb-3 d-none" id="opsNpTazapayHintWrap"><div class="small text-muted" data-pg-ui-t="Tazapay는 PG 슬롯이 없습니다. Webhook=/noti/tazapay. 노티 정산대상은 NOTI「노티 추가등록」에서 PG=TAZAPAY로 등록한 전산 대상만 선택합니다.">Tazapay는 PG 슬롯이 없습니다. Webhook=/noti/tazapay. 노티 정산대상은 NOTI「노티 추가등록」에서 PG=TAZAPAY로 등록한 전산 대상만 선택합니다.</div></div>' +
     '<div class="mb-3 d-none" id="opsNpQbangHintWrap"><div class="small text-muted" data-pg-ui-t="QBANG(큐뱅)은 PG 슬롯이 없습니다. Webhook=/noti/qbang (ICOPAY 폴링 승인 미러). QR 결제대행사와 함께 가맹 바인딩합니다.">QBANG(큐뱅)은 PG 슬롯이 없습니다. Webhook=/noti/qbang (ICOPAY 폴링 승인 미러). QR 결제대행사와 함께 가맹 바인딩합니다.</div></div>' +
     '<div class="mb-2">' +
     '<label class="form-label mb-1" for="opsNpIntegrationMode" data-pg-ui-t="연동방식">연동방식</label>' +
@@ -5249,7 +5259,8 @@
              { label: '자동기억', type: 'select', name: 'checkoutContactRememberDefaultYn', options: [{ v: 'Y', t: '사용' }, { v: 'N', t: '미사용' }], col: 2 },
              { label: '상품명 사용', type: 'select', name: 'urlPayProductNameUseDefaultYn', options: [
                { v: 'Y', t: '활성(직접입력)' },
-               { v: 'N', t: '미사용' }
+               { v: 'N', t: '미사용(중립명)' },
+               { v: 'MERCHANT', t: '가맹점 사용(API)' }
              ], col: 2 }],
             [{ label: '상품명', type: 'text', name: 'urlPayDefaultProductName', col: 2, placeholder: '대표 상품명', blockExtraClass: 'hq-url-pay-product-field' },
              { label: '상품코드', type: 'text', name: 'urlPayDefaultProductCode', col: 2, blockExtraClass: 'hq-url-pay-product-field' },
@@ -5307,7 +5318,7 @@
                 + '<th class="text-center align-middle" data-pg-ui-t="관리">관리</th>'
                 + '</tr></thead><tbody></tbody></table></div></div>'
             }],
-            [{ label: '', type: 'note', col: 12, text: '상품명 사용을 「활성(직접입력)」으로 두면 아래 본사 기본 상품이 저장됩니다. 가맹이 「본사설정 따름」이면 결제창에 이 값이 노출되고, 가맹에서 상품명 사용을 직접 설정·입력하면 가맹 값이 우선합니다.' }]
+            [{ label: '', type: 'note', col: 12, text: '상품명 사용: 활성(직접입력)=결제창 입력·대표상품명이 PG로 전달. 미사용(중립명)=ICOPAY 전산에는 실명 보관 가능·PG(KSNET 등)에는 Online Payment 등 중립명만. 가맹점 사용(API)=가맹 prepare 상품명을 PG로 전달. 가맹이 「본사설정 따름」이면 여기 값이 적용됩니다.' }]
           ]
         },
         {
@@ -6153,7 +6164,7 @@
           title: '기본정보',
           notice: '업체코드는 등록 저장 시에만 자동 부여되며(업체구분별 접두 2자리+순번 8자리), 부여 후에는 변경할 수 없습니다. 업체관리 목록에 동일 코드로 표시됩니다. 업체구분을 선택하면 해당 입력 항목이 표시됩니다. 조직 이동은 상위로만 가능하며(하위로 이동 불가), 이동 시 하위 전체가 함께 이동합니다. 사용여부 미사용 시 하위 전체 미사용, 가맹점은 상위 변경으로 개별 활성화할 수 있습니다. 비밀번호는 입력 후 옆 [저장]으로 확정한 뒤 하단 [저장]으로 등록하세요. 등록 후 비밀번호를 잊었거나 초기화가 필요하면 [업체정보조회] 또는 [업체정보] 상세에서 [비밀번호 초기화] 후 로그인ID+1! 로 로그인해 변경하면 됩니다.',
           rows: [
-            [{ label: '상위 본사', type: 'text', name: 'parentComp', col: 2, button: '검색', placeholder: '상위 코드' }, { label: '업체구분*', type: 'select', name: 'compDiv', options: [{ v: '', t: '선택' }, { v: 'REGIONAL', t: '본사' }, { v: 'MASTER_DIST', t: '총판' }, { v: 'BRANCH', t: '지사' }, { v: 'AGENCY', t: '대리점' }, { v: 'SALES_OFFICE', t: '영업점' }, { v: 'MERCHANT', t: '가맹점' }], col: 1 }, { type: 'customHtml', col: 1, html: '<div class="form-field-block"><label class="form-label"><span data-pg-ui-t="업체복사">업체복사</span></label><button type="button" class="btn btn-outline-primary btn-sm w-100" id="compRegCopyBtn"><span data-pg-ui-t="복사하기">복사하기</span></button></div>' }, { label: '업체명*', type: 'text', name: 'compNm', col: 2 }, { label: '사업자번호*', type: 'regNoWithType', name: 'regNo', col: 2 }, { label: '업태', type: 'text', name: 'bizType', col: 1 }, { label: '종목', type: 'text', name: 'industry', col: 1 }],
+            [{ label: '상위 본사', type: 'text', name: 'parentComp', col: 2, button: '검색', placeholder: '상위 코드' }, { label: '업체구분*', type: 'select', name: 'compDiv', options: [{ v: '', t: '선택' }, { v: 'REGIONAL', t: '본사' }, { v: 'MASTER_DIST', t: '총판' }, { v: 'BRANCH', t: '지사' }, { v: 'AGENCY', t: '대리점' }, { v: 'SALES_OFFICE', t: '영업점' }, { v: 'MERCHANT', t: '가맹점' }], col: 1 }, { type: 'customHtml', col: 1, html: '<div class="form-field-block"><label class="form-label"><span data-pg-ui-t="업체복사">업체복사</span></label><button type="button" class="btn btn-outline-primary btn-sm w-100" id="compRegCopyBtn" data-pg-ui-title="대상 상위(총판 등)를 고른 뒤, 기존 가맹 기본·웹결제·정산방법을 가져옵니다. 수수료·결제대행사·로그인은 저장 후 설정." title="대상 상위(총판 등)를 고른 뒤, 기존 가맹 기본·웹결제·정산방법을 가져옵니다. 수수료·결제대행사·로그인은 저장 후 설정."><span data-pg-ui-t="복사하기">복사하기</span></button></div>' }, { label: '업체명*', type: 'text', name: 'compNm', col: 2 }, { label: '사업자번호*', type: 'regNoWithType', name: 'regNo', col: 2 }, { label: '업태', type: 'text', name: 'bizType', col: 1 }, { label: '종목', type: 'text', name: 'industry', col: 1 }],
             [{ label: '대표자명*', type: 'text', name: 'ceoNm', col: 2 }, { label: '휴대폰*', type: 'text', name: 'ceoMobile', col: 2 }, { label: '업체전화*', type: 'text', name: 'compTel', col: 2 }, { label: '팩스', type: 'text', name: 'fax', col: 2 }, { label: '이메일*', type: 'text', name: 'email', col: 2 }],
             [{ type: 'countryAddressRow', zipLabel: '우편번호*', addrLabel: '주소*', addrDetailLabel: '상세주소', addrEtcLabel: '영업정보 / 기타*', addrEtcMode: 'salesInfo' }],
             [{ label: '사용여부*', type: 'select', name: 'useYn', options: [{ v: 'Y', t: '사용' }, { v: 'N', t: '미사용' }, { v: 'S', t: '영구정지' }], col: 1 }, { label: '태블릿 UI 기능', type: 'select', name: 'tabletFeatureUseYn', options: [{ v: 'Y', t: '사용' }, { v: 'N', t: '미사용' }], col: 2 }, { label: '로그인ID*', type: 'text', name: 'loginId', col: 2, button: '중복확인' }, { label: '비밀번호*', type: 'password', name: 'pwd', col: 2, button: '저장', placeholder: '8자 이상 → 옆 [저장] 확정' }, { label: '상호명*', type: 'text', name: 'tradeNm', col: 2, placeholder: '거래명세서 결제대행사 표시명', blockExtraClass: 'trade-nm-regional-master-only d-none' }]
@@ -6722,6 +6733,33 @@
         },
         payLimitCard(false),
         {
+          title: '추가등록',
+          id: 'merchantExtraRegCard',
+          merchantOnly: true,
+          cardExtraClass: 'pg-merchant-webpay-pastel-card',
+          notice: '관리자 전용. USD 등 다른 통화 총판에 같은 가맹을 새로 등록할 때 사용합니다. [이동 복사]는 업체등록 화면으로 넘겨 기본·웹결제·정산방법만 미리 채우며, 하단 [저장]을 눌러야 반영됩니다. 수수료·결제대행사·로그인은 저장 후 설정합니다.',
+          rows: [
+            [{
+              type: 'customHtml',
+              col: 12,
+              html: function () {
+                return (
+                  '<div class="row g-2 align-items-end">' +
+                  '<div class="col-md-6 col-lg-5 form-field-block">' +
+                  '<label class="form-label" data-pg-ui-t="대상 총판">' + escUi(L('대상 총판')) + '</label>' +
+                  '<select class="form-select form-select-sm" id="compDetailCopyTargetMasterDist" name="copyTargetMasterDist">' +
+                  '<option value="" data-pg-ui-t="총판을 선택하세요">' + escUi(L('총판을 선택하세요')) + '</option>' +
+                  '</select></div>' +
+                  '<div class="col-md-auto form-field-block">' +
+                  '<button type="button" class="btn btn-danger btn-sm" id="compDetailCopyToOtherDistBtn" data-pg-comp-copy-to-dist="1">' +
+                  '<span data-pg-ui-t="이동 복사">' + escUi(L('이동 복사')) + '</span></button></div>' +
+                  '</div>'
+                );
+              }
+            }]
+          ]
+        },
+        {
           title: '가맹점 상세 정보',
           id: 'merchantExtraCard',
           merchantOnly: true,
@@ -7072,7 +7110,10 @@
           ]
         }
       ],
-      buttons: [{ id: 'compDetailListBtn', label: '목록', cls: 'btn-secondary' }, { id: 'compDetailSaveBtn', label: '저장', cls: 'btn-primary' }]
+      buttons: [
+        { id: 'compDetailListBtn', label: '목록', cls: 'btn-secondary' },
+        { id: 'compDetailSaveBtn', label: '저장', cls: 'btn-primary' }
+      ]
     },
     '/commission/commisionList': {
       /** 페이지네이션 행 오른쪽에 [저장] (상단 저장과 동일 동작) */
@@ -11233,7 +11274,8 @@
     var hasStar0 = !!(f.label && f.label.indexOf('*') !== -1);
     var name = f.name || '';
     var id = name;
-    var ro = (readonlyAttr || f.readonly) ? ' readonly' : '';
+    var ro = (readonlyAttr || f.readonly) ? ' readonly tabindex="-1"' : '';
+    var extraInpCls = f.inputClass ? (' ' + String(f.inputClass)) : '';
     var inp = '';
     var intlPhoneTargets = { ceoMobile: true, compTel: true, fax: true, settleTelNo: true, contactTel: true };
     var useIntlPhone = (f.type === 'phoneIntl') || ((f.type === 'text') && !!intlPhoneTargets[name]);
@@ -11245,7 +11287,7 @@
       inp = '<div class="d-flex gap-1 align-items-center intl-phone-field" data-intl-phone-group="' + name + '">' +
         '<input type="hidden" name="' + name + '" id="' + id + '">' +
         '<select class="form-control form-control-sm' + reqClass + '" name="' + ccName + '" data-intl-phone-code-for="' + name + '"' + (f.readonly ? ' disabled' : '') + '>' + intlOptions + '</select>' +
-        '<input type="text" class="form-control form-control-sm' + reqClass + '" name="' + numName + '" data-intl-phone-number-for="' + name + '"' + (f.placeholder
+        '<input type="text" class="form-control form-control-sm' + reqClass + extraInpCls + '" name="' + numName + '" data-intl-phone-number-for="' + name + '"' + (f.placeholder
           ? (' placeholder="' + escUi(L(String(f.placeholder))) + '" data-pg-ui-placeholder="' + escUi(String(f.placeholder)) + '"')
           : (' placeholder="' + escUi(L('전화번호')) + '" data-pg-ui-placeholder="전화번호"')) + ro + '>' +
         '</div>';
@@ -11254,13 +11296,13 @@
       var numMin = (f.min != null && f.min !== '') ? String(f.min) : '0';
       var numMaxAttr = (f.max != null && f.max !== '') ? (' max="' + String(f.max) + '"') : '';
       var numPh = f.placeholder ? (' placeholder="' + escUi(L(String(f.placeholder))) + '" data-pg-ui-placeholder="' + escUi(String(f.placeholder)) + '"') : '';
-      inp = '<input type="number" min="' + numMin + '" step="' + numStep + '"' + numMaxAttr + ' class="form-control form-control-sm' + reqClass + '" name="' + name + '" id="' + id + '"' + numPh + ro + '>';
+      inp = '<input type="number" min="' + numMin + '" step="' + numStep + '"' + numMaxAttr + ' class="form-control form-control-sm' + reqClass + extraInpCls + '" name="' + name + '" id="' + id + '"' + numPh + ro + '>';
     } else if (f.type === 'date') {
-      inp = '<input type="date" lang="en-CA" class="form-control form-control-sm pg-date-input-iso' + reqClass + '" name="' + name + '" id="' + id + '"' + ro + '>';
+      inp = '<input type="date" lang="en-CA" class="form-control form-control-sm pg-date-input-iso' + reqClass + extraInpCls + '" name="' + name + '" id="' + id + '"' + ro + '>';
     } else if (f.type === 'text' || f.type === 'password') {
       var txPh = f.placeholder ? (' placeholder="' + escUi(L(String(f.placeholder))) + '" data-pg-ui-placeholder="' + escUi(String(f.placeholder)) + '"') : '';
       var txMax = (f.maxlength != null && f.maxlength !== '') ? (' maxlength="' + String(f.maxlength) + '"') : '';
-      inp = '<input type="' + (f.type || 'text') + '" class="form-control form-control-sm' + reqClass + '" name="' + name + '" id="' + id + '"' + txPh + txMax + ro + '>';
+      inp = '<input type="' + (f.type || 'text') + '" class="form-control form-control-sm' + reqClass + extraInpCls + '" name="' + name + '" id="' + id + '"' + txPh + txMax + ro + '>';
     } else if (f.type === 'time') {
       var isSettlementTime = (name === 'calcCloseTime' || name === 'calcStartTime' || name === 'transferExecTime');
       var isWithdrawLimitTime = (name === 'withdrawRestrictStartTime' || name === 'withdrawRestrictEndTime' || name === 'withdrawStartTime' || name === 'withdrawEndTime');
@@ -11573,7 +11615,8 @@
       html += '<div class="row mb-2"><div class="col-sm-12">';
       buttons.forEach(function (b) {
         var bl = String(b.label || '');
-        html += '<button type="button" class="btn ' + (b.cls || 'btn-secondary') + ' btn-sm mr-1" id="' + (b.id || '') + '">' + (bl ? ('<span data-pg-ui-t="' + escUi(bl) + '">' + escUi(L(bl)) + '</span>') : '') + '</button>';
+        var hideCls = b.merchantOnly ? ' d-none' : '';
+        html += '<button type="button" class="btn ' + (b.cls || 'btn-secondary') + ' btn-sm mr-1' + hideCls + '" id="' + (b.id || '') + '">' + (bl ? ('<span data-pg-ui-t="' + escUi(bl) + '">' + escUi(L(bl)) + '</span>') : '') + '</button>';
       });
       html += '</div></div>';
     }

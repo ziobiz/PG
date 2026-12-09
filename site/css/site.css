@@ -520,6 +520,32 @@ body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, Bl
   color: #495057;
   opacity: 1;
 }
+/* 웹훅 서명 실효(Y/N) — 읽기 전용. Y=파스텔 녹색, N=회색 */
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn,
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn[readonly],
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn:disabled {
+  cursor: default;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 1;
+  background-color: #e9ecef !important;
+  border-color: #ced4da;
+  color: #6c757d;
+}
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-y,
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-y[readonly],
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-y:disabled {
+  background-color: #d8f3dc !important;
+  border-color: #b7e4c0;
+  color: #1b4332;
+}
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-n,
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-n[readonly],
+.comp-reg-form .form-control.pg-webhook-sign-effective-yn.is-n:disabled {
+  background-color: #e9ecef !important;
+  border-color: #ced4da;
+  color: #6c757d;
+}
 /* ì ì°ë°©ë² ìê° ìë ¥(ì ì°ë§ê°/ì ì°ìëê°ì/ì´ì²´ìê°): ê¸°ì¡´ ëë¹ 50% íë */
 .comp-reg-form input[type="time"].settle-time-wide {
   width: 100%;
