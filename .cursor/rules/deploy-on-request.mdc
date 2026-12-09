@@ -1,35 +1,35 @@
 ---
-description: 운영 배포 — 파일 수정 턴은 pg-i18n-auto-deploy가 자동 Deploy-Prod (확인 질문 없음)
+description: 평소 자동 배포=Deploy-Dev(개발). 라이브는 「라이브로 배포」명시 시에만 Deploy-Prod.
 alwaysApply: true
 ---
 
-# 운영 배포 자동화
+# 배포 자동화 (개발 기본 · 라이브 명시)
 
-## 우선 규칙 (필수)
+## 우선 규칙
 
 저장소 파일을 **하나라도** 수정한 턴에는 **`pg-i18n-auto-deploy.mdc`가 최우선**이다.
 
-- `bootJar` 후 **`Deploy-Prod.ps1` 자동 실행**
+- `bootJar` 후 **`Deploy-Dev.ps1` 자동 실행** (개발: `162.35.57.221`)
 - 사용자에게 **「배포할까요?」를 묻지 않는다**
-- 사용자가 「다국어」「자동 배포」를 다시 말하지 않아도 동일
+- 자격증명: `%USERPROFILE%\.pg-deploy\credentials-dev.env`
 
-이 파일의 예전 「확인 후 실행」문구는 **위 자동 배포 규칙에 종속**되며, 그와 충돌하면 **자동 배포가 이긴다.**
+## 라이브 (운영) — 명시 요청만
 
-## 수동 「배포해」 (추가 요청 시)
+사용자가 「라이브로 배포」「운영 배포」라고 하면:
 
-사용자가 별도로 「배포해」라고 하면 동일 스크립트를 실행·재시도한다.
-
-1. `%USERPROFILE%\.pg-deploy\credentials.env` 존재 확인. 없으면 `Setup-Credentials.ps1` 안내 후 중단.
-2. 저장소 루트:
-   ```powershell
+1. `%USERPROFILE%\.pg-deploy\credentials.env` 확인
+2. ```powershell
    .\scripts\deploy\Deploy-Prod.ps1
    ```
-   DB SQL이 있으면 `-SqlFiles @(...)` 로 `pg-app/src/main/resources/db/V*.sql` 경로를 넘긴다.
-3. 실패 시 수정 가능하면 재배포 1~2회. 자격증명·디스크·방화벽은 사용자에게 알리고 중단.
-4. 성공 시 JAR·SQL·재시작·확인 URL을 짧게 보고. 답변 **맨 마지막 줄**은 `deploy-status-comment.mdc`.
-5. 자동 배포가 막히면 폴백: `bootJar`(+SQL 안내)까지, 사용자는 FTP JAR·DB·`./restart-pg-app.sh`.
+3. 성공 시 답변 맨 끝: `**운영 배포 완료.** JAR 반영·서버 재시작됨.`
+
+## 수동 「배포해」
+
+- 단독 「배포해」= **개발** (`Deploy-Dev.ps1`)
+- 「라이브로 배포」만 운영
 
 ## 금지
 
-- credentials.env / 비밀번호를 Git·채팅·규칙 파일에 넣지 않는다.
-- 자동 배포 규칙을 「확인 질문」으로 되돌리지 않는다.
+- credentials / 비밀번호를 Git·채팅·규칙 파일에 넣지 않는다.
+- 확인 질문으로 자동 배포를 되돌리지 않는다.
+- 라이브를 자동 배포 기본으로 되돌리지 않는다.

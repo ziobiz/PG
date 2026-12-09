@@ -1,0 +1,17 @@
+---
+description: DV/DVN 주소·배포 상세 (명칭 본문은 pg-dv-naming.mdc)
+alwaysApply: true
+---
+
+# DV / DVN 상세
+
+명칭 정의의 본문은 **`pg-dv-naming.mdc`** 를 따른다.
+
+| 명칭 | 서버 | 주소 | 배포 |
+|------|------|------|------|
+| **ICOPAY** | 라이브 ICOPAY | `icopay.co.kr` / `api.icopay.co.kr` | `Deploy-Prod.ps1` |
+| **NOTI** | 라이브 Notification | `noti.icopay.net` | NOTI 라이브 배포 |
+| **DV** | 개발 ICOPAY | `dev.icopay.co.kr` / `api-dev.icopay.co.kr` · `162.35.57.221` | `Deploy-Dev.ps1` |
+| **DVN** | 개발 Notification | `test.noti.icopay.net` · `162.35.57.220` | `Deploy-Noti-Test.ps1` |
+
+**DV ≠ DVN**. DV 작업이 DVN 배포를 자동 포함하지 않는다.

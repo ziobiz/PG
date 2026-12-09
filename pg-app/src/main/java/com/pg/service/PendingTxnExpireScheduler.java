@@ -26,8 +26,8 @@ public class PendingTxnExpireScheduler {
         this.expireService = expireService;
     }
 
-    /** 기본 5분마다 — staleMinutes(기본 30) 경과 「요청」 건 처리 */
-    @Scheduled(cron = "${app.pendingExpire.cron:0 */5 * * * *}", zone = "Asia/Seoul")
+    /** 기본 2분마다 — staleMinutes(기본 30) 경과 「요청」 건 처리(전 PG) */
+    @Scheduled(cron = "${app.pendingExpire.cron:0 */2 * * * *}", zone = "Asia/Seoul")
     public void expireStalePending() {
         if (!enabled) {
             return;

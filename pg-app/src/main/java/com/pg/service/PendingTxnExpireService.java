@@ -11,8 +11,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,12 +23,19 @@ import java.util.Optional;
 /**
  * 전 PG 공통 — 요청(08)이 {@code staleMinutes} 경과해도 승인·웹훅이 없으면 실패(99)로 전환하고 처리사유를 남긴다.
  * OMSPAY는 기존처럼 OMS 상태 조회 후 미완료일 때만 실패. PAYSO·KSNET·기타 URL/인라인 대기는 로컬 만료.
+ *
+ * <p>{@code pg_trnsctn.created_at} 저장 규약은 {@link PgTrnsctn} {@code @PrePersist} 와 동일하게
+ * {@link #TXN_WALL_ZONE}(Asia/Bangkok) naive. 일부 PG가 JVM 기본 Zone으로 쓴 과거 건은
+ * Instant 경과 + Zone 이상 탐지로 함께 만료한다.
  */
 @Service
 public class PendingTxnExpireService {
 
     private static final Logger log = LoggerFactory.getLogger(PendingTxnExpireService.class);
     public static final String REASON_CODE = "PENDING_PAYMENT_EXPIRED";
+
+    /** {@link PgTrnsctn} created_at 벽시계 규약 — expire·신규 기록 공통. */
+    public static final ZoneId TXN_WALL_ZONE = ZoneId.of("Asia/Bangkok");
 
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OmspayPendingExpireService omspayPendingExpireService;
@@ -36,7 +45,6 @@ public class PendingTxnExpireService {
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final KsnetNotiMirrorService ksnetNotiMirrorService;
     private final PaysoNotiMirrorService paysoNotiMirrorService;
-    private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
 
     /** 기본 30분 — OMSPAY 기존 정책과 동일. */
     @Value("${app.pendingExpire.staleMinutes:${app.omspay.pendingExpire.staleMinutes:30}}")
@@ -55,8 +63,7 @@ public class PendingTxnExpireService {
                                    TazapaySaleRecordService tazapaySaleRecordService,
                                    MerchantOutboundNotifyService merchantOutboundNotifyService,
                                    KsnetNotiMirrorService ksnetNotiMirrorService,
-                                   PaysoNotiMirrorService paysoNotiMirrorService,
-                                   HqLedgerSysSettingsService hqLedgerSysSettingsService) {
+                                   PaysoNotiMirrorService paysoNotiMirrorService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.omspayPendingExpireService = omspayPendingExpireService;
         this.paysoSaleRecordService = paysoSaleRecordService;
@@ -65,7 +72,6 @@ public class PendingTxnExpireService {
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.ksnetNotiMirrorService = ksnetNotiMirrorService;
         this.paysoNotiMirrorService = paysoNotiMirrorService;
-        this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
     }
 
     @Transactional
@@ -75,14 +81,13 @@ public class PendingTxnExpireService {
         int days = Math.max(1, maxAgeDays);
         int limit = Math.min(300, Math.max(1, batchSize));
 
-        /*
-         * created_at 은 원장 표준(보통 TH) 벽시계 naive.
-         * 서울 LocalDateTime.now() 와 비교하면 TH 저장 직후부터 +2h 로 보여 수 분 만에 만료되는 오탐이 난다.
-         */
-        ZoneId ledgerWall = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
-        LocalDateTime now = LocalDateTime.now(ledgerWall);
-        LocalDateTime staleBefore = now.minusMinutes(minutes);
-        LocalDateTime notOlderThan = now.minusDays(days);
+        LocalDateTime nowWall = LocalDateTime.now(TXN_WALL_ZONE);
+        LocalDateTime nowJvm = LocalDateTime.now();
+        LocalDateTime cutWall = nowWall.minusMinutes(minutes);
+        LocalDateTime cutJvm = nowJvm.minusMinutes(minutes);
+        /* 후보 조회는 더 느슨한(늦은) 컷오프 — JVM Zone으로 잘못 기록된 건도 포함 */
+        LocalDateTime staleBefore = cutWall.isAfter(cutJvm) ? cutWall : cutJvm;
+        LocalDateTime notOlderThan = nowWall.minusDays(days);
 
         List<PgTrnsctn> batch = pgTrnsctnRepository.findStalePendingForExpire(
                 staleBefore, notOlderThan, PageRequest.of(0, limit));
@@ -92,6 +97,10 @@ public class PendingTxnExpireService {
         int errors = 0;
         for (PgTrnsctn t : batch) {
             try {
+                if (!isPendingStale(t.getCreatedAt(), minutes)) {
+                    skipped++;
+                    continue;
+                }
                 String result = processOne(t, minutes);
                 switch (result) {
                     case "PAID" -> paid++;
@@ -117,6 +126,32 @@ public class PendingTxnExpireService {
                     batch.size(), paid, failed, skipped, errors, catchUp, minutes);
         }
         return out;
+    }
+
+    /**
+     * 실제 경과 시간으로 만료 여부 판정.
+     * 정상: created_at = Bangkok naive → Instant 비교.
+     * 레거시: JVM Zone naive로 써 Bangkok Instant가 「미래」면 systemDefault 로 재해석.
+     */
+    static boolean isPendingStale(LocalDateTime createdAt, int minutes) {
+        if (createdAt == null) {
+            return false;
+        }
+        int m = Math.max(5, minutes);
+        Instant deadline = Instant.now().minus(m, ChronoUnit.MINUTES);
+        Instant asWall = createdAt.atZone(TXN_WALL_ZONE).toInstant();
+        if (!asWall.isAfter(deadline)) {
+            return true;
+        }
+        /* Bangkok 해석이 미래(+1분 이상)면 Zone 불일치 기록으로 보고 JVM Zone 재시도 */
+        if (asWall.isAfter(Instant.now().plusSeconds(60))) {
+            ZoneId jvm = ZoneId.systemDefault();
+            if (!jvm.equals(TXN_WALL_ZONE)) {
+                Instant asJvm = createdAt.atZone(jvm).toInstant();
+                return !asJvm.isAfter(deadline);
+            }
+        }
+        return false;
     }
 
     /**

@@ -1,0 +1,36 @@
+---
+description: ICOPAY/NOTI/DV/DVN 서버 명칭 (변경 불가)
+alwaysApply: true
+---
+
+# 서버 명칭 (변경 불가 · 규칙)
+
+채팅·문서·커밋·배포·에이전트 해석에서 아래만 쓴다.  
+대소문자 혼용(**ICOPAY/icopay**, **NOTI/noti**, **DV/dv**, **DVN/dvn**)은 **동일 대상**.
+
+| 명칭 | 의미 | 대상 |
+|------|------|------|
+| **ICOPAY** / **icopay** | **라이브** ICOPAY 서버 | `https://icopay.co.kr` · `https://api.icopay.co.kr` · `Deploy-Prod.ps1` |
+| **NOTI** / **noti** | **라이브** Notification 서버 | `https://noti.icopay.net` · `172.235.192.86` · NOTI 라이브 배포 |
+| **DV** / **dv** | **개발** ICOPAY 서버 | `https://dev.icopay.co.kr` · `https://api-dev.icopay.co.kr` · `162.35.57.221` · `Deploy-Dev.ps1` |
+| **DVN** / **dvn** | **개발** Notification 서버 | `https://test.noti.icopay.net` · `162.35.57.220` · `Deploy-Noti-Test.ps1` |
+
+## 구분 (필수)
+
+- **ICOPAY** ≠ **DV**
+- **NOTI** ≠ **DVN**
+- **DV** = 개발 ICOPAY **만** (NOTI/DVN 포함 아님)
+- **DVN** = 개발 Notification **만**
+
+## 에이전트
+
+1. 「DV에서 고쳐」→ ICOPAY 개발 서버만.
+2. 「DVN에서 고쳐」→ Notification 개발 서버만.
+3. 「ICOPAY / NOTI」단독 → **라이브**.
+4. 이 PG 채팅 평소 배포 = **DV**. 라이브는 「라이브로 배포」명시 시에만. DVN 배포는 NOTI 저장소·`Deploy-Noti-Test` 경로.
+
+## 금지
+
+- DV를 라이브 ICOPAY·NOTI·DVN과 바꿔 부르는 것
+- DVN을 DV로, NOTI를 DVN으로 임의 해석하는 것
+- 「dv」를 디바이스·디스플레이 등 다른 약어로 해석하는 것

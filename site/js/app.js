@@ -3032,15 +3032,67 @@
     return opts;
   }
 
+  /**
+   * 정책=총판·본사 따름(Y) 이면 종속 선택(발송 등) 비활성 · 가맹 직접(N) 이면 활성.
+   * 동일 패턴 메뉴에 공통 적용.
+   */
+  function pgBindFollowHqDependentFields(root) {
+    root = root || document;
+    var pairs = [
+      {
+        policy: 'receiptEmailFollowHqYn',
+        deps: ['receiptEmailUseYn'],
+        isFollow: function (v) { return String(v == null ? 'Y' : v).trim().toUpperCase() !== 'N'; }
+      }
+    ];
+    pairs.forEach(function (pair) {
+      var pol = root.querySelector('[name="' + pair.policy + '"]');
+      if (!pol) return;
+      function sync() {
+        var follow = pair.isFollow(pol.value);
+        pair.deps.forEach(function (dn) {
+          root.querySelectorAll('[name="' + dn + '"]').forEach(function (el) {
+            el.disabled = follow;
+            var wrap = el.closest('[class*="col"]') || el.parentElement;
+            if (wrap) wrap.classList.toggle('opacity-50', follow);
+            el.classList.toggle('opacity-50', follow);
+            if (follow) {
+              el.title = (typeof pgAdminUiT === 'function')
+                ? pgAdminUiT('총판·본사 따름 — 상위 정책 적용(직접 선택 불가)')
+                : 'Follow HQ — dependent selection disabled';
+            } else {
+              el.title = '';
+            }
+          });
+        });
+      }
+      if (!pol._pgFollowDepBound) {
+        pol._pgFollowDepBound = true;
+        pol.addEventListener('change', sync);
+      }
+      sync();
+    });
+  }
+  /** 따름(Y)일 때 커스텀 영역 숨김 + 입력 비활성(직관 UX) */
+  function pgToggleFollowCustomBlocks(root, selector, useHqFollow) {
+    if (!root) return;
+    var follow = String(useHqFollow == null ? 'Y' : useHqFollow).toUpperCase() === 'Y';
+    root.querySelectorAll(selector).forEach(function (el) {
+      el.style.display = follow ? 'none' : '';
+      el.querySelectorAll('input, select, textarea').forEach(function (ctl) {
+        ctl.disabled = follow;
+      });
+      el.classList.toggle('opacity-50', follow);
+    });
+  }
+
   function pgBindCryptoFeePolicy(pane) {
     if (!pane) return;
     var follow = pane.querySelector('[name="commissionCryptoFollowHq"]');
     if (!follow) return;
     function toggleCryptoCustom() {
-      var custom = String(follow.value || 'Y').toUpperCase() === 'N';
-      pane.querySelectorAll('.crypto-commission-custom-only').forEach(function (el) {
-        el.style.display = custom ? '' : 'none';
-      });
+      var useHq = String(follow.value || 'Y').toUpperCase() !== 'N';
+      pgToggleFollowCustomBlocks(pane, '.crypto-commission-custom-only', useHq ? 'Y' : 'N');
       /* CRYPTO 차지백 정책은 수수료 본사따름과 별도 — 항상 선택 가능 */
       var cbSel = pane.querySelector('[name="cryptoChargebackPolicyId"]');
       if (cbSel) {
@@ -3050,7 +3102,10 @@
       var cbFee = pane.querySelector('[name="cryptoChargebackFeePerTx"]');
       if (cbFee) {
         var feeWrap = cbFee.closest('.crypto-commission-custom-only');
-        if (feeWrap) feeWrap.style.display = '';
+        if (feeWrap) {
+          feeWrap.style.display = '';
+          feeWrap.classList.remove('opacity-50');
+        }
         cbFee.disabled = false;
       }
     }
@@ -3062,9 +3117,7 @@
     pgCryptoBindReserveFollow(pane, '#compCryptoReserveFollow', '#compCryptoReserve', '#compCryptoHold');
     function toggleCryptoHoldCustom() {
       var useHq = String((pane.querySelector('#compCryptoReserveFollow') || {}).value || 'Y').toUpperCase() !== 'N';
-      pane.querySelectorAll('.crypto-hold-custom-only').forEach(function (el) {
-        el.style.display = useHq ? 'none' : '';
-      });
+      pgToggleFollowCustomBlocks(pane, '.crypto-hold-custom-only', useHq ? 'Y' : 'N');
     }
     var holdFollow = pane.querySelector('#compCryptoReserveFollow');
     if (holdFollow && !holdFollow._cryptoHoldCardToggleBound) {
@@ -3082,10 +3135,8 @@
     var holdFollow = pane.querySelector('[name="commissionQrHoldFollowHq"]');
     if (!follow && !sel && !curSel && !holdFollow) return;
     function toggleQrCustom() {
-      var custom = follow && String(follow.value || 'Y').toUpperCase() === 'N';
-      pane.querySelectorAll('.qr-commission-custom-only').forEach(function (el) {
-        el.style.display = custom ? '' : 'none';
-      });
+      var useHq = !(follow && String(follow.value || 'Y').toUpperCase() === 'N');
+      pgToggleFollowCustomBlocks(pane, '.qr-commission-custom-only', useHq ? 'Y' : 'N');
       /* QR 차지백 정책은 수수료 본사따름과 별도 — 본사 차지백설정 목록에서 항상 선택 */
       var cbSel = pane.querySelector('[name="qrChargebackPolicyId"]');
       if (cbSel) {
@@ -3095,15 +3146,16 @@
       var cbFee = pane.querySelector('[name="qrChargebackFeePerTx"]');
       if (cbFee) {
         var feeWrap = cbFee.closest('.qr-commission-custom-only');
-        if (feeWrap) feeWrap.style.display = '';
+        if (feeWrap) {
+          feeWrap.style.display = '';
+          feeWrap.classList.remove('opacity-50');
+        }
         cbFee.disabled = false;
       }
     }
     function toggleQrHoldCustom() {
       var useHq = !holdFollow || String(holdFollow.value || 'Y').toUpperCase() === 'Y';
-      pane.querySelectorAll('.qr-hold-custom-only').forEach(function (el) {
-        el.style.display = useHq ? 'none' : '';
-      });
+      pgToggleFollowCustomBlocks(pane, '.qr-hold-custom-only', useHq ? 'Y' : 'N');
     }
     if (follow && !follow._qrToggleBound) {
       follow._qrToggleBound = true;
@@ -5191,7 +5243,7 @@
     '/hq/notifyInbound': { label: '수령 로그', parent: '본사정책' },
     '/hq/notifyEpMirror': { label: '미러 재전송', parent: '본사정책' },
     '/hq/ledgerSysSettings': { label: '전산·동기화', parent: '본사정책' },
-    '/hq/settlementAdmin': { label: '정산주기', parent: '본사정책' },
+    '/hq/settlementAdmin': { label: '정산관리설정', parent: '본사정책' },
     '/hq/remitAccountMng': { label: '계좌관리', parent: '본사정책' },
     '/hq/receivableRecoverySettings': { label: '환수·미수금', parent: '본사정책' },
     '/hq/orgViewColumnAllowance': { label: '조직항목', parent: '본사정책' },
@@ -9333,8 +9385,8 @@
         if (!can) {
           el.setAttribute('readonly', 'readonly');
           el.classList.add('bg-light');
-        } else {
-          el.removeAttribute('readonly');
+          } else {
+            el.removeAttribute('readonly');
           el.classList.remove('bg-light');
         }
       }
@@ -25593,9 +25645,7 @@
       if (commissionFollowEl && !commissionFollowEl._commissionToggleBound) {
         commissionFollowEl._commissionToggleBound = true;
         function toggleCommissionCustom(useHq) {
-          pane.querySelectorAll('.commission-custom-only').forEach(function (el) {
-            el.style.display = useHq === 'Y' ? 'none' : '';
-          });
+          pgToggleFollowCustomBlocks(pane, '.commission-custom-only', useHq);
           pane.querySelectorAll('.commission-void-refund-mode-field').forEach(function (el) {
             el.style.display = '';
           });
@@ -25606,6 +25656,7 @@
         commissionFollowEl.addEventListener('change', function () { toggleCommissionCustom(this.value); });
         toggleCommissionCustom(commissionFollowEl.value || 'Y');
       }
+      pgBindFollowHqDependentFields(pane);
       var hqPolicySel = pane.querySelector('#compRegForm [name="hqPolicyScope"]') || pane.querySelector('[name="hqPolicyScope"]');
       var baseCurEl = pane.querySelector('#compRegForm [name="baseCurrency"]');
       if (hqPolicySel && !hqPolicySel._hqPolicyRegBound) {
@@ -25658,13 +25709,12 @@
       if (holdRateFollowEl && !holdRateFollowEl._holdRateToggleBound) {
         holdRateFollowEl._holdRateToggleBound = true;
         function toggleHoldRateCustom(useHq) {
-          pane.querySelectorAll('.hold-rate-custom-only').forEach(function (el) {
-            el.style.display = useHq === 'Y' ? 'none' : '';
-          });
+          pgToggleFollowCustomBlocks(pane, '.hold-rate-custom-only', useHq);
         }
         holdRateFollowEl.addEventListener('change', function () { toggleHoldRateCustom(this.value); });
         toggleHoldRateCustom(holdRateFollowEl.value || 'Y');
       }
+      pgBindFollowHqDependentFields(pane);
       pgBindCardRiskPolicyToggle(pane);
       pgBindCardRiskPresaleToggle(pane);
       (function bindFeeVatRateToggleReg() {
@@ -26250,109 +26300,109 @@
       var openBtn = pane.querySelector('#compRegCopyBtn');
       if (openBtn && !openBtn._compCopyBound) {
         openBtn._compCopyBound = true;
-        openBtn.addEventListener('click', function () {
-          var form = pane.querySelector('#compRegForm');
-          if (!form) return;
-          var divEl = form.querySelector('[name="compDiv"]');
-          var compDiv = divEl && divEl.value ? String(divEl.value).trim() : '';
-          if (!compDiv) {
-            alert(pgAdminUiT('업체구분을 먼저 선택하세요.'));
-            return;
-          }
-          var modalEl = document.getElementById('compRegCopySearchModal');
-          if (!modalEl) return;
-          var modal = window.bootstrap && bootstrap.Modal ? new bootstrap.Modal(modalEl) : null;
-          if (modal) modal.show();
-          if (window.PG_UI_I18N && typeof window.PG_UI_I18N.applyDom === 'function') {
-            try { window.PG_UI_I18N.applyDom(modalEl); } catch (eCpI18n) {}
-          }
-          var tbody = document.getElementById('compRegCopySearchTbody');
-          var kw = document.getElementById('compRegCopySearchKeyword');
-          var searchBtn = document.getElementById('compRegCopySearchBtn');
-          function runCopySearch() {
-            var dimm = document.getElementById('dimm');
-            if (dimm) dimm.style.display = 'flex';
-            var q = (kw && kw.value) ? String(kw.value).trim() : '';
-            function renderList(list) {
-              list = (list || []).filter(function (row) {
-                return String(row.compDiv || '').trim().toUpperCase() === compDiv.toUpperCase();
-              });
-              if (!tbody) return;
-              tbody.innerHTML = '';
-              if (!list.length) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center">' +
-                  pgAdminUiT('조회된 업체가 없습니다.') + '</td></tr>';
-                return;
+      openBtn.addEventListener('click', function () {
+        var form = pane.querySelector('#compRegForm');
+        if (!form) return;
+        var divEl = form.querySelector('[name="compDiv"]');
+        var compDiv = divEl && divEl.value ? String(divEl.value).trim() : '';
+        if (!compDiv) {
+          alert(pgAdminUiT('업체구분을 먼저 선택하세요.'));
+          return;
+        }
+        var modalEl = document.getElementById('compRegCopySearchModal');
+        if (!modalEl) return;
+        var modal = window.bootstrap && bootstrap.Modal ? new bootstrap.Modal(modalEl) : null;
+        if (modal) modal.show();
+        if (window.PG_UI_I18N && typeof window.PG_UI_I18N.applyDom === 'function') {
+          try { window.PG_UI_I18N.applyDom(modalEl); } catch (eCpI18n) {}
+        }
+        var tbody = document.getElementById('compRegCopySearchTbody');
+        var kw = document.getElementById('compRegCopySearchKeyword');
+        var searchBtn = document.getElementById('compRegCopySearchBtn');
+        function runCopySearch() {
+          var dimm = document.getElementById('dimm');
+          if (dimm) dimm.style.display = 'flex';
+          var q = (kw && kw.value) ? String(kw.value).trim() : '';
+          function renderList(list) {
+            list = (list || []).filter(function (row) {
+              return String(row.compDiv || '').trim().toUpperCase() === compDiv.toUpperCase();
+            });
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            if (!list.length) {
+              tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center">' +
+                pgAdminUiT('조회된 업체가 없습니다.') + '</td></tr>';
+              return;
+            }
+            list.forEach(function (row) {
+              var tr = document.createElement('tr');
+              tr.style.cursor = 'pointer';
+              tr.setAttribute('data-comp-id', row.compId != null ? String(row.compId) : '');
+              tr.innerHTML = '<td><button type="button" class="btn btn-sm btn-outline-primary">' +
+                pgAdminUiT('선택') + '</button></td><td>' + (row.compId || '') + '</td><td>' +
+                (row.compNm || '') + '</td><td>' + (row.compDivNm || row.compDiv || '') + '</td>';
+              function pick() {
+                var cid = tr.getAttribute('data-comp-id');
+                if (!cid) return;
+                applyCompRegCopyFrom(cid, form, compDiv, modal);
               }
-              list.forEach(function (row) {
-                var tr = document.createElement('tr');
-                tr.style.cursor = 'pointer';
-                tr.setAttribute('data-comp-id', row.compId != null ? String(row.compId) : '');
-                tr.innerHTML = '<td><button type="button" class="btn btn-sm btn-outline-primary">' +
-                  pgAdminUiT('선택') + '</button></td><td>' + (row.compId || '') + '</td><td>' +
-                  (row.compNm || '') + '</td><td>' + (row.compDivNm || row.compDiv || '') + '</td>';
-                function pick() {
-                  var cid = tr.getAttribute('data-comp-id');
-                  if (!cid) return;
-                  applyCompRegCopyFrom(cid, form, compDiv, modal);
-                }
-                tr.addEventListener('click', function (e) {
-                  if (e.target && e.target.closest && e.target.closest('button')) return;
-                  pick();
-                });
-                var b = tr.querySelector('button');
-                if (b) b.addEventListener('click', function (e) { e.stopPropagation(); pick(); });
-                tbody.appendChild(tr);
+              tr.addEventListener('click', function (e) {
+                if (e.target && e.target.closest && e.target.closest('button')) return;
+                pick();
               });
-            }
-            var baseParams = { searchCompDiv: compDiv, searchUseYn: 'ALL', page: 1, size: 100 };
-            function mergeCompCopyLists(lists) {
-              var seen = Object.create(null);
-              var merged = [];
-              (lists || []).forEach(function (list) {
-                (list || []).forEach(function (row) {
-                  var id = row && row.compId != null ? String(row.compId) : '';
-                  if (!id || seen[id]) return;
-                  seen[id] = true;
-                  merged.push(row);
-                });
-              });
-              return merged;
-            }
-            var searchPromise;
-            if (!q) {
-              searchPromise = window.PG_API.compList(baseParams).then(function (data) {
-                renderList((data && data.list) ? data.list : []);
-              });
-            } else {
-              /* 코드·업체명 각각 조회 후 합침(업체명은 서버에서 대소문자 무시) */
-              searchPromise = Promise.all([
-                window.PG_API.compList(Object.assign({}, baseParams, { searchCompId: q })),
-                window.PG_API.compList(Object.assign({}, baseParams, { searchCompNm: q }))
-              ]).then(function (results) {
-                renderList(mergeCompCopyLists([
-                  results[0] && results[0].list,
-                  results[1] && results[1].list
-                ]));
-              });
-            }
-            searchPromise.catch(function (err) {
-              if (tbody) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-danger text-center">' +
-                  (pgErrMsg(err, '조회 실패')) + '</td></tr>';
-              }
-            }).finally(function () { if (dimm) dimm.style.display = 'none'; });
+              var b = tr.querySelector('button');
+              if (b) b.addEventListener('click', function (e) { e.stopPropagation(); pick(); });
+              tbody.appendChild(tr);
+            });
           }
-          if (searchBtn) {
-            searchBtn.onclick = function () { runCopySearch(); };
+          var baseParams = { searchCompDiv: compDiv, searchUseYn: 'ALL', page: 1, size: 100 };
+          function mergeCompCopyLists(lists) {
+            var seen = Object.create(null);
+            var merged = [];
+            (lists || []).forEach(function (list) {
+              (list || []).forEach(function (row) {
+                var id = row && row.compId != null ? String(row.compId) : '';
+                if (!id || seen[id]) return;
+                seen[id] = true;
+                merged.push(row);
+              });
+            });
+            return merged;
           }
-          if (kw) {
-            kw.onkeydown = function (e) {
-              if (e.key === 'Enter') { e.preventDefault(); runCopySearch(); }
-            };
+          var searchPromise;
+          if (!q) {
+            searchPromise = window.PG_API.compList(baseParams).then(function (data) {
+              renderList((data && data.list) ? data.list : []);
+            });
+          } else {
+            /* 코드·업체명 각각 조회 후 합침(업체명은 서버에서 대소문자 무시) */
+            searchPromise = Promise.all([
+              window.PG_API.compList(Object.assign({}, baseParams, { searchCompId: q })),
+              window.PG_API.compList(Object.assign({}, baseParams, { searchCompNm: q }))
+            ]).then(function (results) {
+              renderList(mergeCompCopyLists([
+                results[0] && results[0].list,
+                results[1] && results[1].list
+              ]));
+            });
           }
-          runCopySearch();
-        });
+          searchPromise.catch(function (err) {
+            if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="4" class="text-danger text-center">' +
+                (pgErrMsg(err, '조회 실패')) + '</td></tr>';
+            }
+          }).finally(function () { if (dimm) dimm.style.display = 'none'; });
+        }
+        if (searchBtn) {
+          searchBtn.onclick = function () { runCopySearch(); };
+        }
+        if (kw) {
+          kw.onkeydown = function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); runCopySearch(); }
+          };
+        }
+        runCopySearch();
+      });
       }
 
       /**
@@ -26966,9 +27016,7 @@
             if (commissionFollowEl && !commissionFollowEl._infoToggleBound) {
               commissionFollowEl._infoToggleBound = true;
               function toggleCommissionCustom(useHq) {
-                pane.querySelectorAll('#compInfoDetailForm .commission-custom-only').forEach(function (el) {
-                  el.style.display = useHq === 'Y' ? 'none' : '';
-                });
+                pgToggleFollowCustomBlocks(pane.querySelector('#compInfoDetailForm') || pane, '.commission-custom-only', useHq);
                 pane.querySelectorAll('#compInfoDetailForm .commission-void-refund-mode-field').forEach(function (el) {
                   el.style.display = '';
                 });
@@ -26979,6 +27027,7 @@
               commissionFollowEl.addEventListener('change', function () { toggleCommissionCustom(this.value); });
               toggleCommissionCustom(commissionFollowEl.value || 'Y');
             }
+            pgBindFollowHqDependentFields(pane.querySelector('#compInfoDetailForm') || pane);
             var hqPolicySel = pane.querySelector('#compInfoDetailForm [name="hqPolicyScope"]');
             var baseCurInfo = pane.querySelector('#compInfoDetailForm [name="baseCurrency"]');
             if (hqPolicySel) {
@@ -27071,13 +27120,12 @@
             if (holdRateFollowEl && !holdRateFollowEl._infoHoldToggleBound) {
               holdRateFollowEl._infoHoldToggleBound = true;
               function toggleHoldRateCustom(useHq) {
-                pane.querySelectorAll('#compInfoDetailForm .hold-rate-custom-only').forEach(function (el) {
-                  el.style.display = useHq === 'Y' ? 'none' : '';
-                });
+                pgToggleFollowCustomBlocks(pane.querySelector('#compInfoDetailForm') || pane, '.hold-rate-custom-only', useHq);
               }
               holdRateFollowEl.addEventListener('change', function () { toggleHoldRateCustom(this.value); });
               toggleHoldRateCustom(holdRateFollowEl.value || 'Y');
             }
+            pgBindFollowHqDependentFields(pane.querySelector('#compInfoDetailForm') || pane);
             pgBindCardRiskPolicyToggle(pane, '#compInfoDetailForm');
             pgBindCardRiskPresaleToggle(pane, '#compInfoDetailForm');
             (function bindFeeVatRateToggleInfo() {
@@ -28913,9 +28961,7 @@
         if (commissionFollowEl && !commissionFollowEl._commissionToggleBound) {
           commissionFollowEl._commissionToggleBound = true;
           function toggleCommissionCustom(useHq) {
-            pane.querySelectorAll('.commission-custom-only').forEach(function (el) {
-              el.style.display = useHq === 'Y' ? 'none' : '';
-            });
+            pgToggleFollowCustomBlocks(pane, '.commission-custom-only', useHq);
             pane.querySelectorAll('.commission-void-refund-mode-field').forEach(function (el) {
               el.style.display = '';
             });
@@ -28926,6 +28972,7 @@
           commissionFollowEl.addEventListener('change', function () { toggleCommissionCustom(this.value); });
           toggleCommissionCustom(commissionFollowEl.value || 'Y');
         }
+        pgBindFollowHqDependentFields(pane);
         var hqPolicySelDetail = pane.querySelector('#compDetailForm [name="hqPolicyScope"]');
         var baseCurDetail = pane.querySelector('#compDetailForm [name="baseCurrency"]');
         if (hqPolicySelDetail) {
@@ -29001,13 +29048,12 @@
         if (holdRateFollowEl && !holdRateFollowEl._holdRateToggleBound) {
           holdRateFollowEl._holdRateToggleBound = true;
           function toggleHoldRateCustom(useHq) {
-            pane.querySelectorAll('.hold-rate-custom-only').forEach(function (el) {
-              el.style.display = useHq === 'Y' ? 'none' : '';
-            });
+            pgToggleFollowCustomBlocks(pane, '.hold-rate-custom-only', useHq);
           }
           holdRateFollowEl.addEventListener('change', function () { toggleHoldRateCustom(this.value); });
           toggleHoldRateCustom(holdRateFollowEl.value || 'Y');
         }
+        pgBindFollowHqDependentFields(pane);
         pgBindCardRiskPolicyToggle(pane);
       pgBindCardRiskPresaleToggle(pane);
         (function bindFeeVatRateToggleDetail() {

@@ -81,7 +81,7 @@ public class KsnetSaleRecordService {
                 t.setMerchantId(mid);
                 t.setServiceType(SERVICE_TYPE);
                 t.setOrigin(resolveOrigin(txnOrigin));
-                t.setCreatedAt(LocalDateTime.now());
+                t.setCreatedAt(LocalDateTime.now(PendingTxnExpireService.TXN_WALL_ZONE));
             } else if (ST_PAID.equals(trim(t.getStatus()))) {
                 /* 이미 승인 완료 — 대기로 되돌리지 않음 */
                 return;

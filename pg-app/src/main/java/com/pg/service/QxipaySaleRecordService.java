@@ -76,7 +76,7 @@ public class QxipaySaleRecordService {
                 t.setTrnId("QX" + UUID.randomUUID().toString().replace("-", "").substring(0, 18));
                 t.setMerchantId(mid);
                 t.setOrderNo(orderNo.trim());
-                t.setCreatedAt(LocalDateTime.now());
+                t.setCreatedAt(LocalDateTime.now(PendingTxnExpireService.TXN_WALL_ZONE));
             }
             t.setVan(PgVendor.QXIPAY);
             t.setStatus("08");

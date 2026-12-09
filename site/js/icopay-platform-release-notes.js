@@ -6,13 +6,119 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.76';
+  var CURRENT_LIVE = '8.79';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.79', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          'ICOPAY 개발 서버: https://dev.icopay.co.kr · https://api-dev.icopay.co.kr — 평소 배포는 Deploy-Dev, 라이브는 「라이브로 배포」만'
+        ],
+        EN: [
+          'ICOPAY staging: https://dev.icopay.co.kr · https://api-dev.icopay.co.kr — daily Deploy-Dev; live only on explicit “deploy to live”'
+        ],
+        JP: [
+          'ICOPAY開発: https://dev.icopay.co.kr · https://api-dev.icopay.co.kr — 通常はDeploy-Dev、本番は「ライブへデプロイ」のみ'
+        ],
+        CH: [
+          'ICOPAY 开发服：https://dev.icopay.co.kr · https://api-dev.icopay.co.kr — 日常 Deploy-Dev；正式环境仅在「部署到线上」时'
+        ],
+        TH: [
+          'ICOPAY dev: https://dev.icopay.co.kr · https://api-dev.icopay.co.kr — ปกติ Deploy-Dev · ไลฟ์เมื่อสั่ง「deploy to live」เท่านั้น'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['https://dev.icopay.co.kr 로그인', '평소 배포 후 개발만 바뀌는지', '라이브는 명시 배포 시에만'] }],
+        EN: [{ title: 'Check', steps: ['Login https://dev.icopay.co.kr', 'Daily deploy hits staging only', 'Live only on explicit request'] }],
+        JP: [{ title: '確認', steps: ['https://dev.icopay.co.kr ログイン', '通常デプロイは開発のみ', '本番は明示時のみ'] }],
+        CH: [{ title: '确认', steps: ['登录 https://dev.icopay.co.kr', '日常部署只到开发', '线上仅明示时'] }],
+        TH: [{ title: 'ตรวจ', steps: ['เข้า https://dev.icopay.co.kr', 'deploy ปกติไปแค่ dev', 'ไลฟ์เมื่อสั่งชัด'] }]
+      }
+    },
+    {
+      version: '8.78', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          '본사정책→정산·영업일 탭 라벨: 「정산주기」→「정산관리설정」(신메뉴 표기와 통일)'
+        ],
+        EN: [
+          'HQ Policy → Settlement/Biz-day tab label: Settlement cycle → Settlement admin (match new menu)'
+        ],
+        JP: [
+          '本社政策→精算・営業日タブラベル:「精算サイクル」→「精算管理設定」(新メニュー表記に統一)'
+        ],
+        CH: [
+          '总部政策→结算·营业日选项卡：「结算周期」→「结算管理设置」（与新菜单一致）'
+        ],
+        TH: [
+          'นโยบาย HQ→ชำระ/วันทำการ แท็บ:「รอบชำระ」→「ตั้งค่าชำระบัญชี」(ให้ตรงเมนูใหม่)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['본사정책 → 정산·영업일 → 정산관리설정 탭이 보이는지'] }],
+        EN: [{ title: 'Check', steps: ['HQ Policy → Settlement/Biz-day → Settlement admin tab'] }],
+        JP: [{ title: '確認', steps: ['本社政策→精算・営業日→精算管理設定タブ'] }],
+        CH: [{ title: '确认', steps: ['总部政策→结算·营业日→结算管理设置'] }],
+        TH: [{ title: 'ตรวจ', steps: ['นโยบาย HQ → ชำระ/วันทำการ → ตั้งค่าชำระบัญชี'] }]
+      }
+    },
+    {
+      version: '8.77', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          '가맹 정책「총판·본사 따름」이면 종속 항목(거래명세서 발송 등) 비활성 · 「가맹 직접」이면 활성 — 수수료·보류율·QR·CRYPTO 커스텀 영역도 동일',
+          '결제 요청(08) 30분 초과 시 전 PG 실패(99) 만료 보강: created_at Asia/Bangkok 통일·Instant 경과 판정·스케줄 2분 — KSNET 등 Zone 불일치로 「요청」고착 해소'
+        ],
+        EN: [
+          'Merchant policy Follow HQ disables dependents (receipt email send, etc.); Direct enables — same for commission/hold/QR/CRYPTO custom blocks',
+          'Pending(08) >30m → fail(99) for all PGs: unify created_at Asia/Bangkok, Instant age check, cron every 2m — fixes KSNET stuck REQUEST'
+        ],
+        JP: [
+          '加盟「総販・本社に従う」時は従属項目(明細メール送信等)を無効・「加盟直接」で有効 — 手数料・保留・QR・CRYPTOも同様',
+          '要求(08)30分超は全PG失敗(99): created_atをAsia/Bangkok統一・Instant判定・2分間隔 — KSNET等のREQUEST固着を解消'
+        ],
+        CH: [
+          '商户「跟随总代/总部」时禁用从属项（回执邮件发送等）；「商户直接」时启用 — 手续费/保留/QR/CRYPTO 自定义区同理',
+          '请求(08)超30分钟全 PG 失败(99)：created_at 统一 Asia/Bangkok、Instant 判定、每2分钟调度 — 修复 KSNET 等卡在请求'
+        ],
+        TH: [
+          'นโยบายร้าน「ตามตัวแทนหลัก/HQ」จะปิดช่องตาม (ส่งอีเมลใบเสร็จ ฯลฯ) ·「ร้านตั้งเอง」จึงเปิด — ค่าธรรมเนียม/กันไว้/QR/CRYPTO เหมือนกัน',
+          'สถานะขอ(08)เกิน 30 นาที → ล้มเหลว(99) ทุก PG: รวม created_at Asia/Bangkok · ตรวจ Instant · cron ทุก 2 นาที — แก้ KSNET ค้างคำขอ'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: [
+          '업체관리 가맹 → 거래명세서: 정책을 총판·본사 따름으로 두면 발송 셀렉트가 비활성(회색)인지',
+          '가맹 직접으로 바꾸면 발송(사용/미사용) 선택이 가능한지',
+          '결제내역에서 30분 이상 「요청」인 건이 2분 주기 스케줄 후 「실패」·처리사유로 바뀌는지(전 PG)'
+        ]}],
+        EN: [{ title: 'Check', steps: [
+          'Merchant receipt email: Follow HQ disables Send select (gray)',
+          'Direct enables Send (Use / Unused)',
+          'Payment list: REQUEST older than 30m becomes FAIL after cron (all PGs)'
+        ]}],
+        JP: [{ title: '確認', steps: [
+          '加盟明細メール: 総販・本社に従うと送信セレクト無効',
+          '加盟直接で送信選択可',
+          '決済一覧: 30分超の要求が失敗になること'
+        ]}],
+        CH: [{ title: '确认', steps: [
+          '商户回执邮件：跟随总代/总部时发送下拉禁用',
+          '商户直接时可选择发送',
+          '支付列表：超30分钟的请求变为失败'
+        ]}],
+        TH: [{ title: 'ตรวจ', steps: [
+          'อีเมลใบเสร็จร้าน: ตาม HQ แล้วช่องส่งถูกปิด',
+          'ร้านตั้งเองแล้วเลือกส่งได้',
+          'รายการชำระ: คำขอเกิน 30 นาทีเป็นล้มเหลว'
+        ]}]
+      }
+    },
     {
       version: '8.76', kind: 'minor', date: '2026-12-09',
       items: {
