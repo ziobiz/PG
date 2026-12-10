@@ -37,17 +37,20 @@ public class OxNotifyToTrnsctnService implements PgNotifyInboundTxnHandler {
     private final NotifyIdempotencyLock notifyIdempotencyLock;
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
     private final ObjectMapper objectMapper;
 
     public OxNotifyToTrnsctnService(PgTrnsctnRepository pgTrnsctnRepository,
                                     NotifyIdempotencyLock notifyIdempotencyLock,
                                     MerchantOutboundNotifyService merchantOutboundNotifyService,
                                     @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
+                                    PayCardFailCooldownService payCardFailCooldownService,
                                     ObjectMapper objectMapper) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.notifyIdempotencyLock = notifyIdempotencyLock;
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
         this.objectMapper = objectMapper;
     }
 
@@ -81,6 +84,8 @@ public class OxNotifyToTrnsctnService implements PgNotifyInboundTxnHandler {
             return true;
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         String code = first(f, "returncode", "status");
         boolean paid = "00".equals(code) || "0".equals(code) || "succeeded".equalsIgnoreCase(code)
                 || "success".equalsIgnoreCase(code) || "paid".equalsIgnoreCase(code);
@@ -90,6 +95,7 @@ public class OxNotifyToTrnsctnService implements PgNotifyInboundTxnHandler {
         }
         t.setVan(PgVendor.OX);
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.OX, t, prevStatus, prevReason);
         try {
             transactionReceiptEmailService.scheduleIfDue(t);
         } catch (Exception e) {

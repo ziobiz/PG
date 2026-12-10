@@ -286,9 +286,53 @@ public class CheckoutHeaderLogoResolver {
         applyCryptoToCheckoutMap(data, merchantOrgUnitId);
         data.put("checkoutHeaderLogoChannel", "UNIFIED");
         Optional<MerchantProfile> prof = merchantProfileRepository.findByOrgUnitId(merchantOrgUnitId);
+        applyUnifiedLogo(data, merchantOrgUnitId, prof);
         data.remove("checkoutHeaderSubtitleText");
         data.remove("checkoutHeaderSubtitleTextI18n");
         prof.ifPresent(mp -> checkoutHeaderSubtitleCopyService.putUnifiedCheckoutFields(data, mp));
+    }
+
+    private void applyUnifiedLogo(Map<String, Object> data, Long merchantOrgUnitId, Optional<MerchantProfile> prof) {
+        String mode = prof.map(MerchantProfile::getUnifiedPayLogoMode).orElse("FOLLOW_WEB");
+        if (mode == null || mode.isBlank() || "FOLLOW_HQ".equalsIgnoreCase(mode) || "FOLLOW_WEB".equalsIgnoreCase(mode)) {
+            Resolved web = resolve(merchantOrgUnitId);
+            data.put("checkoutHeaderLogoMode", web.mode());
+            data.remove("checkoutHeaderLogoUrl");
+            web.url().ifPresent(u -> data.put("checkoutHeaderLogoUrl", u));
+            data.remove("checkoutHeaderHtmlTitle");
+            prof.map(MerchantProfile::getWebPaymentHeaderHtmlTitle)
+                    .filter(t -> t != null && !t.isBlank())
+                    .ifPresent(t -> data.put("checkoutHeaderHtmlTitle", t.trim()));
+            return;
+        }
+        String key = mode.trim().toUpperCase();
+        data.remove("checkoutHeaderLogoUrl");
+        data.remove("checkoutHeaderHtmlTitle");
+        if (WebPaymentHeaderLogoModeUtil.DISABLED.equals(key)) {
+            data.put("checkoutHeaderLogoMode", WebPaymentHeaderLogoModeUtil.DISABLED);
+            return;
+        }
+        if (WebPaymentHeaderLogoModeUtil.ACTIVE.equals(key)) {
+            data.put("checkoutHeaderLogoMode", WebPaymentHeaderLogoModeUtil.ACTIVE);
+            String url = prof.map(MerchantProfile::getUnifiedPayLogoUrl).orElse("");
+            if (url != null && !url.isBlank()) {
+                data.put("checkoutHeaderLogoUrl", url.trim());
+            }
+            return;
+        }
+        if (WebPaymentHeaderLogoModeUtil.HTML.equals(key)) {
+            data.put("checkoutHeaderLogoMode", WebPaymentHeaderLogoModeUtil.HTML);
+            String title = prof.map(MerchantProfile::getUnifiedPayHtmlTitle).orElse("");
+            if (title == null || title.isBlank()) {
+                title = prof.map(MerchantProfile::getWebPaymentHeaderHtmlTitle).orElse("ICOPAY");
+            }
+            if (title != null && !title.isBlank()) {
+                data.put("checkoutHeaderHtmlTitle", title.trim());
+            }
+            return;
+        }
+        data.put("checkoutHeaderLogoMode", WebPaymentHeaderLogoModeUtil.DEFAULT);
+        resolveMasterDistBrandingLogo(merchantOrgUnitId).ifPresent(u -> data.put("checkoutHeaderLogoUrl", u));
     }
 
     public Resolved resolveSplitPay(Long merchantOrgUnitId) {

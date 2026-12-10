@@ -294,7 +294,7 @@
     return '<p class="small text-muted mb-3 mb-md-2"><span data-pg-ui-t="' + escUi(k) + '">' + escUi(L(k)) + '</span></p>';
   }
   function merchantWebPaymentCardNoticeKo() {
-    return '미사용 선택 시 WEB 결제 시스템이 중지됩니다. 「결제 URL」은 카드(URL) 전용(/checkout/업체코드). 「URL 재결제 URL」은 해당 PG가 저장 카드 재결제를 지원하고 본사 URL 재결제 기능·URL재결제 PG 바인딩이 있을 때만 표시됩니다. QR 전용 URL은 「QR결제설정」카드, 크립토·통합결제 URL은 「크립토설정」카드에 표시됩니다. API·챗봇은 각 설정 카드에서 별도 선택합니다.';
+    return '미사용 선택 시 WEB 결제 시스템이 중지됩니다. 「결제 URL」은 카드(URL) 전용(/checkout/업체코드). 「URL 재결제 URL」은 해당 PG가 저장 카드 재결제를 지원하고 본사 URL 재결제 기능·URL재결제 PG 바인딩이 있을 때만 표시됩니다. QR 전용 URL은 「QR결제설정」카드, 크립토 URL은 「크립토설정」카드, 통합결제 URL은 「통합결제설정」카드에 표시됩니다. API·챗봇은 각 설정 카드에서 별도 선택합니다.';
   }
 
   /** 동일 id(paymentUrlDisplay) — 화면별 placeholder 키만 다름 */
@@ -311,8 +311,79 @@
   /** 카드·QR·크립토 중 2개 이상일 때 통합 수단선택 URL */
   function merchantPaymentUnifiedUrlRowHtml(placeholderKo) {
     var ph = placeholderKo || '가맹점 저장 후 조회';
-    return '<div class="row mb-2" id="paymentUnifiedUrlRow"><div class="col-sm-5"><label class="form-label" data-pg-ui-t="통합결제 URL">' + escUi(L('통합결제 URL')) + '</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="paymentUnifiedUrlDisplay" readonly placeholder="' + escUi(L(String(ph))) + '" data-pg-ui-placeholder="' + escUi(String(ph)) + '"><button type="button" class="btn btn-outline-primary" id="paymentUnifiedUrlCopyBtn" data-pg-ui-t="복사">' + escUi(L('복사')) + '</button></div><div class="form-text small text-muted" data-pg-ui-t="카드·QR·크립토 중 2개 이상일 때 자동 생성됩니다(/checkout-all).">' + escUi(L('카드·QR·크립토 중 2개 이상일 때 자동 생성됩니다(/checkout-all).')) + '</div></div></div>' +
+    return '<div class="row mb-2" id="paymentUnifiedUrlRow"><div class="col-sm-5"><label class="form-label" data-pg-ui-t="통합결제 URL">' + escUi(L('통합결제 URL')) + '</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="paymentUnifiedUrlDisplay" readonly placeholder="' + escUi(L(String(ph))) + '" data-pg-ui-placeholder="' + escUi(String(ph)) + '"><button type="button" class="btn btn-outline-primary" id="paymentUnifiedUrlCopyBtn" data-pg-ui-t="복사">' + escUi(L('복사')) + '</button></div><div class="form-text small text-muted" data-pg-ui-t="카드·간편결제·QR·크립토 중 2개 이상일 때 자동 생성됩니다(/checkout-all).">' + escUi(L('카드·간편결제·QR·크립토 중 2개 이상일 때 자동 생성됩니다(/checkout-all).')) + '</div></div></div>' +
       merchantUnifiedPayQrRowHtml();
+  }
+
+  function unifiedShowSelectHtml(name, label) {
+    return '<div class="col-md-2"><label class="form-label small" data-pg-ui-t="' + escUi(label) + '">' + escUi(L(label)) + '</label>' +
+      '<select class="form-select form-select-sm" name="' + name + '" id="' + name + '">' +
+      '<option value="FOLLOW_WEB" data-pg-ui-t="웹결제 따름">웹결제 따름</option>' +
+      '<option value="Y" data-pg-ui-t="활성">활성</option>' +
+      '<option value="N" data-pg-ui-t="비활성">비활성</option></select></div>';
+  }
+
+  function unifiedYnSelectHtml(name, label) {
+    return '<div class="col-md-2"><label class="form-label small" data-pg-ui-t="' + escUi(label) + '">' + escUi(L(label)) + '</label>' +
+      '<select class="form-select form-select-sm" name="' + name + '" id="' + name + '">' +
+      '<option value="Y" data-pg-ui-t="활성">활성</option>' +
+      '<option value="N" data-pg-ui-t="비활성">비활성</option></select></div>';
+  }
+
+  /** 웹결제 카드 다음 — 통합결제 URL·로고·노출 항목 */
+  function merchantUnifiedPaymentCardSection() {
+    var ph = '가맹점 저장 후 조회';
+    return {
+      title: '통합결제설정',
+      id: 'merchantUnifiedPaymentCard',
+      merchantOnly: true,
+      sharedCard: true,
+      notice: '카드·간편결제·QR(PayPay·QBANG)·암호화폐 중 2개 이상이면 통합결제 URL(/checkout-all/업체코드)을 복사해 URL 결제처럼 사용합니다. 카드와 간편결제의 결제 경로가 다르면 통합창에서 따로 고릅니다. 같은 결제창에서 카드와 간편결제를 함께 고르는 경우에는 간편결제를 카드 수단에 포함합니다. 로고·주문번호·상품명·금액·성명·이메일·전화번호·국가코드·배송주소는 이 카드에서 선택하면 통합결제창에 표시됩니다.',
+      rows: [
+        [{
+          type: 'customHtml',
+          col: 12,
+          html: function () {
+            return (
+              '<div id="merchantUnifiedPaymentCardBody">' +
+              merchantPaymentUnifiedUrlRowHtml(ph) +
+              '<div class="row g-2 mb-2 align-items-end">' +
+              '<div class="col-md-3"><label class="form-label small" data-pg-ui-t="통합결제 로고">통합결제 로고</label>' +
+              '<select class="form-select form-select-sm" name="unifiedPayLogoMode" id="unifiedPayLogoMode">' +
+              '<option value="FOLLOW_WEB" data-pg-ui-t="웹결제 로고 따름">웹결제 로고 따름</option>' +
+              '<option value="DEFAULT" data-pg-ui-t="기본(총판 로고)">기본(총판 로고)</option>' +
+              '<option value="HTML" data-pg-ui-t="기본(HTML)">기본(HTML)</option>' +
+              '<option value="ACTIVE" data-pg-ui-t="활성(가맹점 로고)">활성(가맹점 로고)</option>' +
+              '<option value="DISABLED" data-pg-ui-t="미활성">미활성</option></select></div>' +
+              '<div class="col-md-5"><label class="form-label small" data-pg-ui-t="통합결제 로고 URL">통합결제 로고 URL</label>' +
+              '<input type="text" class="form-control form-control-sm" name="unifiedPayLogoUrl" id="unifiedPayLogoUrl" maxlength="500" ' +
+              'placeholder="ACTIVE 시 HTTPS 이미지 URL" data-pg-ui-placeholder="ACTIVE 시 HTTPS 이미지 URL"></div>' +
+              '<div class="col-md-2"><label class="form-label small" data-pg-ui-t="통합결제 HTML 표시명">통합결제 HTML 표시명</label>' +
+              '<input type="text" class="form-control form-control-sm" name="unifiedPayHtmlTitle" id="unifiedPayHtmlTitle" maxlength="80" placeholder="ICOPAY"></div>' +
+              '</div>' +
+              '<div class="row g-2 mb-2">' +
+              unifiedYnSelectHtml('unifiedPayShowWalletLogoYn', '간편결제 로고') +
+              unifiedYnSelectHtml('unifiedPayShowAmountYn', '금액 노출') +
+              unifiedShowSelectHtml('unifiedPayShowOrderNoYn', '주문번호 노출') +
+              unifiedShowSelectHtml('unifiedPayShowProductYn', '상품명 노출') +
+              unifiedShowSelectHtml('unifiedPayShowNameYn', '성명 노출') +
+              '</div>' +
+              '<div class="row g-2 mb-2">' +
+              unifiedShowSelectHtml('unifiedPayShowEmailYn', '이메일 노출') +
+              unifiedShowSelectHtml('unifiedPayShowPhoneYn', '전화번호 노출') +
+              unifiedShowSelectHtml('unifiedPayShowCountryYn', '국가코드 노출') +
+              unifiedShowSelectHtml('unifiedPayShowShippingYn', '배송주소 노출') +
+              '</div>' +
+              '<p class="form-text small text-muted" data-pg-ui-t="웹결제 따름이면 웹결제 카드의 주문번호·상품명·성명·이메일·전화·국가·배송 설정을 따릅니다. 활성으로 고른 항목은 통합결제창에 표시되고, 입력한 값은 다음 결제창으로 전달됩니다.">' +
+              escUi(L('웹결제 따름이면 웹결제 카드의 주문번호·상품명·성명·이메일·전화·국가·배송 설정을 따릅니다. 활성으로 고른 항목은 통합결제창에 표시되고, 입력한 값은 다음 결제창으로 전달됩니다.')) +
+              '</p>' +
+              merchantUnifiedPaymentCopyFieldsHtml() +
+              '</div>'
+            );
+          }
+        }]
+      ]
+    };
   }
 
   function merchantQrPaymentUrlRowHtml(placeholderKo) {
@@ -1476,18 +1547,19 @@
         '<div class="fw-semibold small mb-1" data-pg-ui-t="구매자 결제 수단(자동)">' + escUi(L('구매자 결제 수단(자동)')) + '</div>' +
         '<div class="d-flex flex-wrap gap-2 small" id="merchantCheckoutMeansBadges">' +
         '<span class="badge text-bg-secondary" data-means="card" data-pg-ui-t="카드">카드</span>' +
+        '<span class="badge text-bg-secondary" data-means="wallet" data-pg-ui-t="간편결제">간편결제</span>' +
         '<span class="badge text-bg-secondary" data-means="qr" data-pg-ui-t="QR">QR</span>' +
         '<span class="badge text-bg-secondary" data-means="crypto" data-pg-ui-t="암호화폐">암호화폐</span>' +
         '</div>' +
-        '<div class="form-text small text-muted mt-1 mb-0" id="merchantCheckoutMeansHint" data-pg-ui-t="결제대행사 설정의 카드브랜드·QR(PayPay·QBANG)·크립토사용에 따라 /checkout · /checkout-qr · /checkout-crypto · /checkout-all 이 달라집니다.">' +
-        escUi(L('결제대행사 설정의 카드브랜드·QR(PayPay·QBANG)·크립토사용에 따라 /checkout · /checkout-qr · /checkout-crypto · /checkout-all 이 달라집니다.')) +
+        '<div class="form-text small text-muted mt-1 mb-0" id="merchantCheckoutMeansHint" data-pg-ui-t="결제대행사 설정의 카드브랜드·간편결제·QR(PayPay·QBANG)·크립토사용에 따라 /checkout · /checkout-qr · /checkout-crypto · /checkout-all 이 달라집니다.">' +
+        escUi(L('결제대행사 설정의 카드브랜드·간편결제·QR(PayPay·QBANG)·크립토사용에 따라 /checkout · /checkout-qr · /checkout-crypto · /checkout-all 이 달라집니다.')) +
         '</div></div>';
     };
     return {
       title: '결제창 구성',
       id: 'merchantCheckoutCompositionCard',
       merchantOnly: true,
-      notice: '화면 표시(입력방식)는 URL·API 채널 공통 프리셋입니다. 본사정책 따름이면 본사의 URL/API 입력방식 기본값을 채널별로 적용합니다. 이메일·국가·전화·배송주소는 「웹결제」카드에서 설정합니다. 구매자 수단(카드·QR·크립토)은 결제대행사·크립토설정에 따라 자동 구성됩니다.',
+      notice: '화면 표시(입력방식)는 URL·API 채널 공통 프리셋입니다. 본사정책 따름이면 본사의 URL/API 입력방식 기본값을 채널별로 적용합니다. 이메일·국가·전화·배송주소는 「웹결제」카드에서 설정합니다. 구매자 수단(카드·간편결제·QR·크립토)은 결제대행사·크립토설정에 따라 자동 구성됩니다.',
       rows: [
         [{ type: 'customHtml', col: 12, html: meansSummaryHtml }],
         [{ label: '화면 표시 (입력방식)', type: 'select', name: 'urlPayInputMode', options: inputOpts, col: 4 }],
@@ -1589,8 +1661,8 @@
     return '<div class="row mb-2" id="unifiedPayQrRow" style="display:none">' +
       '<div class="col-12">' +
       '<label class="form-label" data-pg-ui-t="통합결제 QR">' + escUi(L('통합결제 QR')) + '</label>' +
-      '<div class="form-text text-muted small mb-1" data-pg-ui-t="카메라로 스캔하면 통합결제 페이지(/checkout-all)로 이동합니다. 카드·QR·크립토 중 2개 이상일 때 표시됩니다.">' +
-      escUi(L('카메라로 스캔하면 통합결제 페이지(/checkout-all)로 이동합니다. 카드·QR·크립토 중 2개 이상일 때 표시됩니다.')) + '</div>' +
+      '<div class="form-text text-muted small mb-1" data-pg-ui-t="카메라로 스캔하면 통합결제 페이지(/checkout-all)로 이동합니다. 카드·간편결제·QR·크립토 중 2개 이상일 때 표시됩니다.">' +
+      escUi(L('카메라로 스캔하면 통합결제 페이지(/checkout-all)로 이동합니다. 카드·간편결제·QR·크립토 중 2개 이상일 때 표시됩니다.')) + '</div>' +
       '<div class="d-flex flex-wrap align-items-start gap-3">' +
       '<div class="d-flex align-items-center justify-content-center border rounded bg-light" style="width:188px;height:188px">' +
       '<img id="unifiedPayQrImg" alt="" width="176" height="176" class="d-none" decoding="async" />' +
@@ -5229,7 +5301,7 @@
         },
         {
           title: 'Tazapay 결제방식',
-          notice: '가맹은 <strong>본사설정 따름</strong>입니다. 운영 PG가 Tazapay인 가맹 결제창에 적용됩니다. 카드는 기존 embed, 카카오·네이버·페이코·삼성페이는 리다이렉트입니다. <strong>토스 제외</strong>. Tazapay 온보딩 승인 후 실제 APM이 동작합니다. 가맹·구매자에는 ICOPAY만 노출됩니다.',
+          notice: '본사정책 → 결제·URL → 결제 라우팅에서 허용할 수단을 고릅니다. 가맹은 업체관리 상세의 결제대행사 설정 「APM」에서 간편결제만 고릅니다. 카드는 같은 행의 카드브랜드를 설정하면 사용하고, 카드브랜드가 사용안함이면 카드를 쓰지 않습니다. 간편결제는 원화로 환산한 뒤 해당 결제 화면으로 이동합니다.',
           rows: [
             [{
               type: 'customHtml',
@@ -5884,6 +5956,7 @@
           notice: '배포설정 > API연동설정에서 사용(Y)으로 등록된 결제대행사가 목록에 표시됩니다. PG를 고르면 API연동설정의 MID·Route 등이 기본값으로 채워지며, 가맹점 전용 값은 수정·저장하면 됩니다. 예정모드·N·D시각은 위 「통합정산설정」에서 일괄 지정합니다. URL·챗봇·API 결제는 운영(체크)를 여러 행에 켤 수 있습니다. 체크된 행은 붉은 배경(파스텔)으로 표시됩니다. 노티 전용 PG는 카드브랜드가 ALL로 고정됩니다. 엑심베이 신용카드는 이 카드(운영 바인딩) 등록이 필요하며, 노출 수단은 본사 결제 라우팅(본사설정 따름)입니다. 하단 [저장] 시 한꺼번에 반영됩니다.'
         },
         merchantWebPaymentCardSection('가맹점 저장 후 조회'),
+        merchantUnifiedPaymentCardSection(),
         merchantCheckoutCompositionCardSection(),
         merchantApiUrlPayCheckoutCardSection(),
         merchantApiRedirectCheckoutCardSection(),
@@ -5991,8 +6064,6 @@
                   '<option value="ACTIVE" data-pg-ui-t="활성(직접입력)">활성(직접입력)</option>' +
                   '<option value="DISABLED" data-pg-ui-t="비활성">비활성</option></select></div></div>' +
                   cryptoPaymentHeaderSubtitleFieldBlock() +
-                  merchantPaymentUnifiedUrlRowHtml('가맹점 저장 후 조회') +
-                  merchantUnifiedPaymentCopyFieldsHtml() +
                   cryptoMerchantAssetTogglesHtml('compCryptoAssetToggles') +
                   '<div id="compCryptoWalletFields" class="mb-2"></div>' +
                   '<p class="small text-muted mb-2" data-pg-ui-t="활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.">활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.</p>' +
@@ -6176,7 +6247,7 @@
           regionalOnly: true,
           notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 3가지까지 지정할 수 있습니다.',
           rows: [
-            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '송금자명(입금시)', type: 'text', name: 'remitterName', col: 2, placeholder: '입금 시 송금자명' }]
           ]
         },
@@ -6259,7 +6330,7 @@
           masterDistOnly: true,
           notice: '총판일 때만 입력합니다. 총판은 1가지 화폐만 지정할 수 있습니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
           rows: [
-            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '정산형태', type: 'select', name: 'settleType', options: [{ v: '', t: '선택' }, { v: 'M', t: '가맹점별' }, { v: 'G', t: '총판' }], col: 1 }, { label: '요율(%)', type: 'text', name: 'commissionRate', col: 1, placeholder: '요율' }, { label: '사용한도', type: 'text', name: 'limitAmt', col: 2, placeholder: '사용한도' }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '필수 노티', buttonText: '노티 쌍 선택', callbackField: 'notifyUrl1', resultField: 'notifyUrl2', hint: '본사 노티구성에서 연결 시 자동 입력됩니다.', titleHint: '본사설정 > 노티구성설정에서 총판에 노티 대상을 연결하세요.', readonly: true }, { label: '노티 CALLBACK (URL 1)*', type: 'select', name: 'notifyUrl1', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }, { label: '노티 RESULT (URL 2)*', type: 'select', name: 'notifyUrl2', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '보조 노티', buttonText: '보조 쌍 선택', callbackField: 'notifyUrl3', resultField: 'notifyUrl4', hint: 'URL 3·4를 같은 쌍으로 채웁니다.', titleHint: '보조 노티 URL 3·4를 한 번에 설정합니다.' }, { label: '노티 URL 3(보조)', type: 'select', name: 'notifyUrl3', col: 5, loadNotifyTargets: true, button: '노티선택' }, { label: '노티 URL 4(보조)', type: 'select', name: 'notifyUrl4', col: 5, loadNotifyTargets: true, button: '노티선택' }],
@@ -6425,6 +6496,7 @@
           notice: '배포설정 > API연동설정에서 사용(Y)으로 등록된 결제대행사가 목록에 표시됩니다. PG를 고르면 API연동설정의 MID·Route 등이 기본값으로 채워지며, 가맹점 전용 값은 수정·저장하면 됩니다. URL·챗봇·API 결제는 운영(체크)를 여러 행에 켤 수 있습니다. 체크된 행은 붉은 배경(파스텔)로 표시됩니다. 노티 전용 PG는 카드브랜드가 ALL로 고정됩니다. 등록 화면은 하단 [저장] 시 한꺼번에 반영됩니다.'
         },
         merchantWebPaymentCardSection('가맹점 저장 후 조회'),
+        merchantUnifiedPaymentCardSection(),
         merchantCheckoutCompositionCardSection(),
         merchantApiUrlPayCheckoutCardSection(),
         merchantApiRedirectCheckoutCardSection(),
@@ -6520,8 +6592,6 @@
                   '<option value="ACTIVE" data-pg-ui-t="활성(직접입력)">활성(직접입력)</option>' +
                   '<option value="DISABLED" data-pg-ui-t="비활성">비활성</option></select></div></div>' +
                   cryptoPaymentHeaderSubtitleFieldBlock() +
-                  merchantPaymentUnifiedUrlRowHtml('가맹점 저장 후 조회') +
-                  merchantUnifiedPaymentCopyFieldsHtml() +
                   cryptoMerchantAssetTogglesHtml('compCryptoAssetToggles') +
                   '<div id="compCryptoWalletFields" class="mb-2"></div>' +
                   '<p class="small text-muted mb-2" data-pg-ui-t="활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.">활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.</p>' +
@@ -6641,7 +6711,7 @@
           regionalOnly: true,
           notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 3가지까지 지정할 수 있습니다.',
           rows: [
-            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '송금자명(입금시)', type: 'text', name: 'remitterName', col: 2, placeholder: '입금 시 송금자명' }]
           ]
         },
@@ -6724,7 +6794,7 @@
           masterDistOnly: true,
           notice: '총판일 때만 입력합니다. 총판은 1가지 화폐만 지정할 수 있습니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
           rows: [
-            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '정산형태', type: 'select', name: 'settleType', options: [{ v: '', t: '선택' }, { v: 'M', t: '가맹점별' }, { v: 'G', t: '총판' }], col: 1 }, { label: '요율(%)', type: 'text', name: 'commissionRate', col: 1, placeholder: '요율' }, { label: '사용한도', type: 'text', name: 'limitAmt', col: 2, placeholder: '사용한도' }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '필수 노티', buttonText: '노티 쌍 선택', callbackField: 'notifyUrl1', resultField: 'notifyUrl2', hint: '본사 노티구성에서 연결 시 자동 입력됩니다.', titleHint: '본사설정 > 노티구성설정에서 총판에 노티 대상을 연결하세요.', readonly: true }, { label: '노티 CALLBACK (URL 1)*', type: 'select', name: 'notifyUrl1', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }, { label: '노티 RESULT (URL 2)*', type: 'select', name: 'notifyUrl2', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '보조 노티', buttonText: '보조 쌍 선택', callbackField: 'notifyUrl3', resultField: 'notifyUrl4', hint: 'URL 3·4를 같은 쌍으로 채웁니다.', titleHint: '보조 노티 URL 3·4를 한 번에 설정합니다.' }, { label: '노티 URL 3(보조)', type: 'select', name: 'notifyUrl3', col: 5, loadNotifyTargets: true, button: '노티선택' }, { label: '노티 URL 4(보조)', type: 'select', name: 'notifyUrl4', col: 5, loadNotifyTargets: true, button: '노티선택' }],
@@ -6917,6 +6987,7 @@
           notice: '배포설정 > API연동설정(사용 Y) 전체가 목록에 나오며, PG 선택 시 본사에 등록한 MID·Route가 기본 입력됩니다. 예정모드·N·D시각은 위 「통합정산설정」에서 일괄 지정합니다. API KEY·IV는 비우면 본사 연동 자격을 따를 수 있습니다(ChillPay 등). URL·챗봇·API 결제는 운영(체크)를 여러 행에 켤 수 있습니다. 체크된 행은 붉은 배경(파스텔)로 표시됩니다. 노티 전용 PG는 카드브랜드가 ALL로 고정됩니다. [추가]로 행을 열고, 업체정보(가맹점)에서는 [저장][삭제][수정]마다 확인창이 두 번 뜹니다.'
         },
         merchantWebPaymentCardSection('가맹점 선택 후 조회'),
+        merchantUnifiedPaymentCardSection(),
         merchantCheckoutCompositionCardSection(),
         merchantApiUrlPayCheckoutCardSection(),
         merchantApiRedirectCheckoutCardSection(),
@@ -7011,8 +7082,6 @@
                   '<option value="ACTIVE" data-pg-ui-t="활성(직접입력)">활성(직접입력)</option>' +
                   '<option value="DISABLED" data-pg-ui-t="비활성">비활성</option></select></div></div>' +
                   cryptoPaymentHeaderSubtitleFieldBlock() +
-                  merchantPaymentUnifiedUrlRowHtml('가맹점 저장 후 조회') +
-                  merchantUnifiedPaymentCopyFieldsHtml() +
                   cryptoMerchantAssetTogglesHtml('compCryptoAssetToggles') +
                   '<div id="compCryptoWalletFields" class="mb-2"></div>' +
                   '<p class="small text-muted mb-2" data-pg-ui-t="활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.">활성 자산마다 네트워크를 고르고 대표 수취 주소 하나만 입력하세요.</p>' +
@@ -9385,7 +9454,7 @@
             [{ label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2 }],
             [{ label: '계좌은행', type: 'select', name: 'bankCd', options: [{ v: '', t: '선택' }, { v: '04', t: '국민' }, { v: '20', t: '우리' }, { v: '81', t: 'KEB하나' }, { v: '88', t: '신한' }, { v: '11', t: 'NH농협' }], col: 2 }, { label: '이체수수료(기준화폐)', type: 'text', name: 'transferFee', col: 2 }],
             [{ label: '계좌번호*', type: 'text', name: 'accountNo', col: 2 }, { label: '예금주*', type: 'text', name: 'accountHolder', col: 2 }],
-            [{ label: '수수료 설정 권한', type: 'select', name: 'commissionConfigAllowed', options: [{ v: 'N', t: '미부여' }, { v: 'Y', t: '부여' }], col: 2 }, { label: '기준 화폐1', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }], col: 2 }]
+            [{ label: '수수료 설정 권한', type: 'select', name: 'commissionConfigAllowed', options: [{ v: 'N', t: '미부여' }, { v: 'Y', t: '부여' }], col: 2 }, { label: '기준 화폐1', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }]
           ]
         },
         merchantCardRiskTriggerSection(),
@@ -9678,13 +9747,16 @@
         '카드번호는 마스킹 형식(앞 6자리 + *** + 뒤 4자리)으로 등록합니다. 업체코드·업체명은 출처 표시용이며, 등록된 카드는 전 가맹점 결제에서 차단됩니다.',
         '등록 구분: 수동=운영자 직접 등록, 자동=리스크 트리거 자동 등록. 본사설정 리스크설정의 수동등록·자동등록 건수에 반영됩니다.',
         '해지는 목록 「해지」 버튼 또는 체크 후 [선택해지]·[전체해지]로 실행합니다. 해지 사유(필수)·Google OTP 6자리가 필요합니다. 해지자는 해지자 열에, 사유는 해지사유 열에 각각 표시됩니다.',
-        '[전체해지]는 현재 검색 조건(등록일·상태·검색어)에 맞는 등록 카드(상태=등록)만 한 번에 해지합니다. 페이지 구분 없이 조회 조건 전체가 대상입니다.',
+        '[전체해지]는 현재 검색 조건(등록일·상태·검색어·PG)에 맞는 등록 카드(상태=등록)만 한 번에 해지합니다. 페이지 구분 없이 조회 조건 전체가 대상입니다.',
+        '검색 PG를 고르면 해당 결제대행사 카드만 조회합니다. KSNET USDP처럼 세부 코드를 고르면 같은 PG 계열(예: KSNET)만 표시됩니다. 등록 PG를 고른 뒤 검색해도 같은 조건이 적용됩니다.',
         '해지해도 등록 건은 삭제되지 않고 이력으로 남습니다. 해지된 건은 연두색으로 표시되며 해지일시·해지자·해지사유가 기록됩니다. 해지 건은 결제 차단(트리거)에 영향을 주지 않습니다.',
         '카드 해지 시 동일 카드의 리스크 누적(실패 횟수·대기시간)도 함께 초기화되어 즉시 결제를 다시 시도할 수 있습니다.',
         '등록(비활성) 상태인 카드로 결제를 재시도해도 결제내역·실패내역에는 새 건이 남지 않습니다. 트리거 N차까지의 유효 실패·JPAY 시도 완료 건만 목록에 표시됩니다.',
         '목록 정렬은 등록일시 기준입니다. [헬로] 옆 「내림차순·오름차순」으로 최신·과거 순서를 바꿀 수 있습니다.'
       ],
       searchRows: [[
+        { label: 'PG', type: 'select', name: 'searchPgCd', col: 2,
+          options: [{ v: '', t: '전체' }] },
         { label: '상태', type: 'select', name: 'searchActiveYn', col: 2,
           options: [{ v: 'ALL', t: '전체' }, { v: 'Y', t: '등록카드' }, { v: 'N', t: '해지카드' }] },
         { label: '등록일', type: 'daterange', from: 'searchFromDate', to: 'searchToDate' },
@@ -11488,10 +11560,11 @@
       } else if (sec.type === 'pgBindingList') {
         var omitExtSettleCols = !!sec.omitExtSettleColumns;
         html += '<div class="pg-binding-list-wrap table-no-col-resize-wrap"' + (omitExtSettleCols ? ' data-pg-omit-ext-settle-cols="1"' : '') + '><table class="table table-sm table-bordered pg-binding-table table-no-col-resize"><thead><tr>' +
-          '<th data-pg-ui-t="운영">운영</th><th data-pg-ui-t="착신화">착신화</th><th data-pg-ui-t="결제대행사">결제대행사</th><th data-pg-ui-t="결제구분">결제구분</th><th>MID</th><th data-pg-ui-t="루트번호">루트번호</th><th>API KEY</th><th>IV KEY</th><th data-pg-ui-t="할부">할부</th><th data-pg-ui-t="최대할부">최대할부</th><th data-pg-ui-t="카드브랜드">카드브랜드</th><th data-pg-ui-t="라우팅통화">라우팅통화</th><th data-pg-ui-t="QR">QR</th><th data-pg-ui-t="tp수단">tp수단</th>' +
+          '<th data-pg-ui-t="운영">운영</th><th data-pg-ui-t="착신화">착신화</th><th data-pg-ui-t="결제대행사">결제대행사</th><th data-pg-ui-t="결제구분">결제구분</th><th>MID</th><th data-pg-ui-t="루트번호">루트번호</th><th>API KEY</th><th>IV KEY</th><th data-pg-ui-t="할부">할부</th><th data-pg-ui-t="최대할부">최대할부</th><th data-pg-ui-t="카드브랜드">카드브랜드</th><th data-pg-ui-t="라우팅통화">라우팅통화</th><th data-pg-ui-t="QR">QR</th><th data-pg-ui-t="APM">APM</th>' +
           (omitExtSettleCols ? '' : '<th data-pg-ui-title="비우면 연동(tb_pg_agency) 기본" title="비우면 연동(tb_pg_agency) 기본" data-pg-ui-t="예정모드">예정모드</th><th>N</th><th data-pg-ui-t="D시각">D시각</th>') +
           '<th data-pg-ui-t="작업">작업</th></tr></thead><tbody id="pgBindingTbody"></tbody></table>' +
           '<p class="text-muted small mb-2" data-pg-ui-t="QR은 크립토·카드와 별도입니다. 같은 행에 카드브랜드+QR(PayPay·QBANG)을 함께 둘 수 있고, QR만 쓰려면 카드브랜드=없음 + QR=QBANG(또는 PayPay) 행을 둡니다. 카드+QR·카드+QR+크립토면 /checkout-all, QR만이면 /checkout-qr. 수수료는 「QR 수수료정책」·수수료관리 QR 채널(FIAT·CRYPTO와 분리)입니다.">QR은 크립토·카드와 별도입니다. 같은 행에 카드브랜드+QR(PayPay·QBANG)을 함께 둘 수 있고, QR만 쓰려면 카드브랜드=없음 + QR=QBANG(또는 PayPay) 행을 둡니다. 카드+QR·카드+QR+크립토면 /checkout-all, QR만이면 /checkout-qr. 수수료는 「QR 수수료정책」·수수료관리 QR 채널(FIAT·CRYPTO와 분리)입니다.</p>' +
+          '<p class="text-muted small mb-2" data-pg-ui-t="APM은 간편결제만 고릅니다. 기본은 본사설정 따름입니다. ALL은 카카오·네이버·페이코·삼성페이를 모두 사용합니다. 사용안함이면 간편결제를 쓰지 않습니다. 카드는 카드브랜드를 설정하면 사용하고, 카드브랜드가 사용안함이면 카드를 쓰지 않습니다.">APM은 간편결제만 고릅니다. 기본은 본사설정 따름입니다. ALL은 카카오·네이버·페이코·삼성페이를 모두 사용합니다. 사용안함이면 간편결제를 쓰지 않습니다. 카드는 카드브랜드를 설정하면 사용하고, 카드브랜드가 사용안함이면 카드를 쓰지 않습니다.</p>' +
           '<button type="button" class="btn btn-outline-primary btn-sm mt-2" id="pgBindingAddBtn" data-pg-ui-t="+ 결제대행사 추가">+ 결제대행사 추가</button>' +
           '<input type="hidden" name="pgBindings" id="pgBindingsHidden" value="[]"></div>';
       } else if (sec.type === 'pgInfoDisplay') {
@@ -11501,7 +11574,7 @@
           '<div class="row mb-2" id="qrPaymentUrlRow"><div class="col-sm-5"><label class="form-label" data-pg-ui-t="QR 결제 URL">QR 결제 URL</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="qrPaymentUrlDisplay" readonly data-pg-ui-placeholder="가맹점 선택 후 조회" placeholder="가맹점 선택 후 조회"><button type="button" class="btn btn-outline-primary" id="qrPaymentUrlCopyBtn" data-pg-ui-t="복사">복사</button></div></div></div>' +
           '<div class="row mb-2">' +
           '<div class="col-sm-5"><label class="form-label" data-pg-ui-t="URL 재결제 URL">URL 재결제 URL</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="paymentRepayUrlDisplay" readonly data-pg-ui-placeholder="가맹점 선택 후 조회" placeholder="가맹점 선택 후 조회"><button type="button" class="btn btn-outline-primary" id="paymentRepayUrlCopyBtn" data-pg-ui-t="복사">복사</button></div></div></div>' +
-          '<div class="row mb-2" id="paymentUnifiedUrlRow"><div class="col-sm-5"><label class="form-label" data-pg-ui-t="통합결제 URL">통합결제 URL</label><div class="input-group input-group-sm"><input type="text" class="form-control" id="paymentUnifiedUrlDisplay" readonly data-pg-ui-placeholder="가맹점 선택 후 조회" placeholder="가맹점 선택 후 조회"><button type="button" class="btn btn-outline-primary" id="paymentUnifiedUrlCopyBtn" data-pg-ui-t="복사">복사</button></div></div></div>' +
+          '' +
           '<div class="row mb-2"><div class="col-sm-3"><label class="form-label" data-pg-ui-t="챗봇결제 사용여부">챗봇결제 사용여부</label><select class="form-control form-control-sm" name="chatbotPaymentUseYn"><option value="N" data-pg-ui-t="미사용">미사용</option><option value="Y" data-pg-ui-t="사용">사용</option></select></div>' +
           '<div class="col-sm-3"><label class="form-label" data-pg-ui-t="챗봇 상품등록 한도(건)">챗봇 상품등록 한도(건)</label><select class="form-control form-control-sm" name="chatbotProductSlotLimit"><option value="">—</option>' +
           '<option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="80">80</option><option value="100">100</option><option value="150">150</option><option value="200">200</option></select></div>' +

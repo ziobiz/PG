@@ -157,9 +157,12 @@ public class ApiPubUrlPayController {
             return false;
         }
         boolean cryptoOn = cryptoCheckoutService.cryptoMeansAllowed(orgUnitId);
-        boolean cardOn = cardUrlMeansAllowed(orgUnitId);
+        boolean urlMeansOn = cardUrlMeansAllowed(orgUnitId);
+        boolean cardOn = urlMeansOn && pgBindingRouter.hasOperationalCardMeans(orgUnitId);
+        boolean walletOn = urlMeansOn && pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)
+                && pgBindingRouter.tazapayApmSeparateFromCardCheckout(orgUnitId);
         boolean qrOn = qrPaymentMeansService.qrMeansAllowed(orgUnitId);
-        int means = (cryptoOn ? 1 : 0) + (cardOn ? 1 : 0) + (qrOn ? 1 : 0);
+        int means = (cryptoOn ? 1 : 0) + (cardOn ? 1 : 0) + (walletOn ? 1 : 0) + (qrOn ? 1 : 0);
         return means >= 2;
     }
 
@@ -181,10 +184,12 @@ public class ApiPubUrlPayController {
             return false;
         }
         String opPg = chillPayService.resolveUrlPayOperationalPgCd(orgUnitId);
-        if (opPg == null || opPg.isBlank() || PgVendor.isCryptoFamily(opPg)) {
+        if (opPg != null && PgVendor.isCryptoFamily(opPg)
+                && !pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)
+                && !pgBindingRouter.hasOperationalCardMeans(orgUnitId)) {
             return false;
         }
-        return pgBindingRouter.hasOperationalCardMeans(orgUnitId);
+        return pgBindingRouter.hasOperationalUrlCheckoutMeans(orgUnitId);
     }
 
     private static String firstNonBlank(String a, String b) {

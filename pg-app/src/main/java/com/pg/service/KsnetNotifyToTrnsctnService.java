@@ -118,7 +118,8 @@ public class KsnetNotifyToTrnsctnService implements PgNotifyInboundTxnHandler {
                 ksnetSaleRecordService.applyApproveOutcome(
                         comp, t.getOrderNo(), true, tid,
                         first(f, "authno", "approvalno"),
-                        first(f, "msg2", "msg1", "message"), maskedCard, null);
+                        first(f, "msg2", "msg1", "message"), maskedCard, null,
+                        notifyTradeAt(f));
             }
             return true;
         }
@@ -128,9 +129,17 @@ public class KsnetNotifyToTrnsctnService implements PgNotifyInboundTxnHandler {
         }
         Optional<PgTrnsctn> saved = ksnetSaleRecordService.applyApproveOutcome(
                 comp, t.getOrderNo(), true, tid, first(f, "authno", "approvalno"),
-                first(f, "msg2", "msg1", "message"), maskedCard, null);
+                first(f, "msg2", "msg1", "message"), maskedCard, null, notifyTradeAt(f));
         saved.ifPresent(x -> afterApproved(x, notifyChannel != null ? notifyChannel : "KSNET_NOTI"));
         return true;
+    }
+
+    /** 노티에 승인일시가 있으면 한국 벽시계로 파싱한다. 저장 시 태국 표준시로 변환한다. */
+    private static java.time.LocalDateTime notifyTradeAt(Map<String, String> f) {
+        return com.pg.integration.pg.ksnet.KsnetApiClient.parseTradeDateTime(
+                first(f, "trddt", "trddate", "tradedate", "authdate", "approvaldate"),
+                first(f, "trdtm", "trdtime", "tradetime", "authtime", "approvaltime"),
+                first(f, "tradedatetime", "authdatetime", "approvaldatetime", "orderdatetime"));
     }
 
     private static boolean looksLikeKsnet(Map<String, String> f) {

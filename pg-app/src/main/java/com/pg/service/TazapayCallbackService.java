@@ -64,29 +64,31 @@ public class TazapayCallbackService {
 
     @Transactional
     protected NotifyReceiveOutcome handleEvent(JsonNode root, String clientIp) {
-        String payinId = text(root, "id", "payin_id", "payinId", "data.id");
-        String referenceId = text(root, "reference_id", "referenceId", "data.reference_id");
-        if (referenceId.isBlank() && root.has("data")) {
-            referenceId = text(root.get("data"), "reference_id", "referenceId");
+        JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+        String payinId = text(data, "id", "payin_id", "payinId", "payin");
+        if (payinId.isBlank()) {
+            payinId = text(root, "id", "payin_id", "payinId");
         }
-        if (payinId.isBlank() && root.has("data")) {
-            payinId = text(root.get("data"), "id", "payin_id");
+        String referenceId = text(data, "reference_id", "referenceId");
+        if (referenceId.isBlank()) {
+            referenceId = text(root, "reference_id", "referenceId");
         }
-        boolean failed = TazapayApiClient.isFailedStatus(root.has("data") ? root.get("data") : root);
-        boolean paid = TazapayApiClient.isPaidStatus(root.has("data") ? root.get("data") : root);
+        String checkoutId = text(data, "payin", "payin_id", "id");
+        boolean failed = TazapayApiClient.isFailedStatus(root);
+        boolean paid = TazapayApiClient.isPaidStatus(root);
 
         Optional<PgTrnsctn> matched = tazapaySaleRecordService.resolveTxnForWebhook(payinId, referenceId, "");
+        if (matched.isEmpty() && !checkoutId.isBlank() && !checkoutId.equals(payinId)) {
+            matched = tazapaySaleRecordService.resolveTxnForWebhook(checkoutId, referenceId, "");
+        }
         String orderNo = matched.map(PgTrnsctn::getOrderNo).orElse("");
         String compId = matched.map(PgTrnsctn::getMerchantId).orElse("");
 
         if (!orderNo.isBlank() && !compId.isBlank()) {
-            if (failed) {
+            Optional<PgTrnsctn> confirmed = tazapayPaymentService.confirmPaidViaGetPayin(compId, orderNo);
+            if (confirmed.isEmpty() && failed && !paid) {
                 tazapaySaleRecordService.applyFailedOutcome(
-                        orderNo, compId, payinId, "TAZAPAY_WEBHOOK_FAIL", "Tazapay payment failed");
-            } else if (paid) {
-                tazapaySaleRecordService.applyPaidOutcome(orderNo, compId, payinId, referenceId);
-            } else if (!payinId.isBlank()) {
-                tazapayPaymentService.confirmPaidViaGetPayin(compId, orderNo);
+                        orderNo, compId, payinId, "TAZAPAY_WEBHOOK_FAIL", "결제에 실패했습니다.");
             }
         } else {
             log.warn("TAZAPAY webhook Comp-Id unresolved payin={} ref={} ip={}", payinId, referenceId, clientIp);

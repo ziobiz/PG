@@ -24,6 +24,9 @@ public final class PgOutboundUrlPolicy {
     public static final String DEFAULT_NOTI_TEST_BASE = "https://test.noti.icopay.net";
     /** 고객·관리 사이트 기본 */
     public static final String DEFAULT_SITE_BASE = "https://icopay.co.kr";
+    /** DV(개발) ICOPAY API · 사이트 — PG return/success URL 허용 */
+    public static final String DEFAULT_DEV_API_BASE = "https://api-dev.icopay.co.kr";
+    public static final String DEFAULT_DEV_SITE_BASE = "https://dev.icopay.co.kr";
 
     private PgOutboundUrlPolicy() {
     }
@@ -39,6 +42,8 @@ public final class PgOutboundUrlPolicy {
         addBase(set, DEFAULT_NOTI_BASE);
         addBase(set, DEFAULT_NOTI_TEST_BASE);
         addBase(set, DEFAULT_SITE_BASE);
+        addBase(set, DEFAULT_DEV_API_BASE);
+        addBase(set, DEFAULT_DEV_SITE_BASE);
         if (extra != null) {
             for (String e : extra) {
                 addBase(set, e);

@@ -52,6 +52,7 @@ public class CryptoCheckoutService {
     private final MerchantPgBindingRouterService pgBindingRouter;
     private final QrPaymentMeansService qrPaymentMeansService;
     private final CryptoChainVerifyService chainVerifyService;
+    private final com.pg.service.TazapayMerchantMethodScopeService tazapayMethodScopeService;
 
     public CryptoCheckoutService(OrgUnitRepository orgUnitRepository,
                                  MerchantProfileRepository merchantProfileRepository,
@@ -69,7 +70,8 @@ public class CryptoCheckoutService {
                                  CryptoFxService cryptoFxService,
                                  MerchantPgBindingRouterService pgBindingRouter,
                                  QrPaymentMeansService qrPaymentMeansService,
-                                 CryptoChainVerifyService chainVerifyService) {
+                                 CryptoChainVerifyService chainVerifyService,
+                                 com.pg.service.TazapayMerchantMethodScopeService tazapayMethodScopeService) {
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
         this.configRepository = configRepository;
@@ -87,6 +89,7 @@ public class CryptoCheckoutService {
         this.pgBindingRouter = pgBindingRouter;
         this.qrPaymentMeansService = qrPaymentMeansService;
         this.chainVerifyService = chainVerifyService;
+        this.tazapayMethodScopeService = tazapayMethodScopeService;
     }
 
     /**
@@ -385,13 +388,82 @@ public class CryptoCheckoutService {
             }
             displayPolicy.putEffectiveYnIntoMap(data, orgUnitId);
             displayPolicy.putEffectiveDefaultProductIntoMap(data, orgUnitId, Optional.empty());
-            data.put("cardMeans", pgBindingRouter.hasOperationalCardMeans(orgUnitId));
+            boolean unified = channel != null && "unified".equalsIgnoreCase(channel.trim());
+            if (unified) {
+                boolean cardOn = pgBindingRouter.hasOperationalCardMeans(orgUnitId);
+                boolean walletOn = pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId);
+                boolean separate = pgBindingRouter.tazapayApmSeparateFromCardCheckout(orgUnitId);
+                data.put("cardMeans", cardOn);
+                data.put("walletMeans", walletOn && separate);
+                data.put("walletMeansSeparate", walletOn && separate);
+                data.put("cardMeansApmOnly", !cardOn && walletOn);
+                putUnifiedDisplayFields(data, orgUnitId);
+            } else {
+                data.put("cardMeans", pgBindingRouter.hasOperationalUrlCheckoutMeans(orgUnitId));
+                data.put("cardMeansApmOnly", pgBindingRouter.hasOperationalTazapayApmOnlyMeans(orgUnitId));
+            }
             boolean qrOn = qrPaymentMeansService.qrMeansAllowed(orgUnitId);
             data.put("qrMeans", qrOn);
             data.put("qrWallets", qrPaymentMeansService.listOperationalQrWalletsIfAllowed(orgUnitId));
         }
         putHeadquartersFavicon(data);
         return ok(data);
+    }
+
+    private void putUnifiedDisplayFields(Map<String, Object> data, Long orgUnitId) {
+        MerchantProfile mp = merchantProfileRepository.findByOrgUnitId(orgUnitId).orElse(null);
+        data.put("unifiedShowWalletLogoYn", ynOr(mp != null ? mp.getUnifiedPayShowWalletLogoYn() : null, "Y"));
+        data.put("unifiedShowAmountYn", ynOr(mp != null ? mp.getUnifiedPayShowAmountYn() : null, "Y"));
+        data.put("unifiedShowOrderNoYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowOrderNoYn() : null,
+                displayPolicy.effectiveOrderNoShowYn(orgUnitId)));
+        String productYn = displayPolicy.effectiveProductNameUseYn(orgUnitId);
+        String productFollow = "N".equalsIgnoreCase(productYn) ? "N" : "Y";
+        data.put("unifiedShowProductYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowProductYn() : null, productFollow));
+        data.put("unifiedShowNameYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowNameYn() : null,
+                displayPolicy.effectiveBuyerNameUseYn(orgUnitId)));
+        data.put("unifiedShowEmailYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowEmailYn() : null,
+                displayPolicy.effectiveBuyerEmailUseYn(orgUnitId)));
+        data.put("unifiedShowPhoneYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowPhoneYn() : null,
+                displayPolicy.effectiveBuyerPhoneUseYn(orgUnitId)));
+        data.put("unifiedShowCountryYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowCountryYn() : null,
+                displayPolicy.effectiveBuyerCountryUseYn(orgUnitId)));
+        data.put("unifiedShowShippingYn", resolveUnifiedShow(
+                mp != null ? mp.getUnifiedPayShowShippingYn() : null,
+                displayPolicy.effectiveShippingAddressUseYn(orgUnitId)));
+        displayPolicy.putEffectiveDefaultProductIntoMap(data, orgUnitId, Optional.empty());
+        List<String> wallets = new ArrayList<>();
+        if (tazapayMethodScopeService != null) {
+            for (String key : tazapayMethodScopeService.resolveOrEmpty(orgUnitId)) {
+                if (com.pg.service.TazapayPaymentMethodCatalog.isApm(key)) {
+                    wallets.add(key);
+                }
+            }
+        }
+        data.put("walletMethodKeys", wallets);
+    }
+
+    private static String resolveUnifiedShow(String stored, String followWebYn) {
+        String s = stored != null ? stored.trim().toUpperCase(Locale.ROOT) : "FOLLOW_WEB";
+        if ("Y".equals(s)) {
+            return "Y";
+        }
+        if ("N".equals(s)) {
+            return "N";
+        }
+        return "Y".equalsIgnoreCase(followWebYn) || "MERCHANT".equalsIgnoreCase(followWebYn) ? "Y" : "N";
+    }
+
+    private static String ynOr(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        return "N".equalsIgnoreCase(raw.trim()) ? "N" : "Y";
     }
 
     /** 시작폼 실시간 견적: 표시금액 → 청구(USD) → 자산 송금액. */

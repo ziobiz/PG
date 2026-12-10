@@ -44,14 +44,37 @@
       '<rect x="14" y="1" width="18" height="18" rx="2" fill="#00447C"/>' +
       '<rect x="28" y="1" width="18" height="18" rx="2" fill="#00A651"/>' +
       '<text x="23" y="14" text-anchor="middle" font-size="6.5" font-weight="700" fill="#fff" font-family="Arial,Helvetica,sans-serif">UnionPay</text>',
-      '0 0 46 20', 'pm-logo pm-logo-unionpay')
+      '0 0 46 20', 'pm-logo pm-logo-unionpay'),
+    kakaopay: svg(
+      '<rect x="0.5" y="0.5" width="63" height="23" rx="7.5" fill="#FEE500"/>' +
+      '<text x="32" y="16.6" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="13" font-weight="800" fill="#191600">pay</text>',
+      '0 0 64 24', 'pm-logo pm-logo-kakaopay'),
+    naverpay: svg(
+      '<rect x="0" y="2" width="20" height="20" rx="4.5" fill="#03C75A"/>' +
+      '<path d="M4.4 18V6h3l4.8 7.1V6h3v12h-3L7.4 10.9V18z" fill="#fff"/>' +
+      '<text x="24.5" y="17.2" font-family="Arial,Helvetica,sans-serif" font-size="12.5" font-weight="800" fill="#111">pay</text>',
+      '0 0 54 24', 'pm-logo pm-logo-naverpay'),
+    payco: svg(
+      '<rect x="0.5" y="0.5" width="67" height="23" rx="6" fill="#E31C3D"/>' +
+      '<text x="34" y="16.4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="800" letter-spacing="0.6" fill="#fff">PAYCO</text>',
+      '0 0 68 24', 'pm-logo pm-logo-payco'),
+    samsungpay: svg(
+      '<rect x="0.5" y="0.5" width="99" height="23" rx="6" fill="#1428A0"/>' +
+      '<path d="M8.2 15.8c1.5-2.2 1.5-6.4 0-8.6" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<path d="M11.2 17.4c2.2-3.2 2.2-8.8 0-12" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>' +
+      '<text x="18" y="16.2" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="700" fill="#fff">Samsung Pay</text>',
+      '0 0 100 24', 'pm-logo pm-logo-samsungpay')
   };
 
   var GROUPS = {
     CARD: ['visa', 'mastercard', 'amex', 'jcb', 'diners', 'discover'],
     PAYPAY: ['paypay'],
     JPCONVBANK: ['konbini', 'payeasy'],
-    UNIONPAY: ['unionpay']
+    UNIONPAY: ['unionpay'],
+    KAKAOPAY: ['kakaopay'],
+    NAVERPAY: ['naverpay'],
+    PAYCO: ['payco'],
+    SAMSUNGPAY: ['samsungpay']
   };
 
   function logosFor(key) {
@@ -73,8 +96,21 @@
     if (capEl) capEl.textContent = cap;
   }
 
+  function fillWalletButton(btn, key, label) {
+    if (!btn) return;
+    var k = String(key || '').toUpperCase();
+    var cap = String(label || k);
+    btn.setAttribute('data-method', k);
+    btn.innerHTML =
+      '<span class="tz-method-logo">' + logosFor(k) + '</span>' +
+      '<span class="tz-method-caption"></span>';
+    var capEl = btn.querySelector('.tz-method-caption');
+    if (capEl) capEl.textContent = cap;
+  }
+
   global.ICOPAY_PAY_METHOD_UI = {
     logosFor: logosFor,
-    fillButton: fillButton
+    fillButton: fillButton,
+    fillWalletButton: fillWalletButton
   };
 })(typeof window !== 'undefined' ? window : this);

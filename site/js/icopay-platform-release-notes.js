@@ -6,13 +6,301 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.79';
+  var CURRENT_LIVE = '8.95';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '8.95', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['신규 결제대행사 승인시각은 원장 표준시각인 태국 표준시로 저장합니다', '결제대행사별 표시 시간을 화면에서 따로 맞추지 않습니다'],
+        EN: ['A new payment provider approval time is stored in Thailand standard time, the ledger standard time', 'Display time is not adjusted separately for each payment provider'],
+        JP: ['新規決済代行の承認時刻は、元帳の標準時刻であるタイ標準時で保存します', '決済代行ごとの表示時刻を画面で個別に合わせることはしません'],
+        CH: ['新增支付机构的批准时间按账本标准时间即泰国标准时间保存', '不为各支付机构单独调整画面显示时间'],
+        TH: ['เวลาอนุมัติของผู้ให้บริการชำระเงินรายใหม่บันทึกเป็นเวลามาตรฐานไทยซึ่งเป็นเวลามาตรฐานของบัญชี', 'ไม่ปรับเวลาแสดงแยกตามผู้ให้บริการชำระเงินบนหน้าจอ']
+      }
+    },
+    {
+      version: '8.94', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['KSNET 승인 성공 시각을 태국 표준시로 저장합니다', '이미 저장된 KSNET 성공 거래의 승인시각은 2시간을 빼 태국 표준시로 맞춥니다'],
+        EN: ['KSNET approval success times are stored in Thailand standard time', 'Previously stored KSNET success approval times are shifted back by 2 hours to Thailand standard time'],
+        JP: ['KSNETの承認成功時刻をタイ標準時で保存します', '保存済みのKSNET成功取引の承認時刻は2時間戻してタイ標準時に合わせます'],
+        CH: ['KSNET 批准成功时间按泰国标准时间保存', '已保存的 KSNET 成功交易批准时间减去 2 小时，改为泰国标准时间'],
+        TH: ['บันทึกเวลาอนุมัติสำเร็จของ KSNET เป็นเวลามาตรฐานไทย', 'เวลาอนุมัติของรายการ KSNET ที่สำเร็จและบันทึกไว้แล้วจะถูกเลื่อนกลับ 2 ชั่วโมงให้เป็นเวลามาตรฐานไทย']
+      }
+    },
+    {
+      version: '8.93', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['웹결제 카드 다음의 통합결제설정에서 통합결제 URL을 복사해 URL 결제처럼 사용합니다', '카드와 간편결제의 경로가 다르면 통합결제창에서 신용카드와 간편결제를 따로 고릅니다', '통합결제창은 간편결제 로고·금액·주문번호·상품명·성명·이메일·전화번호·국가코드·배송주소를 선택해 표시합니다'],
+        EN: ['Copy the unified checkout URL from Unified checkout settings below the web payment card and use it like URL payment', 'When card and wallet take different paths, unified checkout shows card and wallet as separate choices', 'Unified checkout can show wallet logos, amount, order number, product name, name, email, phone, country code, and shipping address'],
+        JP: ['ウェブ決済カードの次にある統合決済設定から統合決済URLをコピーし、URL決済のように使います', 'カードとウォレットの経路が違う場合、統合決済画面でカードとウォレットを別に選びます', '統合決済画面はウォレットロゴ・金額・注文番号・商品名・氏名・メール・電話番号・国コード・配送先を選んで表示します'],
+        CH: ['在网页支付卡片之后的统一支付设置中复制统一支付 URL，并像 URL 支付一样使用', '银行卡与钱包路径不同时，统一支付页分别显示银行卡和钱包', '统一支付页可选择显示钱包标志、金额、订单号、商品名称、姓名、邮箱、电话、国家代码和收货地址'],
+        TH: ['คัดลอก URL ชำระรวมจากการตั้งค่าชำระรวมถัดจากการ์ดชำระเว็บ แล้วใช้แบบชำระผ่าน URL', 'เมื่อบัตรและวอลเล็ตใช้เส้นทางต่างกัน หน้าชำระรวมจะให้เลือกบัตรและวอลเล็ตแยกกัน', 'หน้าชำระรวมเลือกแสดงโลโก้วอลเล็ต จำนวนเงิน หมายเลขคำสั่งซื้อ ชื่อสินค้า ชื่อ อีเมล โทรศัพท์ รหัสประเทศ และที่อยู่จัดส่งได้']
+      },
+      howTo: {
+        KO: [{ title: '통합결제 URL', steps: ['업체관리에서 가맹 상세를 열고 웹결제 카드 다음의 통합결제설정을 확인', '카드·간편결제·QR·크립토 중 2개 이상이면 통합결제 URL을 복사', '로고와 주문번호·상품명·금액·구매자 항목을 선택한 뒤 저장', '복사한 /checkout-all/업체코드 주소로 통합결제창을 열어 수단을 선택'] }],
+        EN: [{ title: 'Unified checkout URL', steps: ['Open the merchant in merchant management and check Unified checkout settings below the web payment card', 'Copy the unified checkout URL when two or more of card, wallet, QR, and crypto are on', 'Choose the logo and the order, product, amount, and buyer fields, then save', 'Open the copied /checkout-all/{merchant code} address and choose a payment method'] }],
+        JP: [{ title: '統合決済URL', steps: ['加盟店管理で詳細を開き、ウェブ決済カードの次にある統合決済設定を確認', 'カード・ウォレット・QR・クリプトのうち2つ以上なら統合決済URLをコピー', 'ロゴと注文番号・商品名・金額・購入者項目を選んで保存', 'コピーした /checkout-all/加盟店コード を開き、支払い方法を選択'] }],
+        CH: [{ title: '统一支付 URL', steps: ['在商户管理打开商户详情，查看网页支付卡片之后的统一支付设置', '银行卡、钱包、QR、加密中启用两项及以上时复制统一支付 URL', '选择标志以及订单号、商品名称、金额和买家项目后保存', '打开复制的 /checkout-all/商户代码 并选择支付方式'] }],
+        TH: [{ title: 'URL ชำระรวม', steps: ['เปิดรายละเอียดร้านในจัดการร้าน แล้วดูการตั้งค่าชำระรวมถัดจากการ์ดชำระเว็บ', 'คัดลอก URL ชำระรวมเมื่อเปิดอย่างน้อย 2 จากบัตร วอลเล็ต QR และคริปโต', 'เลือกโลโก้และรายการหมายเลขคำสั่งซื้อ ชื่อสินค้า จำนวนเงิน และข้อมูลผู้ซื้อ แล้วบันทึก', 'เปิดที่อยู่ /checkout-all/รหัสร้าน ที่คัดลอก แล้วเลือกวิธีชำระ'] }]
+      }
+    },
+    {
+      version: '8.92', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드브랜드를 사용안함으로 두어도 APM을 켜면 결제 URL이 활성화됩니다', '카드 없이 APM만 사용하는 가맹도 /checkout 결제 URL로 간편결제를 진행합니다'],
+        EN: ['The payment URL stays active when the card brand is unused and APM is on', 'A merchant that uses only APM can take wallet payments from the /checkout payment URL'],
+        JP: ['カードブランドを使用しないでもAPMをオンにすると決済URLが有効になります', 'カードなしでAPMだけ使う加盟店も /checkout の決済URLからウォレット決済できます'],
+        CH: ['卡品牌设为不使用时，只要开启 APM，支付 URL 仍会启用', '仅使用 APM 的商户也可通过 /checkout 支付 URL 完成钱包支付'],
+        TH: ['แม้ตั้งแบรนด์บัตรเป็นไม่ใช้ หากเปิด APM แล้ว URL ชำระเงินยังใช้งานได้', 'ร้านที่ใช้เฉพาะ APM ชำระวอลเล็ตผ่าน URL /checkout ได้']
+      },
+      howTo: {
+        KO: [{ title: 'APM 결제 URL', steps: ['업체관리에서 가맹 상세를 열고 결제대행사 설정의 카드브랜드를 사용안함으로 저장', '같은 행의 APM을 사용안함이 아닌 값으로 저장', '웹결제 카드의 결제 URL이 활성화되면 /checkout/업체코드 로 간편결제를 진행'] }],
+        EN: [{ title: 'APM payment URL', steps: ['Open the merchant in merchant management and save the card brand as Unused', 'Save APM on the same row to a value other than Unused', 'When the payment URL in the web payment card is active, take wallet payments at /checkout/{merchant code}'] }],
+        JP: [{ title: 'APM決済URL', steps: ['加盟店管理で詳細を開き、決済代行設定のカードブランドを使用しないで保存', '同じ行のAPMを使用しない以外で保存', 'ウェブ決済カードの決済URLが有効なら /checkout/加盟店コード でウォレット決済'] }],
+        CH: [{ title: 'APM 支付 URL', steps: ['在商户管理打开商户详情，将支付机构设置的卡品牌保存为不使用', '将同一行的 APM 保存为不使用以外的值', '网页支付卡片的支付 URL 启用后，通过 /checkout/商户代码 进行钱包支付'] }],
+        TH: [{ title: 'URL ชำระ APM', steps: ['เปิดรายละเอียดร้านในจัดการร้าน แล้วบันทึกแบรนด์บัตรเป็นไม่ใช้', 'บันทึก APM ในแถวเดียวกันเป็นค่าที่ไม่ใช่ไม่ใช้', 'เมื่อ URL ชำระเงินในการ์ดชำระเว็บใช้งานได้ ให้ชำระวอลเล็ตที่ /checkout/รหัสร้าน'] }]
+      }
+    },
+    {
+      version: '8.91', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['결제창의 카카오페이·네이버페이·페이코·삼성페이를 로고와 이름으로 고릅니다', '신용카드는 카드 브랜드 로고와 함께 표시합니다'],
+        EN: ['Checkout shows Kakao Pay, Naver Pay, PAYCO, and Samsung Pay with logos and names', 'Card payment is shown with card brand logos'],
+        JP: ['決済画面のカカオペイ・ネイバーペイ・PAYCO・Samsung Payをロゴと名称で選びます', 'クレジットカードはカードブランドのロゴと一緒に表示します'],
+        CH: ['支付页以标志和名称选择 Kakao Pay、Naver Pay、PAYCO 和 Samsung Pay', '银行卡支付同时显示卡品牌标志'],
+        TH: ['หน้าชำระเงินเลือก Kakao Pay, Naver Pay, PAYCO และ Samsung Pay ด้วยโลโก้และชื่อ', 'การชำระบัตรแสดงพร้อมโลโก้แบรนด์บัตร']
+      },
+      howTo: {
+        KO: [{ title: '간편결제 로고', steps: ['결제창에서 결제수단을 확인', '카카오페이·네이버페이·페이코·삼성페이는 로고와 이름으로 선택', '간편결제를 고르면 카드 입력칸이 숨겨지고 원화 금액이 표시'] }],
+        EN: [{ title: 'Wallet logos', steps: ['Check the payment methods on checkout', 'Choose Kakao Pay, Naver Pay, PAYCO, or Samsung Pay by logo and name', 'Choosing a wallet hides the card fields and shows the KRW amount'] }],
+        JP: [{ title: 'ウォレットのロゴ', steps: ['決済画面で支払い方法を確認', 'カカオペイ・ネイバーペイ・PAYCO・Samsung Payはロゴと名称で選択', 'ウォレットを選ぶとカード入力欄が隠れ、ウォン金額が表示'] }],
+        CH: [{ title: '钱包标志', steps: ['在支付页确认支付方式', '按标志和名称选择 Kakao Pay、Naver Pay、PAYCO 或 Samsung Pay', '选择钱包后隐藏银行卡输入并显示韩元金额'] }],
+        TH: [{ title: 'โลโก้วอลเล็ต', steps: ['ดูวิธีชำระบนหน้าชำระเงิน', 'เลือก Kakao Pay, Naver Pay, PAYCO หรือ Samsung Pay จากโลโก้และชื่อ', 'เลือกวอลเล็ตแล้วช่องบัตรจะซ่อนและแสดงยอด KRW'] }]
+      }
+    },
+    {
+      version: '8.90', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['업체관리 결제대행사 설정의 APM 열에서 간편결제를 드롭다운으로 고릅니다', 'APM은 카카오페이·네이버페이·페이코·삼성페이만 정하고, 사용안함이면 간편결제를 쓰지 않습니다', '카드는 같은 행의 카드브랜드를 설정하면 사용하고, 카드브랜드가 사용안함이면 카드를 쓰지 않습니다'],
+        EN: ['Merchant payment agency settings choose wallet payments from the APM dropdown', 'APM controls Kakao Pay, Naver Pay, PAYCO, and Samsung Pay only, and Unused turns wallets off', 'Cards are used when the card brand on the same row is set, and cards are unused when the card brand is Unused'],
+        JP: ['加盟店の決済代行設定のAPM列でウォレット決済をドロップダウンから選びます', 'APMはカカオペイ・ネイバーペイ・PAYCO・Samsung Payだけを決め、使用しない場合はウォレットを使いません', 'カードは同じ行のカードブランドを設定すると使い、カードブランドが使用しないならカードを使いません'],
+        CH: ['商户支付机构设置的 APM 列用下拉选择钱包支付', 'APM 只决定 Kakao Pay、Naver Pay、PAYCO 和 Samsung Pay，不使用则关闭钱包', '同一行设置了卡品牌时使用银行卡，卡品牌为不使用时不使用银行卡'],
+        TH: ['ตั้งค่าหน่วยงานชำระเงินของร้านเลือกวอลเล็ตจากรายการ APM', 'APM กำหนดเฉพาะ Kakao Pay, Naver Pay, PAYCO และ Samsung Pay และไม่ใช้จะปิดวอลเล็ต', 'ใช้บัตรเมื่อตั้งแบรนด์บัตรในแถวเดียวกัน และไม่ใช้บัตรเมื่อแบรนด์บัตรเป็นไม่ใช้']
+      },
+      howTo: {
+        KO: [{ title: 'APM 설정', steps: ['본사정책 → 결제·URL → 결제 라우팅에서 사용할 간편결제를 허용', '업체관리에서 가맹 상세를 열고 결제대행사 설정의 APM에서 본사설정 따름, ALL, 조합 코드, 사용안함 중 하나를 선택', '카드는 같은 행의 카드브랜드를 설정하고, 카드를 쓰지 않으려면 카드브랜드를 사용안함으로 저장', '결제창에는 카드브랜드와 APM 설정에 맞는 수단만 표시'] }],
+        EN: [{ title: 'APM setup', steps: ['Allow the wallet methods in HQ policy, payment and URL, payment routing', 'Open the merchant in merchant management and choose Follow HQ, ALL, a combination code, or Unused in the APM column', 'Set the card brand on the same row, or set the card brand to Unused to turn cards off', 'Checkout shows only the methods allowed by the card brand and APM settings'] }],
+        JP: [{ title: 'APM設定', steps: ['本社政策 → 決済・URL → 決済ルーティングで使うウォレットを許可', '加盟店管理で詳細を開き、決済代行設定のAPMで本社設定に従う、ALL、組み合わせコード、使用しないのいずれかを選択', 'カードは同じ行のカードブランドを設定し、カードを使わない場合はカードブランドを使用しないで保存', '決済画面にはカードブランドとAPM設定に合う手段だけを表示'] }],
+        CH: [{ title: 'APM 设置', steps: ['在总部政策 → 支付·URL → 支付路由中允许要使用的钱包', '在商户管理打开商户详情，在支付机构设置的 APM 中选择跟随总部、ALL、组合代码或不使用', '在同一行设置卡品牌；不用银行卡时将卡品牌设为不使用并保存', '支付页只显示符合卡品牌和 APM 设置的方式'] }],
+        TH: [{ title: 'ตั้งค่า APM', steps: ['อนุญาตวอลเล็ตที่จะใช้ที่นโยบาย HQ → ชำระเงิน·URL → เส้นทางชำระเงิน', 'เปิดรายละเอียดร้านในจัดการร้าน แล้วเลือกตาม HQ, ALL, รหัสชุด หรือไม่ใช้ ในคอลัมน์ APM', 'ตั้งแบรนด์บัตรในแถวเดียวกัน หรือตั้งแบรนด์บัตรเป็นไม่ใช้เมื่อไม่ใช้บัตร', 'หน้าชำระเงินแสดงเฉพาะวิธีที่ตรงกับแบรนด์บัตรและการตั้งค่า APM'] }]
+      }
+    },
+    {
+      version: '8.89', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['가맹 결제창에서 카카오페이·네이버페이·페이코·삼성페이를 선택해 결제할 수 있습니다', '업체관리 결제대행사 설정의 tp수단에서 가맹별 카드·간편결제를 고릅니다', '간편결제는 금액을 원화로 환산한 뒤 결제 화면으로 이동합니다', '간편결제 복귀 후 결제 결과와 금액을 확인합니다'],
+        EN: ['Checkout can offer Kakao Pay, Naver Pay, PAYCO, and Samsung Pay', 'Merchant payment agency settings choose card and wallet methods per merchant', 'Wallet payments convert the amount to KRW before redirect', 'After wallet return, the payment result and amount are confirmed'],
+        JP: ['決済画面でカカオペイ・ネイバーペイ・PAYCO・Samsung Payを選べます', '加盟店の決済代行設定のtp手段でカードとウォレットを選びます', 'ウォレット決済は金額をウォンに換算してから移動します', 'ウォレット決済から戻った後に結果と金額を確認します'],
+        CH: ['支付页可选择 Kakao Pay、Naver Pay、PAYCO 和 Samsung Pay', '商户支付机构设置的 tp方式可按商户选择银行卡和钱包', '钱包支付会先将金额换算为韩元再跳转', '钱包支付返回后确认支付结果和金额'],
+        TH: ['หน้าชำระเงินเลือก Kakao Pay, Naver Pay, PAYCO และ Samsung Pay ได้', 'ตั้งค่าหน่วยงานชำระเงินของร้านเลือกบัตรและวอลเล็ตได้', 'การชำระวอลเล็ตแปลงยอดเป็น KRW ก่อนเปลี่ยนหน้า', 'หลังกลับจากวอลเล็ตจะยืนยันผลและจำนวนเงิน']
+      },
+      howTo: {
+        KO: [{ title: '간편결제 설정', steps: ['본사정책 → 결제·URL → 결제 라우팅에서 카드와 간편결제를 허용', '업체관리에서 가맹 상세를 열고 결제대행사 설정의 tp수단을 수정', '본사설정 따름을 끄고 사용할 수단을 선택한 뒤 저장', '결제창에서 간편결제를 고르면 원화 금액이 표시되고 해당 결제 화면으로 이동'] }],
+        EN: [{ title: 'Wallet payment setup', steps: ['Allow card and wallet methods in HQ policy, payment and URL, payment routing', 'Open the merchant in merchant management and edit tp methods in payment agency settings', 'Turn off Follow HQ, choose the methods, and save', 'On checkout, choosing a wallet shows the KRW amount and opens that payment screen'] }],
+        JP: [{ title: 'ウォレット決済設定', steps: ['本社政策 → 決済・URL → 決済ルーティングでカードとウォレットを許可', '加盟店管理で詳細を開き、決済代行設定のtp手段を編集', '本社設定に従うを外し、使う手段を選んで保存', '決済画面でウォレットを選ぶとウォン金額が表示され、その決済画面へ移動'] }],
+        CH: [{ title: '钱包支付设置', steps: ['在总部政策 → 支付·URL → 支付路由中允许银行卡和钱包', '在商户管理打开商户详情，编辑支付机构设置中的 tp方式', '关闭跟随总部，选择要使用的方式后保存', '支付页选择钱包后显示韩元金额并进入对应支付页'] }],
+        TH: [{ title: 'ตั้งค่าชำระวอลเล็ต', steps: ['อนุญาตบัตรและวอลเล็ตที่นโยบาย HQ → ชำระเงิน·URL → เส้นทางชำระเงิน', 'เปิดรายละเอียดร้านในจัดการร้าน แล้วแก้วิธี tp ในการตั้งค่าหน่วยงานชำระเงิน', 'ปิดตาม HQ เลือกวิธีที่ใช้ แล้วบันทึก', 'เลือกวอลเล็ตบนหน้าชำระเงิน จะแสดงยอด KRW และไปหน้าชำระนั้น'] }]
+      }
+    },
+    {
+      version: '8.88', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드 결제 완료 통보를 받아 거래 내역에 결제 완료로 반영', '결제 완료된 거래가 만료 상태로 실패 처리되지 않도록 보정'],
+        EN: ['Completed card payment notices update the transaction as paid', 'A paid transaction is no longer marked failed because its status is expired'],
+        JP: ['カード決済完了の通知を受け、取引履歴を支払済みに更新', '支払済み取引が期限切れ状態のため失敗扱いにならないよう修正'],
+        CH: ['收到银行卡支付完成通知后，将交易记录更新为已支付', '已支付交易不会因状态为过期而被记为失败'],
+        TH: ['รับการแจ้งชำระบัตรสำเร็จแล้วอัปเดตรายการเป็นชำระแล้ว', 'รายการที่ชำระแล้วจะไม่ถูกทำเป็นล้มเหลวเพราะสถานะหมดอายุ']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['카드 결제를 완료', '관리자 거래 내역에서 해당 주문이 결제 완료인지 확인'] }],
+        EN: [{ title: 'Check', steps: ['Complete a card payment', 'Confirm the order is paid in the admin transaction list'] }],
+        JP: [{ title: '確認', steps: ['カード決済を完了', '管理者の取引履歴で該当注文が支払済みか確認'] }],
+        CH: [{ title: '确认', steps: ['完成银行卡支付', '在管理员交易记录中确认该订单为已支付'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ชำระบัตรให้เสร็จ', 'ตรวจในรายการธุรกรรมของผู้ดูแลว่ารายการนั้นชำระแล้ว'] }]
+      }
+    },
+    {
+      version: '8.87', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드 결제창 입력 정보로 샌드박스 카드 결제를 승인', '결제 완료 화면에 금액과 통화를 유지'],
+        EN: ['Sandbox card payment is approved from the card form details', 'The completed payment screen keeps the amount and currency'],
+        JP: ['カード入力内容でサンドボックスのカード決済を承認', '決済完了画面に金額と通貨を維持'],
+        CH: ['使用银行卡填写信息完成沙盒银行卡支付授权', '支付完成页继续显示金额与币种'],
+        TH: ['อนุมัติการชำระบัตรแซนด์บ็อกซ์จากข้อมูลในแบบฟอร์มบัตร', 'หน้าชำระเงินสำเร็จยังแสดงจำนวนเงินและสกุลเงิน']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제창에서 금액과 통화를 확인', '카드 정보를 입력하고 결제 결과를 확인'] }],
+        EN: [{ title: 'Check', steps: ['Confirm the amount and currency on the payment page', 'Enter card details and confirm the payment result'] }],
+        JP: [{ title: '確認', steps: ['決済画面で金額と通貨を確認', 'カード情報を入力し、決済結果を確認'] }],
+        CH: [{ title: '确认', steps: ['在支付页确认金额与币种', '填写银行卡信息并确认支付结果'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ตรวจจำนวนเงินและสกุลเงินในหน้าชำระเงิน', 'กรอกข้อมูลบัตรแล้วตรวจผลการชำระ'] }]
+      }
+    },
+    {
+      version: '8.86', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드 결제 금액을 결제대행사 규격(소수 2자리 정수)으로 전송', '샌드박스 카드 승인 요청 경로 보정'],
+        EN: ['Card payment amount is sent in the processor format of a 2-decimal integer', 'Sandbox card approval request path corrected'],
+        JP: ['カード決済金額を決済仕様（小数2桁の整数）で送信', 'サンドボックスのカード承認リクエスト経路を修正'],
+        CH: ['银行卡支付金额按处理器规范（两位小数整数）传送', '修正沙盒银行卡授权请求路径'],
+        TH: ['ส่งจำนวนเงินชำระบัตรตามรูปแบบจำนวนเต็มทศนิยม 2 ตำแหน่ง', 'แก้เส้นทางคำขออนุมัติบัตรในแซนด์บ็อกซ์']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['개발 결제창에서 금액과 통화가 보이는지 확인', '샌드박스 카드로 결제를 진행하고 결과를 확인'] }],
+        EN: [{ title: 'Check', steps: ['Confirm amount and currency on the checkout page', 'Pay with a sandbox card and confirm the result'] }],
+        JP: [{ title: '確認', steps: ['決済画面で金額と通貨が表示されることを確認', 'サンドボックスカードで支払い、結果を確認'] }],
+        CH: [{ title: '确认', steps: ['在结账页确认金额与币种', '使用沙盒卡完成支付并确认结果'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ตรวจจำนวนเงินและสกุลเงินในหน้าชำระเงิน', 'ชำระด้วยบัตรแซนด์บ็อกซ์แล้วตรวจผล'] }]
+      }
+    },
+    {
+      version: '8.85', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드 결제창: 결제 정보에 금액·통화를 표시', '업체등록 기준 화폐에 HKD 추가'],
+        EN: ['Card checkout shows amount and currency in payment details', 'Company registration base currency includes HKD'],
+        JP: ['カード決済画面: 決済情報に金額と通貨を表示', '業者登録の基準通貨にHKDを追加'],
+        CH: ['银行卡结账：支付信息显示金额与币种', '商户登记基准货币增加 HKD'],
+        TH: ['หน้าชำระบัตร: แสดงจำนวนเงินและสกุลเงินในข้อมูลการชำระ', 'เพิ่ม HKD ในสกุลเงินหลักของการลงทะเบียนบริษัท']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제창 금액란에서 금액과 통화를 확인', '업체등록에서 총판 기준 화폐로 HKD를 선택'] }],
+        EN: [{ title: 'Check', steps: ['Confirm amount and currency on the checkout amount field', 'Select HKD as the distributor base currency on company registration'] }],
+        JP: [{ title: '確認', steps: ['決済画面の金額欄で金額と通貨を確認', '業者登録で総販の基準通貨としてHKDを選択'] }],
+        CH: [{ title: '确认', steps: ['在结账金额栏确认金额与币种', '在商户登记中将总经销基准货币选为 HKD'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ตรวจจำนวนเงินและสกุลเงินในช่องจำนวนเงิน', 'เลือก HKD เป็นสกุลเงินหลักของตัวแทนจำหน่ายตอนลงทะเบียนบริษัท'] }]
+      }
+    },
+    {
+      version: '8.84', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['카드 결제창: 외부 카드 입력창 대신 ICOPAY 인라인 카드 입력으로 결제'],
+        EN: ['Card checkout: ICOPAY inline card fields instead of the external card form'],
+        JP: ['カード決済画面: 外部カード入力ではなくICOPAYのインライン入力で決済'],
+        CH: ['银行卡结账：改用 ICOPAY 内联卡信息输入完成支付'],
+        TH: ['หน้าชำระบัตร: กรอกข้อมูลบัตรในแบบฟอร์ม ICOPAY โดยตรง']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제창에서 카드번호·유효기간·CVV·이름을 입력', '결제하기를 눌러 진행'] }],
+        EN: [{ title: 'Check', steps: ['Enter card number, expiry, CVV, and name on the checkout', 'Press Pay to continue'] }],
+        JP: [{ title: '確認', steps: ['決済画面でカード番号・期限・CVV・氏名を入力', '支払うを押して進む'] }],
+        CH: [{ title: '确认', steps: ['在结账页输入卡号、有效期、CVV 和姓名', '点击付款继续'] }],
+        TH: [{ title: 'ตรวจ', steps: ['กรอกหมายเลขบัตร วันหมดอายุ CVV และชื่อในหน้าชำระ', 'กดชำระเงินเพื่อดำเนินการ'] }]
+      }
+    },
+    {
+      version: '8.83', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: ['비활성카드등록: 검색에 PG 필터 추가 · KSNET USDP 등 세부 코드는 해당 PG 패밀리만 조회 · 목록 PG명 표시'],
+        EN: ['Inactive cards: PG filter on search · detail codes like KSNET USDP match that PG family · list shows PG name'],
+        JP: ['無効カード登録: 検索にPGフィルタ追加 · KSNET USDP等は該当PGのみ · 一覧にPG名表示'],
+        CH: ['停用卡登记：搜索增加 PG 筛选 · KSNET USDP 等按该 PG 系列查询 · 列表显示 PG 名称'],
+        TH: ['บัตรปิด: เพิ่มตัวกรอง PG ตอนค้นหา · รหัสย่อยเช่น KSNET USDP กรองตามตระกูล PG · แสดงชื่อ PG']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['운영관리 → 카드관리', '등록 PG 또는 검색 PG에서 KSNET USDP 선택 후 검색', '목록 PG가 KSNET 계열만 나오는지 확인'] }],
+        EN: [{ title: 'Check', steps: ['Ops → Card management', 'Set register or search PG to KSNET USDP, then search', 'List shows KSNET family only'] }],
+        JP: [{ title: '確認', steps: ['運用管理 → カード管理', '登録PGまたは検索PGでKSNET USDPを選び検索', '一覧がKSNET系のみ'] }],
+        CH: [{ title: '确认', steps: ['运营管理 → 卡片管理', '在登记 PG 或搜索 PG 选择 KSNET USDP 后搜索', '列表仅 KSNET 系列'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ปฏิบัติการ → จัดการบัตร', 'เลือก PG ลงทะเบียนหรือค้นหาเป็น KSNET USDP แล้วค้นหา', 'รายการเฉพาะตระกูล KSNET'] }]
+      }
+    },
+    {
+      version: '8.82', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          '위험관리: KSNET·전 PG 실패 확정 시 실패 쿨다운·자동 비활성카드 집계(마스킹 카드 포함) · 승인 성공 시 횟수 초기화'
+        ],
+        EN: [
+          'Risk: fail cooldown / auto inactive card on all PG fail outcomes incl. KSNET (masked PAN) · reset on approve success'
+        ],
+        JP: [
+          'リスク: KSNET含む全PG失敗確定で失敗クールダウン・自動無効カード集計(マスク可) · 承認成功で回数リセット'
+        ],
+        CH: [
+          '风控：含 KSNET 在内全 PG 失败确认定失败冷却/自动停用卡（含掩码）· 批准成功重置次数'
+        ],
+        TH: [
+          'ความเสี่ยง: รวม KSNET ทุก PG เมื่อล้มเหลว นับคูลดาวน์/บัตรปิดอัตโนมัติ (รวมมาสก์) · สำเร็จแล้วรีเซ็ต'
+        ]
+      },
+      howTo: {
+        KO: [{ title: 'DV 검증(KSNET)', steps: ['동일 마스킹 카드로 실패를 트리거 횟수만큼', '운영관리→리스크 현황·비활성카드등록 확인', '다음 시도 차단·성공 1건 후 횟수 초기화'] }],
+        EN: [{ title: 'DV check (KSNET)', steps: ['Fail same masked card N times (trigger)', 'Ops→risk status + inactive card', 'Next attempt blocked; success resets count'] }],
+        JP: [{ title: 'DV確認(KSNET)', steps: ['同一マスクで失敗をトリガー回数', '運用→リスク・無効カード', '次試行遮断・成功でリセット'] }],
+        CH: [{ title: 'DV验证(KSNET)', steps: ['同一掩码失败达触发次数', '运营→风险现状·停用卡', '下次拦截·成功后重置'] }],
+        TH: [{ title: 'ตรวจ DV (KSNET)', steps: ['ล้มเหลวบัตรมาสก์เดียวกันตามครั้งทริกเกอร์', 'Ops→สถานะความเสี่ยง+บัตรปิด', 'ครั้งถัดไปบล็อก·สำเร็จแล้วรีเซ็ต'] }]
+      }
+    },
+    {
+      version: '8.81', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          'tp(Tazapay): DV return URL이 라이브로 덮이지 않도록 api-dev 허용 · confirmPayment 성공(payin) 처리·오류 문구 보강'
+        ],
+        EN: [
+          'tp (Tazapay): keep api-dev return URLs (not overwritten by live) · confirmPayment success(payin) + clearer errors'
+        ],
+        JP: [
+          'tp(Tazapay): DV return URLをライブで上書きしない(api-dev許可) · confirmPayment成功(payin)・エラー表示改善'
+        ],
+        CH: [
+          'tp(Tazapay)：保留 api-dev 回跳 URL（不被正式环境覆盖）· confirmPayment 成功(payin)与错误提示'
+        ],
+        TH: [
+          'tp(Tazapay): คง URL กลับ api-dev (ไม่ทับด้วยไลฟ์) · จัดการสำเร็จ confirmPayment(payin) และข้อความผิดพลาด'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['/checkout/6000000069 새로고침', 'Pay → 테스트카드 입력 → Pay', 'Payment completed 표시·거래 status 10'] }],
+        EN: [{ title: 'Check', steps: ['Reload /checkout/6000000069', 'Pay → test card → Pay', 'Payment completed + txn status 10'] }],
+        JP: [{ title: '確認', steps: ['/checkout/6000000069を再読込', 'Pay→テストカード→Pay', 'Payment completed・取引status10'] }],
+        CH: [{ title: '确认', steps: ['刷新 /checkout/6000000069', 'Pay → 测试卡 → Pay', '显示 Payment completed 且交易 status 10'] }],
+        TH: [{ title: 'ตรวจ', steps: ['รีโหลด /checkout/6000000069', 'Pay → บัตรทดสอบ → Pay', 'ขึ้น Payment completed และ status 10'] }]
+      }
+    },
+    {
+      version: '8.80', kind: 'minor', date: '2026-12-10',
+      items: {
+        KO: [
+          'tp(Tazapay) 결제창: /checkout/{compId} 경로에서 가맹코드 인식 · 금액·이메일 입력 · api-dev 호스트 보정(인라인 카드 샌드박스 테스트)'
+        ],
+        EN: [
+          'tp (Tazapay) pay page: resolve merchant from /checkout/{compId}, amount/email fields, api-dev host fix (inline card sandbox)'
+        ],
+        JP: [
+          'tp(Tazapay)決済画面: /checkout/{compId}から加盟認識・金額/メール入力・api-dev補正（インラインカードsandbox）'
+        ],
+        CH: [
+          'tp(Tazapay) 支付页：从 /checkout/{compId} 识别商户、金额/邮箱、api-dev 主机修正（内联卡沙盒）'
+        ],
+        TH: [
+          'หน้าชำระ tp(Tazapay): อ่านร้านจาก /checkout/{compId} · ช่องจำนวน/อีเมล · แก้โฮสต์ api-dev (ทดสอบบัตรอินไลน์)'
+        ]
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['DV 가맹 6000000069 → /checkout/6000000069', '금액 입력 후 Pay → 카드 embed', '테스트카드 4556218578001529'] }],
+        EN: [{ title: 'Check', steps: ['DV merchant 6000000069 → /checkout/6000000069', 'Enter amount → Pay → card embed', 'Test card 4556218578001529'] }],
+        JP: [{ title: '確認', steps: ['DV加盟6000000069→/checkout/6000000069', '金額入力→Pay→カードembed', 'テストカード4556218578001529'] }],
+        CH: [{ title: '确认', steps: ['DV 商户 6000000069 → /checkout/6000000069', '输入金额 → Pay → 卡 embed', '测试卡 4556218578001529'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ร้าน DV 6000000069 → /checkout/6000000069', 'ใส่จำนวน → Pay → การ์ด embed', 'บัตรทดสอบ 4556218578001529'] }]
+      }
+    },
     {
       version: '8.79', kind: 'minor', date: '2026-12-10',
       items: {

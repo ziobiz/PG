@@ -16,6 +16,7 @@ param(
     [switch]$SkipRestart,
     [string[]]$SqlFiles = @(),
     [string[]]$SiteFiles = @(),
+    [string]$CredentialsPath = "",
     [switch]$WhatIf
 )
 
@@ -25,7 +26,11 @@ $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
 $PgAppDir = Join-Path $RepoRoot "pg-app"
 $JarName = "pg-app-0.0.1-SNAPSHOT.jar"
 $JarLocal = Join-Path $PgAppDir "build\libs\$JarName"
-$CredPath = Join-Path $env:USERPROFILE ".pg-deploy\credentials.env"
+$CredPath = if ($CredentialsPath -and $CredentialsPath.Trim()) {
+    $CredentialsPath.Trim()
+} else {
+    Join-Path $env:USERPROFILE ".pg-deploy\credentials.env"
+}
 $AskPassCmd = Join-Path $env:TEMP "pg-deploy-askpass.cmd"
 $RemoteHelperLocal = Join-Path $ScriptDir "remote-restart-and-wait.sh"
 

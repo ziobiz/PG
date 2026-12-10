@@ -2,6 +2,7 @@ package com.pg.service;
 
 import com.pg.entity.HqApiConfig;
 import com.pg.entity.MerchantPgBinding;
+import com.pg.integration.pg.PgVendor;
 import com.pg.repository.HqApiConfigRepository;
 import com.pg.util.CardBrandScopeUtil;
 import com.pg.util.CurrencyScopeUtil;
@@ -149,6 +150,82 @@ public class MerchantPgBindingRouterService {
     public boolean hasOperationalCardMeans(Long orgUnitId) {
         return chillPayService.listOperationalWebBindingsForUrlPay(orgUnitId).stream()
                 .anyMatch(b -> !CardBrandScopeUtil.isNone(b.getCardBrandScope()));
+    }
+
+    /**
+     * 공개 결제 URL(/checkout) 수단. 카드브랜드가 있거나, 카드브랜드 사용안함이어도 APM이 켜진 운영 행이면 true.
+     */
+    public boolean hasOperationalUrlCheckoutMeans(Long orgUnitId) {
+        return hasOperationalCardMeans(orgUnitId) || hasOperationalTazapayApmMeans(orgUnitId);
+    }
+
+    /** 카드 없이 APM만 쓰는 운영 행이 있는지. */
+    public boolean hasOperationalTazapayApmOnlyMeans(Long orgUnitId) {
+        return !hasOperationalCardMeans(orgUnitId) && hasOperationalTazapayApmMeans(orgUnitId);
+    }
+
+    /**
+     * 간편결제를 카드 결제창과 분리해 통합창에 따로 보여 줄지.
+     * 카드가 없으면 APM만의 수단이다. 카드가 있으면, 카드 운영 행이 TAZAPAY가 아니거나
+     * 기본 카드 라우팅이 TAZAPAY가 아닐 때 분리한다. 같은 TAZAPAY 카드+APM은 한 결제창에 둔다.
+     */
+    public boolean tazapayApmSeparateFromCardCheckout(Long orgUnitId) {
+        if (!hasOperationalTazapayApmMeans(orgUnitId)) {
+            return false;
+        }
+        if (!hasOperationalCardMeans(orgUnitId)) {
+            return true;
+        }
+        boolean nonTazapayCard = chillPayService.listOperationalWebBindingsForUrlPay(orgUnitId).stream()
+                .anyMatch(b -> !CardBrandScopeUtil.isNone(b.getCardBrandScope())
+                        && (b.getPgCd() == null || !PgVendor.isTazapayFamily(b.getPgCd())));
+        if (nonTazapayCard) {
+            return true;
+        }
+        String opPg = resolveOperationalPgCd(orgUnitId, RoutingHint.standard("", ""));
+        return opPg == null || opPg.isBlank() || !PgVendor.isTazapayFamily(opPg);
+    }
+
+    public boolean hasOperationalTazapayApmMeans(Long orgUnitId) {
+        return resolveTazapayApmBinding(orgUnitId, "").isPresent();
+    }
+
+    /**
+     * APM 결제용 운영 TAZAPAY 행. 카드브랜드 NONE이어도 APM이 켜져 있으면 고릅니다.
+     * 통화가 있으면 그 행의 통화 범위를 봅니다.
+     */
+    public Optional<MerchantPgBinding> resolveTazapayApmBinding(Long orgUnitId, String currency) {
+        if (orgUnitId == null) {
+            return Optional.empty();
+        }
+        String cur = currency != null ? currency.trim().toUpperCase(Locale.ROOT) : "";
+        for (MerchantPgBinding b : chillPayService.listOperationalWebBindingsForUrlPay(orgUnitId)) {
+            if (b.getPgCd() == null || !PgVendor.isTazapayFamily(b.getPgCd())) {
+                continue;
+            }
+            if (!tazapayApmActive(b)) {
+                continue;
+            }
+            if (!cur.isEmpty() && !CurrencyScopeUtil.matchesScope(b.getCurrencyScope(), cur)) {
+                continue;
+            }
+            return Optional.of(b);
+        }
+        return Optional.empty();
+    }
+
+    private boolean tazapayApmActive(MerchantPgBinding binding) {
+        if (binding == null) {
+            return false;
+        }
+        String hq = hqConfig()
+                .map(HqApiConfig::getTazapayMethodsVisible)
+                .filter(s -> s != null && !s.isBlank())
+                .orElse(TazapayPaymentMethodCatalog.DEFAULT_VISIBLE_CSV);
+        return TazapayPaymentMethodCatalog.resolveMerchantVisible(
+                        hq, binding.getTazapayMethodScope(), binding.getCardBrandScope())
+                .stream()
+                .anyMatch(TazapayPaymentMethodCatalog::isApm);
     }
 
     /** 운영 URL 결제 행에 설정된 QR 지갑. 카탈로그 순. */

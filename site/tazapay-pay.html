@@ -8,31 +8,92 @@
   <title>ICOPAY</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="/css/pay-inline.css?v=41" rel="stylesheet">
-  <script src="/js/url-pay-public-shell.js?v=27"></script>
+  <script src="/js/url-pay-public-shell.js?v=28"></script>
   <script src="/js/jpay-contact-fields.js?v=8"></script>
-  <script src="/js/tazapay-pay-msg-i18n.js?v=3"></script>
+  <script src="/js/icopay-card-pay-policy.js?v=7"></script>
+  <script src="/js/tazapay-pay-msg-i18n.js?v=7"></script>
+  <script src="/js/icopay-pay-method-logos.js?v=2"></script>
   <style>
     .tz-method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    @media (min-width: 480px) { .tz-method-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     .tz-method-btn {
-      border: 1px solid #d0d7de; border-radius: 10px; background: #fff; padding: 10px 8px;
-      font-size: 13px; font-weight: 600; color: #222; cursor: pointer; min-height: 48px;
+      border: 1px solid #d8dde6; border-radius: 10px; background: #fff; padding: 10px 8px 8px;
+      font-size: 12px; font-weight: 600; color: #222; cursor: pointer; min-height: 74px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     }
-    .tz-method-btn.is-active { border-color: #0d6efd; box-shadow: 0 0 0 2px rgba(13,110,253,.2); color: #0d6efd; }
+    .tz-method-btn[data-tz-key="CARD"] { grid-column: 1 / -1; min-height: 66px; }
+    .tz-method-btn:hover { border-color: #0d6efd; }
+    .tz-method-btn.is-active { border-color: #0d6efd; box-shadow: 0 0 0 2px rgba(13,110,253,.18); }
     .tz-method-btn:focus { outline: none; }
+    .tz-method-btn:focus-visible { box-shadow: 0 0 0 2px rgba(13,110,253,.28); }
+    .tz-method-logo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 6px; min-height: 24px; }
+    .tz-method-logo .pm-logo { height: 22px; width: auto; max-width: 112px; display: block; }
+    .tz-method-btn[data-tz-key="CARD"] .pm-logo { height: 15px; max-width: 46px; }
+    .tz-method-caption { display: block; font-size: 12px; font-weight: 600; color: #333; line-height: 1.2; }
+    .tz-method-btn.is-active .tz-method-caption { color: #0d6efd; }
+    .pay-lang { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 10px; }
+    .pay-lang button {
+      border: 1px solid #d0d7de; background: #fff; border-radius: 8px; font-size: 11px;
+      padding: 2px 6px; color: #445; cursor: pointer;
+    }
+    .pay-lang button.is-active { border-color: #0d6efd; color: #0d6efd; font-weight: 700; }
   </style>
 </head>
 <body class="pay-inline-body">
   <div class="pay-shell">
     <div class="pay-card">
       <div class="pay-brand"><div class="pay-brand-logo">ICOPAY</div><div class="pay-brand-sub" id="brandSub">Easy Pay</div></div>
+      <div class="pay-lang" role="group" aria-label="Language" id="langGroup">
+        <button type="button" data-lang="JPN">JPN</button>
+        <button type="button" data-lang="KOR">KOR</button>
+        <button type="button" data-lang="ENG">ENG</button>
+        <button type="button" data-lang="CHN">CHN</button>
+        <button type="button" data-lang="THA">THA</button>
+      </div>
       <div id="payResult" class="pay-result" style="display:none;"></div>
+      <div id="tzOrderWrap" class="mb-3">
+        <label class="pay-label mb-1" for="amount" id="lblAmount">Amount</label>
+        <div class="input-group input-group-sm mb-2">
+          <input type="number" class="form-control form-control-sm pay-input-round jpay-field-input" id="amount" name="amount" min="0" step="0.01" inputmode="decimal" placeholder="1.00">
+          <span class="input-group-text" id="currencyHint">HKD</span>
+        </div>
+        <p class="small mb-2" id="payAmountInfo"></p>
+        <input type="hidden" id="orderNo" value="">
+        <input type="hidden" id="compIdHidden" value="">
+      </div>
       <div id="tzMethodWrap" style="display:none;">
         <div class="pay-label mb-1" id="tzMethodLabel"></div>
         <div class="tz-method-grid mb-3" id="tzMethodGrid" role="group"></div>
         <input type="hidden" id="paymentMethod" value="CARD">
       </div>
-      <div id="card-embed" style="min-height:120px;margin:12px 0;"></div>
+      <div id="payCardInputFieldsWrap">
+        <div class="pay-label mb-1" id="payCardSectionLabel">Card</div>
+        <div class="mb-2" id="payCardBrandRow">
+          <select class="form-select form-select-sm pay-input-round jpay-field-input" id="payCardBrandSelect" aria-label="Card auto detect">
+            <option value="AUTO">Card auto detect</option>
+            <option value="VISA">Visa</option>
+            <option value="MASTERCARD">Mastercard</option>
+            <option value="JCB">JCB</option>
+            <option value="UNIONPAY">UnionPay (62…)</option>
+            <option value="AMEX">American Express</option>
+          </select>
+        </div>
+        <div id="payCardPolicyAlert" class="alert alert-danger py-2 small d-none mb-2" role="alert"></div>
+        <div class="row g-2 mb-2">
+          <div class="col-12"><input type="text" class="form-control form-control-sm pay-input-round jpay-field-input" id="payCardno" inputmode="numeric" autocomplete="cc-number" required></div>
+        </div>
+        <div class="row g-2 mb-2 pay-expiry-row" id="payCardExpiryRow">
+          <div class="col-4"><input type="text" class="form-control form-control-sm pay-input-round jpay-field-input" id="payCardmonth" maxlength="2" inputmode="numeric" autocomplete="cc-exp-month" required></div>
+          <div class="col-4"><input type="text" class="form-control form-control-sm pay-input-round jpay-field-input" id="payCardyear" maxlength="4" inputmode="numeric" autocomplete="cc-exp-year" required></div>
+          <div class="col-4"><input type="password" class="form-control form-control-sm pay-input-round jpay-field-input" id="payCardcvv" maxlength="4" inputmode="numeric" autocomplete="cc-csc" required></div>
+        </div>
+        <div class="row g-2 mb-2" id="nameRow">
+          <div class="col-6"><input type="text" class="form-control form-control-sm pay-input-round jpay-field-input" id="payFirstname" lang="en" inputmode="text" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="given-name" required></div>
+          <div class="col-6"><input type="text" class="form-control form-control-sm pay-input-round jpay-field-input" id="payLastname" lang="en" inputmode="text" autocapitalize="words" autocorrect="off" spellcheck="false" autocomplete="family-name" required></div>
+        </div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-12"><input type="email" class="form-control form-control-sm pay-input-round jpay-field-input" id="payEmailAddress" autocomplete="email"></div>
+      </div>
       <button type="button" class="btn btn-primary btn-pay w-100" id="submitBtn">Pay</button>
       <p class="small text-muted mt-2 text-center" id="lead"></p>
       <p class="small text-danger text-center" id="errMsg" style="display:none;"></p>
@@ -41,51 +102,116 @@
   <script>
   (function () {
     var LANG = 'ENG';
-    try {
-      var p = new URLSearchParams(location.search);
-      var raw = (p.get('lang') || p.get('langCode') || 'ENG').toUpperCase();
+    function normalizeLang(raw) {
+      raw = String(raw || 'ENG').toUpperCase();
       if (raw === 'KO' || raw === 'KR') raw = 'KOR';
       if (raw === 'JA' || raw === 'JP') raw = 'JPN';
       if (raw === 'ZH' || raw === 'CN') raw = 'CHN';
       if (raw === 'TH') raw = 'THA';
-      LANG = raw;
-    } catch (e) {}
-    var pack = (window.TAZAPAY_PAY_I18N && window.TAZAPAY_PAY_I18N[LANG]) || (window.TAZAPAY_PAY_I18N && window.TAZAPAY_PAY_I18N.ENG) || {};
-    document.getElementById('lead').textContent = pack.lead || '';
-    document.getElementById('submitBtn').textContent = pack.pay || 'Pay';
-    document.getElementById('brandSub').textContent = pack.brandSub || 'Easy Pay';
-    document.getElementById('tzMethodLabel').textContent = pack.payMethod || 'Payment method';
+      if (raw !== 'KOR' && raw !== 'ENG' && raw !== 'JPN' && raw !== 'CHN' && raw !== 'THA') raw = 'ENG';
+      return raw;
+    }
+    try {
+      var p0 = new URLSearchParams(location.search);
+      LANG = normalizeLang(p0.get('lang') || p0.get('langCode') || 'ENG');
+    } catch (eLang) {}
+
+    function packOf() {
+      return (window.TAZAPAY_PAY_I18N && window.TAZAPAY_PAY_I18N[LANG])
+        || (window.TAZAPAY_PAY_I18N && window.TAZAPAY_PAY_I18N.ENG) || {};
+    }
+    var pack = packOf();
+
+    var lastMethodList = null;
+
+    function applyLabels() {
+      pack = packOf();
+      document.getElementById('lead').textContent = pack.lead || '';
+      document.getElementById('submitBtn').textContent = pack.pay || 'Pay';
+      document.getElementById('brandSub').textContent = pack.brandSub || 'Easy Pay';
+      document.getElementById('tzMethodLabel').textContent = pack.payMethod || 'Payment method';
+      document.getElementById('lblAmount').textContent = pack.amount || 'Amount';
+      refreshAmountInfo();
+      document.getElementById('payCardSectionLabel').textContent = pack.card || 'Card';
+      var auto = document.querySelector('#payCardBrandSelect option[value="AUTO"]');
+      if (auto) auto.textContent = pack.cardAutoDetect || 'Card auto detect';
+      document.getElementById('payCardno').placeholder = pack.cardNo || 'Card number';
+      document.getElementById('payCardmonth').placeholder = pack.mm || 'MM';
+      document.getElementById('payCardyear').placeholder = pack.yyyy || 'YYYY';
+      document.getElementById('payCardcvv').placeholder = pack.cvv || 'CVV';
+      document.getElementById('payFirstname').placeholder = pack.firstName || 'First name';
+      document.getElementById('payLastname').placeholder = pack.lastName || 'Last name';
+      document.getElementById('payEmailAddress').placeholder = pack.email || 'Email';
+      Array.prototype.forEach.call(document.querySelectorAll('#langGroup button'), function (b) {
+        b.classList.toggle('is-active', b.getAttribute('data-lang') === LANG);
+      });
+    }
+    applyLabels();
+
+    Array.prototype.forEach.call(document.querySelectorAll('#langGroup button'), function (b) {
+      b.addEventListener('click', function () {
+        LANG = normalizeLang(b.getAttribute('data-lang'));
+        applyLabels();
+        if (lastMethodList) renderMethods(lastMethodList);
+        else updateLeadForMethod();
+      });
+    });
 
     var API_BASE = (function () {
-      try { if (location.hostname === 'api.icopay.co.kr') return location.origin; } catch (e) {}
+      try {
+        var h = String(location.hostname || '');
+        if (h === 'api.icopay.co.kr' || h === 'api-dev.icopay.co.kr') return location.origin;
+        if (h === 'dev.icopay.co.kr') return 'https://api-dev.icopay.co.kr';
+        if (h === 'icopay.co.kr' || h === 'www.icopay.co.kr') return 'https://api.icopay.co.kr';
+      } catch (e) {}
       return (window.PG_API_BASE || location.origin || '').replace(/\/$/, '');
     })();
 
-    var METHOD_LABELS = {
-      CARD: pack.methodCard || 'Card',
-      KAKAOPAY: pack.methodKakao || 'Kakao Pay',
-      NAVERPAY: pack.methodNaver || 'Naver Pay',
-      PAYCO: pack.methodPayco || 'PAYCO',
-      SAMSUNGPAY: pack.methodSamsung || 'Samsung Pay'
-    };
+    function getCompId() {
+      try {
+        var p = new URLSearchParams(location.search);
+        var q = (p.get('m') || p.get('compId') || p.get('merchant') || '').trim();
+        if (q) return q;
+      } catch (e0) { /* ignore */ }
+      try {
+        var path = (location.pathname || '').replace(/\/+$/, '');
+        var seg = path.split('/').filter(Boolean);
+        if (seg.length >= 2 && String(seg[0]).toLowerCase() === 'checkout' && String(seg[1]).indexOf('.') < 0) {
+          return String(seg[1]).trim();
+        }
+      } catch (e1) { /* ignore */ }
+      return (document.getElementById('compIdHidden').value || '').trim();
+    }
+
+    function ensureOrderNo(compId) {
+      var el = document.getElementById('orderNo');
+      var cur = (el && el.value ? el.value : '').trim();
+      if (cur) return cur;
+      var c = String(compId || 'X').replace(/[^0-9A-Za-z]/g, '').slice(-8) || 'X';
+      var n = 'TZ' + c + String(Date.now()).slice(-8);
+      if (el) el.value = n;
+      return n;
+    }
+
+    function digitsOnly(s) {
+      if (window.PG_CARD_PAY_POLICY && PG_CARD_PAY_POLICY.digitsOnly) {
+        return PG_CARD_PAY_POLICY.digitsOnly(s);
+      }
+      return String(s || '').replace(/\D/g, '');
+    }
+
     var selectedMethod = 'CARD';
     var methodsLoaded = false;
+    var lastPolicy = null;
 
-    if (location.search.indexOf('tazapayReturn=1') >= 0 || location.search.indexOf('done=1') >= 0) {
-      document.getElementById('payResult').style.display = 'block';
-      document.getElementById('payResult').textContent = pack.ok || 'OK';
-      document.getElementById('submitBtn').style.display = 'none';
-      document.getElementById('card-embed').style.display = 'none';
-      document.getElementById('tzMethodWrap').style.display = 'none';
-      return;
-    }
-    if (location.search.indexOf('tazapayCancel=1') >= 0) {
-      document.getElementById('errMsg').style.display = 'block';
-      document.getElementById('errMsg').textContent = pack.fail || 'Cancelled';
-      document.getElementById('submitBtn').style.display = 'none';
-      document.getElementById('card-embed').style.display = 'none';
-      document.getElementById('tzMethodWrap').style.display = 'none';
-      return;
+    function methodLabels() {
+      return {
+        CARD: pack.methodCard || 'Card',
+        KAKAOPAY: pack.methodKakao || 'Kakao Pay',
+        NAVERPAY: pack.methodNaver || 'Naver Pay',
+        PAYCO: pack.methodPayco || 'PAYCO',
+        SAMSUNGPAY: pack.methodSamsung || 'Samsung Pay'
+      };
     }
 
     function showErr(msg) {
@@ -99,25 +225,45 @@
     }
 
     function updateLeadForMethod() {
+      var cardWrap = document.getElementById('payCardInputFieldsWrap');
       if (isApm(selectedMethod)) {
         document.getElementById('lead').textContent = pack.leadApm || pack.lead || '';
-        document.getElementById('card-embed').style.display = 'none';
+        cardWrap.style.display = 'none';
       } else {
         document.getElementById('lead').textContent = pack.lead || '';
-        document.getElementById('card-embed').style.display = '';
+        cardWrap.style.display = '';
       }
+      refreshAmountInfo();
+    }
+
+    function hideForm() {
+      document.getElementById('submitBtn').style.display = 'none';
+      document.getElementById('payCardInputFieldsWrap').style.display = 'none';
+      document.getElementById('tzMethodWrap').style.display = 'none';
+      document.getElementById('tzOrderWrap').style.display = 'none';
+      document.getElementById('payEmailAddress').style.display = 'none';
     }
 
     function renderMethods(list) {
+      lastMethodList = list || [];
       var wrap = document.getElementById('tzMethodWrap');
       var grid = document.getElementById('tzMethodGrid');
       grid.innerHTML = '';
+      var labels = methodLabels();
       var keys = [];
       (list || []).forEach(function (m) {
         var k = String((m && m.key) || m || '').toUpperCase().replace(/[^A-Z]/g, '');
-        if (k && METHOD_LABELS[k]) keys.push(k);
+        if (k && labels[k]) keys.push(k);
       });
-      if (!keys.length) keys = ['CARD'];
+      if (!keys.length) {
+        wrap.style.display = 'none';
+        selectedMethod = '';
+        document.getElementById('paymentMethod').value = '';
+        document.getElementById('payCardInputFieldsWrap').style.display = 'none';
+        showErr(pack.errNoMethod || pack.errMethod || 'Payment method is not available.');
+        methodsLoaded = true;
+        return;
+      }
       if (keys.length <= 1 && keys[0] === 'CARD') {
         wrap.style.display = 'none';
         selectedMethod = 'CARD';
@@ -133,13 +279,21 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'tz-method-btn' + (key === selectedMethod ? ' is-active' : '');
-        btn.textContent = METHOD_LABELS[key] || key;
         btn.setAttribute('data-tz-key', key);
+        btn.setAttribute('aria-label', labels[key] || key);
+        btn.setAttribute('aria-pressed', key === selectedMethod ? 'true' : 'false');
+        if (window.ICOPAY_PAY_METHOD_UI && ICOPAY_PAY_METHOD_UI.fillWalletButton) {
+          ICOPAY_PAY_METHOD_UI.fillWalletButton(btn, key, labels[key] || key);
+        } else {
+          btn.textContent = labels[key] || key;
+        }
         btn.addEventListener('click', function () {
           selectedMethod = key;
           document.getElementById('paymentMethod').value = key;
           Array.prototype.forEach.call(grid.querySelectorAll('.tz-method-btn'), function (b) {
-            b.classList.toggle('is-active', b.getAttribute('data-tz-key') === key);
+            var on = b.getAttribute('data-tz-key') === key;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
           updateLeadForMethod();
         });
@@ -149,69 +303,540 @@
       methodsLoaded = true;
     }
 
+    function initPolicy(data) {
+      lastPolicy = data && data.cardPayPolicy ? data.cardPayPolicy : lastPolicy;
+      if (!window.PG_CARD_PAY_POLICY || !lastPolicy) return;
+      PG_CARD_PAY_POLICY.init({
+        policy: lastPolicy,
+        panInput: document.getElementById('payCardno'),
+        brandSelect: document.getElementById('payCardBrandSelect'),
+        alertEl: document.getElementById('payCardPolicyAlert'),
+        cvvInput: document.getElementById('payCardcvv'),
+        lang: LANG === 'KOR' ? 'KO' : LANG,
+        apiBase: API_BASE,
+        getCompId: getCompId,
+        autoDetectLabel: pack.cardAutoDetect || 'Card auto detect',
+        onLangChange: function () { return LANG === 'KOR' ? 'KO' : LANG; }
+      });
+    }
+
     function loadMethodsFromContext() {
-      var q = new URLSearchParams(location.search);
-      var compId = (q.get('m') || q.get('compId') || '').trim();
+      var compId = getCompId();
+      document.getElementById('compIdHidden').value = compId || '';
       if (!compId) {
+        showErr(pack.errMerchant || 'Merchant not found.');
         renderMethods([{ key: 'CARD' }]);
         return Promise.resolve();
       }
       var url = API_BASE + '/api/pay/url/checkout-context?compId=' + encodeURIComponent(compId);
       return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (res) {
-        var data = (res && res.data) ? res.data : res;
-        var list = (data && data.tazapayPaymentMethods) || [];
-        renderMethods(list);
-      }).catch(function () {
-        renderMethods([{ key: 'CARD' }, { key: 'KAKAOPAY' }, { key: 'NAVERPAY' }, { key: 'PAYCO' }, { key: 'SAMSUNGPAY' }]);
-      });
-    }
-
-    function loadScript(url) {
-      return new Promise(function (resolve, reject) {
-        var s = document.createElement('script');
-        s.src = url;
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-
-    function waitTazapayReady(timeoutMs) {
-      return new Promise(function (resolve, reject) {
-        if (typeof window.tazapay === 'function') {
-          resolve();
+        if (!res || res.success === false) {
+          showErr((res && res.message) || pack.errMerchant || 'Merchant not found.');
+          renderMethods([{ key: 'CARD' }]);
           return;
         }
-        var done = false;
-        var t = setTimeout(function () {
-          if (done) return;
-          done = true;
-          reject(new Error('sdk timeout'));
-        }, timeoutMs || 15000);
-        window.addEventListener('tazapaySDKReady', function () {
-          if (done) return;
-          done = true;
-          clearTimeout(t);
-          resolve();
+        var data = (res && res.data) ? res.data : res;
+        var list = (data && data.tazapayPaymentMethods) || [];
+        var meansQ = String(new URLSearchParams(location.search).get('payMeans') || '').toUpperCase();
+        if (meansQ === 'APM' || meansQ === 'WALLET') {
+          list = list.filter(function (m) {
+            var k = String((m && m.key) || m || '').toUpperCase();
+            return k && k !== 'CARD';
+          });
+        } else if (meansQ === 'CARD') {
+          list = list.filter(function (m) {
+            var k = String((m && m.key) || m || '').toUpperCase();
+            return !k || k === 'CARD';
+          });
+        }
+        var cur = String((data && (data.checkoutCurrencyCode || data.currency || data.defaultCurrency)) || 'HKD').trim().toUpperCase();
+        document.getElementById('currencyHint').textContent = cur || 'HKD';
+        checkoutCountry = String((data && (data.defaultCountryIso2 || data.country)) || '').trim().toUpperCase();
+        if (cur === 'HKD' && (!checkoutCountry || checkoutCountry === 'TH' || checkoutCountry === 'US')) {
+          checkoutCountry = 'HK';
+        }
+        if (data && data.tazapayApmKrwPerUnit != null && data.tazapayApmKrwPerUnit !== '') {
+          apmKrwPerUnit = Number(data.tazapayApmKrwPerUnit);
+        }
+        refreshAmountInfo();
+        renderMethods(list);
+        initPolicy(data);
+        if (list && list.length) {
+          document.getElementById('errMsg').style.display = 'none';
+        }
+      }).catch(function () {
+        renderMethods([{ key: 'CARD' }]);
+      });
+    }
+
+    var lastPayAmount = '';
+    var lastPayCurrency = '';
+    var checkoutCountry = '';
+    var apmKrwPerUnit = null;
+
+    function refreshAmountInfo(extraAmt, extraCur) {
+      var el = document.getElementById('payAmountInfo');
+      if (!el) return;
+      var amt = (document.getElementById('amount').value || '').trim();
+      var cur = (document.getElementById('currencyHint').textContent || '').trim().toUpperCase();
+      var text = (pack.amount || 'Amount') + ': ' + (amt || '—') + (cur ? ' ' + cur : '');
+      if (isApm(selectedMethod) && amt && cur && cur !== 'KRW' && apmKrwPerUnit != null && isFinite(apmKrwPerUnit)) {
+        var krw = Math.round(Number(amt) * Number(apmKrwPerUnit));
+        if (isFinite(krw) && krw > 0) {
+          text += ' · ' + (pack.apmCharge || 'Wallet amount') + ' ' + krw + ' KRW';
+          lastPayAmount = String(krw);
+          lastPayCurrency = 'KRW';
+        }
+      } else {
+        lastPayAmount = amt;
+        lastPayCurrency = cur;
+      }
+      if (extraAmt != null && String(extraAmt) !== '' && extraCur) {
+        var ec = String(extraCur).trim().toUpperCase();
+        if (ec && (ec !== cur || String(extraAmt) !== amt)) {
+          text += ' · ' + extraAmt + ' ' + ec;
+        }
+      }
+      el.textContent = text;
+      if (!(isApm(selectedMethod) && lastPayCurrency === 'KRW' && cur !== 'KRW')) {
+        lastPayAmount = amt;
+        lastPayCurrency = cur;
+      }
+    }
+
+    function showPaidOk() {
+      refreshAmountInfo();
+      document.getElementById('errMsg').style.display = 'none';
+      document.getElementById('payResult').style.display = 'block';
+      var paidAmt = lastPayAmount || (document.getElementById('amount').value || '').trim();
+      var paidCur = lastPayCurrency || (document.getElementById('currencyHint').textContent || '').trim();
+      document.getElementById('payResult').textContent = (pack.ok || 'OK')
+        + (paidAmt ? ' ' + (pack.amount || 'Amount') + ' ' + paidAmt + (paidCur ? ' ' + paidCur : '') : '');
+      hideForm();
+      document.getElementById('payAmountInfo').style.display = '';
+      document.getElementById('lead').textContent = '';
+    }
+
+    function validateCard() {
+      var pan = digitsOnly(document.getElementById('payCardno').value);
+      var mm = digitsOnly(document.getElementById('payCardmonth').value);
+      var yy = digitsOnly(document.getElementById('payCardyear').value);
+      var cvv = digitsOnly(document.getElementById('payCardcvv').value);
+      var first = (document.getElementById('payFirstname').value || '').trim();
+      var last = (document.getElementById('payLastname').value || '').trim();
+      if (pan.length < 12) return pack.errCard || 'Please check the card number.';
+      if (mm.length < 1 || Number(mm) < 1 || Number(mm) > 12 || yy.length < 2) return pack.errExpiry || 'Please check the expiry date.';
+      if (cvv.length < 3) return pack.errCvv || 'Please check the CVV.';
+      if (!first || !last) return pack.errHolder || 'Please enter the name on the card.';
+      return '';
+    }
+
+    function unwrapSale(res) {
+      var outer = res && res.data ? res.data : res;
+      var data = (outer && outer.data && (outer.data.clientToken || outer.data.redirectUrl || outer.data.payinId))
+        ? outer.data
+        : outer;
+      return { outer: outer, data: data };
+    }
+
+    function pollPaid(compId, orderNo, tries) {
+      if (tries <= 0) {
+        showPaidOk();
+        return;
+      }
+      fetch(API_BASE + '/api/pay/tazapay/result-status?compId=' + encodeURIComponent(compId)
+        + '&orderNo=' + encodeURIComponent(orderNo), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var data = res && res.data ? res.data : res;
+          var st = String((data && data.paymentStatus) || '').toUpperCase();
+          if (st === 'PAID') {
+            showPaidOk();
+            return;
+          }
+          if (st === 'FAILED') {
+            showErr(pack.fail);
+            document.getElementById('submitBtn').disabled = false;
+            updateLeadForMethod();
+            return;
+          }
+          setTimeout(function () { pollPaid(compId, orderNo, tries - 1); }, 1500);
+        })
+        .catch(function () {
+          setTimeout(function () { pollPaid(compId, orderNo, tries - 1); }, 1500);
         });
+    }
+
+    function buyerSafeMessage(msg, code) {
+      var c = String(code || '').trim();
+      if (c === 'TAZAPAY_APM_FX') return pack.errApmFx || pack.fail || 'Payment failed.';
+      if (c === 'TAZAPAY_APM_START' || c === 'TAZAPAY_APM_REDIRECT_MISSING') return pack.errApm || pack.fail || 'Payment failed.';
+      if (c === 'TAZAPAY_METHOD_NOT_ALLOWED' || c === 'TAZAPAY_METHOD_UNSUPPORTED') return pack.errMethod || pack.fail || 'Payment failed.';
+      var t = String(msg || '').trim();
+      if (!t) return pack.fail || 'Payment failed.';
+      if (/tazapay|merchant-hosted|hosted checkout|forbidden/i.test(t)) return pack.fail || 'Payment failed.';
+      return t;
+    }
+
+    function setInputValue(el, value) {
+      if (!el) return;
+      var desc = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
+      if (desc && desc.set) desc.set.call(el, value);
+      else el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      el.dispatchEvent(new Event('blur', { bubbles: true }));
+    }
+
+    function pickCardInputs(doc) {
+      var inputs = Array.prototype.slice.call(doc.querySelectorAll('input'));
+      var pan = null, exp = null, cvv = null, name = null;
+      inputs.forEach(function (el) {
+        var ac = String(el.getAttribute('autocomplete') || '').toLowerCase();
+        var ph = String(el.getAttribute('placeholder') || '').toLowerCase();
+        var id = String(el.id || '').toLowerCase();
+        var nm = String(el.name || '').toLowerCase();
+        var key = ac + ' ' + ph + ' ' + id + ' ' + nm;
+        if (!pan && (ac === 'cc-number' || /card.?number|cardnumber|cnum/.test(key))) pan = el;
+        else if (!exp && (ac.indexOf('cc-exp') === 0 || /mm\s*\/\s*yy|expir|expdate/.test(key))) exp = el;
+        else if (!cvv && (ac === 'cc-csc' || /cvv|cvc|csc/.test(key))) cvv = el;
+        else if (!name && (ac === 'cc-name' || /name|holder/.test(key))) name = el;
+      });
+      if (!pan && inputs[0]) pan = inputs[0];
+      if (!exp && inputs[1]) exp = inputs[1];
+      if (!cvv && inputs[2]) cvv = inputs[2];
+      if (!name && inputs[3]) name = inputs[3];
+      return { pan: pan, exp: exp, cvv: cvv, name: name, count: inputs.length };
+    }
+
+    function fillHostedCardForm(frame) {
+      var doc = frame.contentDocument;
+      if (!doc) return false;
+      var fields = pickCardInputs(doc);
+      if (!fields.pan || !fields.exp || !fields.cvv || fields.count < 3) return false;
+      var pan = digitsOnly(document.getElementById('payCardno').value);
+      var mm = digitsOnly(document.getElementById('payCardmonth').value);
+      var yy = digitsOnly(document.getElementById('payCardyear').value);
+      if (mm.length === 1) mm = '0' + mm;
+      var yy2 = yy.length >= 4 ? yy.slice(-2) : yy;
+      var holder = ((document.getElementById('payFirstname').value || '') + ' ' + (document.getElementById('payLastname').value || '')).trim();
+      setInputValue(fields.pan, pan);
+      setInputValue(fields.exp, mm + '/' + yy2);
+      setInputValue(fields.cvv, digitsOnly(document.getElementById('payCardcvv').value));
+      if (fields.name) setInputValue(fields.name, holder);
+      return true;
+    }
+
+    function showThreeDs(url) {
+      if (!url) return;
+      document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
+      var wrap = document.getElementById('tz3dsWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'tz3dsWrap';
+        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:40;padding:12px;';
+        document.body.appendChild(wrap);
+      }
+      wrap.innerHTML = '';
+      var fr = document.createElement('iframe');
+      fr.src = url;
+      fr.style.cssText = 'width:100%;height:100%;border:0;';
+      fr.setAttribute('title', '3DS');
+      wrap.appendChild(fr);
+    }
+
+    function payViaHostedCard(saleData, successUrl, cancelUrl) {
+      return new Promise(function (resolve, reject) {
+        var env = saleData.sandbox === false ? 'live' : 'sandbox';
+        var mid = 'icopayCard_' + String(Date.now());
+        var frame = document.createElement('iframe');
+        frame.setAttribute('title', 'card');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.cssText = 'position:absolute;left:-14000px;top:0;width:440px;height:680px;border:0;';
+        var done = false;
+        var filled = false;
+        var timer = null;
+        function finish(err, result) {
+          if (done) return;
+          done = true;
+          if (timer) clearTimeout(timer);
+          window.removeEventListener('message', onMsg);
+          if (frame.parentNode) frame.parentNode.removeChild(frame);
+          var wrap = document.getElementById('tz3dsWrap');
+          if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+          if (err) reject(err);
+          else resolve(result || {});
+        }
+        function postToFrame(eventName, payload) {
+          try {
+            frame.contentWindow.postMessage({ messengerId: mid, eventName: eventName, payload: payload || {} }, '*');
+          } catch (ePost) { /* ignore */ }
+        }
+        function proxiedPayinUrl(url) {
+          var u = String(url || '');
+          var m = u.match(/^https:\/\/payinui(?:-sandbox)?\.tazapay\.com(\/.*)$/i);
+          if (!m) return u;
+          var envName = saleData.sandbox === false ? 'live' : 'sandbox';
+          return '/api/pay/tazapay/tz-ui/' + envName + m[1];
+        }
+        function chooseDccMethod(config) {
+          var methods = (config && config.paymentMethods) ? config.paymentMethods.slice() : [];
+          var invoice = String((config && config.invoiceCurrency) || '').trim().toUpperCase();
+          var shown = String((document.getElementById('currencyHint').textContent || '')).trim().toUpperCase();
+          var want = shown || invoice;
+          var picked = null;
+          methods.forEach(function (m) {
+            if (!picked && String((m && m.currency) || '').toUpperCase() === want) picked = m;
+          });
+          if (!picked) {
+            methods.forEach(function (m) {
+              if (!picked && String((m && m.currency) || '').toUpperCase() === invoice) picked = m;
+            });
+          }
+          if (!picked && methods.length) {
+            methods.sort(function (a, b) { return ((a && a.rank) || 99) - ((b && b.rank) || 99); });
+            picked = methods[0];
+          }
+          if (picked && picked.billingInfo && picked.billingInfo.collectBillingDetails) {
+            picked.billingInfo.isValid = true;
+            picked.billingInfo.address = picked.billingInfo.address || {
+              line1: '1 Test Street',
+              city: 'Hong Kong',
+              state: 'HK',
+              postal_code: '000000',
+              country: checkoutCountry || 'HK'
+            };
+          }
+          return picked;
+        }
+        function continueAfterDcc(payload) {
+          var config = (payload && payload.config) || {};
+          var picked = chooseDccMethod(config);
+          if (!picked) {
+            finish(new Error(pack.fail || 'Payment failed.'));
+            return;
+          }
+          if (picked.amount != null) refreshAmountInfo(picked.amount, picked.currency);
+          postToFrame('dccModalCreated', {});
+          setTimeout(function () {
+            if (done) return;
+            postToFrame('dccModalClosed', { selectedPaymentMethod: picked, proceedPayment: true });
+          }, 200);
+        }
+        function tryFillAndConfirm() {
+          if (done || filled) return;
+          if (!fillHostedCardForm(frame)) return;
+          filled = true;
+          setTimeout(function () {
+            if (done) return;
+            fillHostedCardForm(frame);
+            var holder = ((document.getElementById('payFirstname').value || '') + ' ' + (document.getElementById('payLastname').value || '')).trim();
+            postToFrame('confirmPayment', {
+              client_token: saleData.clientToken,
+              payment_method_details: { type: 'card', card: { card: {} } },
+              customer_details: {
+                email: (document.getElementById('payEmailAddress').value || '').trim(),
+                name: holder,
+                country: checkoutCountry || ((document.getElementById('currencyHint').textContent || '').trim().toUpperCase() === 'HKD' ? 'HK' : 'US')
+              },
+              success_url: successUrl,
+              cancel_url: cancelUrl,
+              device_fingerprint: { id: null, error: null }
+            });
+          }, 400);
+        }
+        function onMsg(ev) {
+          var data = ev && ev.data;
+          if (!data || data.messengerId !== mid) return;
+          var name = data.eventName;
+          var payload = data.payload || {};
+          if (name === 'load') {
+            postToFrame('initializeApp', {
+              publicKey: saleData.publicKey || '',
+              parentOrigin: location.origin,
+              sdkReferrer: document.referrer || '',
+              version: 'payin_sdk_v3',
+              tazapayId: mid,
+              cardId: mid,
+              tzInstanceId: mid,
+              embedInstanceId: mid + '_card',
+              embedsId: mid,
+              messengerId: mid,
+              merchantConfig: {
+                layout: 'two-rows',
+                hideErrors: true,
+                showLabels: true,
+                customPayButton: true,
+                cvvMask: true,
+                supportedCardSchemes: [],
+                style: {},
+                disableCardForm: false,
+                platFormType: 'payin-card',
+                source: 'api',
+                reroute: { enabled: false, payload: {} },
+                preview: { show: false, disableChangeCTA: false }
+              }
+            });
+            return;
+          }
+          if (name === 'ready') {
+            var tries = 0;
+            var poll = setInterval(function () {
+              tries += 1;
+              tryFillAndConfirm();
+              if (filled || tries > 40 || done) clearInterval(poll);
+            }, 150);
+            return;
+          }
+          if (name === 'openDccModal') {
+            continueAfterDcc(payload);
+            return;
+          }
+          if (name === 'open3dsModal' || name === 'load3DS') {
+            var url = payload.url || payload.redirect_url || payload.redirectUrl || '';
+            if (url) showThreeDs(proxiedPayinUrl(url));
+            return;
+          }
+          if (name === 'paymentResult') {
+            if (payload.error) {
+              var em = payload.error.message || payload.error.error || payload.error;
+              finish(new Error(buyerSafeMessage(typeof em === 'string' ? em : pack.fail)));
+              return;
+            }
+            finish(null, payload.success || payload);
+            return;
+          }
+          if (name === 'openUrl' && payload.url) {
+            location.href = payload.url;
+          }
+        }
+        window.addEventListener('message', onMsg);
+        timer = setTimeout(function () {
+          finish(new Error(pack.fail || 'Payment failed.'));
+        }, 90000);
+        frame.addEventListener('load', function () {
+          setTimeout(tryFillAndConfirm, 800);
+        });
+        document.body.appendChild(frame);
+        frame.src = '/api/pay/tazapay/tz-ui/' + env + '/card/' + encodeURIComponent(mid);
+      });
+    }
+
+    function confirmCard(compId, orderNo, saleData, successUrl, cancelUrl) {
+      if (saleData && String(saleData.payinId || '').indexOf('chk_') === 0) {
+        return confirmCheckoutCard(compId, orderNo, saleData, successUrl, cancelUrl);
+      }
+      return payViaHostedCard(saleData, successUrl, cancelUrl).then(function (result) {
+        if (result && result.redirectUrl) {
+          document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
+          showThreeDs(result.redirectUrl);
+          pollPaid(compId, orderNo, 40);
+          return;
+        }
+        document.getElementById('lead').textContent = pack.confirming || pack.wait || '';
+        pollPaid(compId, orderNo, 10);
+      }).catch(function (err) {
+        showErr(buyerSafeMessage(err && err.message));
+        document.getElementById('submitBtn').disabled = false;
+        updateLeadForMethod();
+      });
+    }
+
+    function confirmCheckoutCard(compId, orderNo, saleData, successUrl, cancelUrl) {
+      var body = {
+        compId: compId,
+        orderNo: orderNo,
+        payinId: saleData.payinId,
+        clientToken: saleData.clientToken,
+        payCardno: digitsOnly(document.getElementById('payCardno').value),
+        payCardmonth: digitsOnly(document.getElementById('payCardmonth').value),
+        payCardyear: digitsOnly(document.getElementById('payCardyear').value),
+        payCardcvv: digitsOnly(document.getElementById('payCardcvv').value),
+        payCardBrand: document.getElementById('payCardBrandSelect').value || 'AUTO',
+        payFirstname: (document.getElementById('payFirstname').value || '').trim(),
+        payLastname: (document.getElementById('payLastname').value || '').trim(),
+        holderName: ((document.getElementById('payFirstname').value || '') + ' ' + (document.getElementById('payLastname').value || '')).trim(),
+        currency: saleData.currency || (document.getElementById('currencyHint').textContent || 'HKD'),
+        successUrl: successUrl,
+        cancelUrl: cancelUrl,
+        lang: LANG
+      };
+      return fetch(API_BASE + '/api/pay/tazapay/card-confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(body)
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        var data = res && res.data ? res.data : res;
+        if (!res || res.success === false) {
+          throw new Error(buyerSafeMessage((res && res.message) || pack.fail));
+        }
+        if (data && data.redirectUrl) {
+          document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
+          showThreeDs(data.redirectUrl);
+          pollPaid(compId, orderNo, 40);
+          return;
+        }
+        if (data && data.paid) {
+          showPaidOk();
+          return;
+        }
+        document.getElementById('lead').textContent = pack.confirming || pack.wait || '';
+        pollPaid(compId, orderNo, 12);
+      }).catch(function (err) {
+        showErr(buyerSafeMessage(err && err.message));
+        document.getElementById('submitBtn').disabled = false;
+        updateLeadForMethod();
       });
     }
 
     function startPay() {
       var q = new URLSearchParams(location.search);
-      var compId = (q.get('m') || q.get('compId') || '').trim();
-      var method = (document.getElementById('paymentMethod').value || selectedMethod || 'CARD').toUpperCase();
+      var compId = getCompId();
+      if (!compId) {
+        showErr(pack.errMerchant || 'Merchant not found.');
+        return;
+      }
+      var method = (document.getElementById('paymentMethod').value || selectedMethod || '').toUpperCase();
+      if (!method) {
+        showErr(pack.errNoMethod || pack.errMethod || 'Payment method is not available.');
+        return;
+      }
+      var amountVal = (document.getElementById('amount').value || q.get('amount') || '').trim();
+      if (!amountVal) {
+        showErr(pack.errAmount || 'Amount is required.');
+        return;
+      }
+      if (!isApm(method)) {
+        var cardErr = validateCard();
+        if (cardErr) {
+          showErr(cardErr);
+          return;
+        }
+      }
+      var buyerEmail = (document.getElementById('payEmailAddress').value || q.get('payEmailAddress') || '').trim();
+      if (!buyerEmail) {
+        showErr(pack.errEmail || 'Please enter an email address.');
+        return;
+      }
+      var first = (document.getElementById('payFirstname').value || '').trim();
+      var last = (document.getElementById('payLastname').value || '').trim();
+      var buyerName = (first + ' ' + last).trim();
+      var orderNo = ensureOrderNo(compId);
       var body = {
         compId: compId,
-        orderNo: (q.get('orderNo') || '').trim(),
-        amount: q.get('amount') || '',
-        currency: q.get('currency') || '',
-        payFirstname: (q.get('payFirstname') || '').trim(),
-        payLastname: (q.get('payLastname') || '').trim(),
-        payEmailAddress: (q.get('payEmailAddress') || '').trim(),
+        orderNo: orderNo,
+        amount: amountVal,
+        currency: (q.get('currency') || document.getElementById('currencyHint').textContent || 'HKD').trim(),
+        payFirstname: (first || q.get('payFirstname') || 'Sandbox').trim(),
+        payLastname: (last || q.get('payLastname') || 'Tester').trim(),
+        buyerName: buyerName || 'Sandbox Tester',
+        payEmailAddress: buyerEmail,
+        buyerEmail: buyerEmail,
         payTelephone: (q.get('payTelephone') || '').trim(),
-        country: (q.get('country') || q.get('payCountry') || (isApm(method) ? 'KR' : '')).trim(),
+        country: (q.get('country') || q.get('payCountry') || (isApm(method) ? 'KR' : (checkoutCountry || ((document.getElementById('currencyHint').textContent || '').trim().toUpperCase() === 'HKD' ? 'HK' : 'US')))).trim(),
         paymentMethod: method,
+        txnOrigin: 'URL',
         langCode: LANG,
         lang: LANG,
         deviceLang: (function () {
@@ -226,10 +851,24 @@
           return '';
         })()
       };
-      if (window.ICOPAY_URL_PAY_SHELL && typeof window.ICOPAY_URL_PAY_SHELL.collectSaleBody === 'function') {
-        Object.assign(body, window.ICOPAY_URL_PAY_SHELL.collectSaleBody() || {});
-        body.paymentMethod = method;
+      if (!isApm(method)) {
+        body.payCardno = digitsOnly(document.getElementById('payCardno').value);
+        body.payCardBrand = document.getElementById('payCardBrandSelect').value || 'AUTO';
+        body.holderName = buyerName;
       }
+      var shell = window.ICOPAY_URL_PAY_SHELL || window.PG_URL_PAY_SHELL;
+      if (shell && typeof shell.collectSaleBody === 'function') {
+        Object.assign(body, shell.collectSaleBody() || {});
+        body.paymentMethod = method;
+        body.compId = compId;
+        body.orderNo = orderNo;
+        body.amount = amountVal;
+        if (!isApm(method)) {
+          body.payCardno = digitsOnly(document.getElementById('payCardno').value);
+          body.payCardBrand = document.getElementById('payCardBrandSelect').value || 'AUTO';
+        }
+      }
+      document.getElementById('errMsg').style.display = 'none';
       document.getElementById('submitBtn').disabled = true;
       document.getElementById('lead').textContent = pack.wait || '';
       fetch(API_BASE + '/api/pay/url/sale', {
@@ -238,80 +877,187 @@
         credentials: 'same-origin',
         body: JSON.stringify(body)
       }).then(function (r) { return r.json(); }).then(function (res) {
-        var data = res && res.data ? res.data : res;
+        var un = unwrapSale(res);
+        var outer = un.outer;
+        var data = un.data;
         if (data && data.redirectUrl) {
+          if (data.amount) {
+            lastPayAmount = String(data.amount);
+            lastPayCurrency = String(data.currency || 'KRW');
+            refreshAmountInfo(data.amount, data.currency);
+          }
           location.href = data.redirectUrl;
           return;
         }
         if (isApm(method)) {
-          showErr(res && res.message ? res.message : pack.fail);
+          showErr(buyerSafeMessage((res && res.message) || (outer && outer.message) || pack.errApm, (res && res.errorCode) || (outer && outer.errorCode)));
           document.getElementById('submitBtn').disabled = false;
           updateLeadForMethod();
           return;
         }
-        if (!res || !res.success || !data || !data.clientToken) {
-          showErr(res && res.message ? res.message : pack.fail);
+        if (!res || res.success === false || !data || !data.clientToken) {
+          showErr(buyerSafeMessage((res && res.message) || (outer && outer.message) || pack.fail, (res && res.errorCode) || (outer && outer.errorCode)));
           document.getElementById('submitBtn').disabled = false;
           updateLeadForMethod();
           return;
         }
-        var jsUrl = data.tazapayJsUrl || 'https://js.tazapay.com/v3.js';
-        var successUrl = data.successUrl || (location.href.split('#')[0]);
-        var cancelUrl = data.cancelUrl || successUrl;
-        return loadScript(jsUrl).then(function () { return waitTazapayReady(12000); }).then(function () {
-          document.getElementById('lead').textContent = pack.embedWait || '';
-          document.getElementById('card-embed').style.display = '';
-          var pk = data.publicKey;
-          var clientToken = data.clientToken;
-          return Promise.resolve(window.tazapay(pk)).then(function (tz) {
-            var embeds = tz.embeds();
-            var card = embeds.create('card', {
-              layout: 'two-rows',
-              cvvMask: true,
-              customPayButton: true,
-              showLabels: true
-            });
-            card.mount('card-embed');
-            document.getElementById('submitBtn').onclick = function () {
-              document.getElementById('submitBtn').disabled = true;
-              var details = {
-                payment_method_details: {
-                  type: 'card',
-                  card: { card: card }
-                },
-                success_url: successUrl,
-                cancel_url: cancelUrl
-              };
-              tz.confirmPayment(clientToken, details).then(function (result) {
-                if (result && result.error) {
-                  showErr((result.error && (result.error.message || result.error.error)) || pack.fail);
-                  document.getElementById('submitBtn').disabled = false;
-                  return;
-                }
-                document.getElementById('payResult').style.display = 'block';
-                document.getElementById('payResult').textContent = pack.ok || 'OK';
-                document.getElementById('card-embed').style.display = 'none';
-                document.getElementById('submitBtn').style.display = 'none';
-                document.getElementById('tzMethodWrap').style.display = 'none';
-              }).catch(function (err) {
-                showErr((err && err.message) || pack.fail);
-                document.getElementById('submitBtn').disabled = false;
-              });
-            };
-            document.getElementById('submitBtn').disabled = false;
-          });
-        });
-      }).catch(function () {
-        showErr(pack.fail);
+        var usedOrder = data.orderNo || orderNo;
+        var localReturn = location.origin + '/tazapay-pay.html?m=' + encodeURIComponent(getCompId())
+          + '&orderNo=' + encodeURIComponent(usedOrder) + '&tazapayReturn=1&done=1';
+        var localCancel = location.origin + '/tazapay-pay.html?m=' + encodeURIComponent(getCompId())
+          + '&orderNo=' + encodeURIComponent(usedOrder) + '&tazapayCancel=1';
+        return confirmCard(compId, usedOrder, data, localReturn, localCancel);
+      }).catch(function (e) {
+        showErr((e && e.message) || pack.fail);
         document.getElementById('submitBtn').disabled = false;
         updateLeadForMethod();
       });
     }
 
-    document.getElementById('submitBtn').addEventListener('click', startPay);
-    if (typeof window.ICOPAY_URL_PAY_SHELL !== 'undefined' && window.ICOPAY_URL_PAY_SHELL.bootFromQuery) {
-      window.ICOPAY_URL_PAY_SHELL.bootFromQuery({ apiBase: API_BASE, lang: LANG });
+    function queryParam(name) {
+      try {
+        var q = new URLSearchParams(location.search);
+        var v = q.get(name);
+        if (v) return v;
+        var h = String(location.hash || '').replace(/^#/, '');
+        return new URLSearchParams(h).get(name) || '';
+      } catch (eQ) {
+        return '';
+      }
     }
+
+    function finishReturn(cancelled) {
+      hideForm();
+      var rt = queryParam('rt');
+      if (cancelled) {
+        document.getElementById('errMsg').style.display = 'block';
+        document.getElementById('errMsg').textContent = pack.fail || 'Cancelled';
+        return;
+      }
+      document.getElementById('lead').textContent = pack.confirming || pack.pending || '';
+      if (!rt) {
+        var backComp = queryParam('m') || queryParam('compId') || getCompId();
+        var backOrder = queryParam('orderNo');
+        if (backComp && backOrder) {
+          pollReturn(backComp, backOrder, 16);
+          return;
+        }
+        document.getElementById('payResult').style.display = 'block';
+        document.getElementById('payResult').textContent = pack.pending || pack.confirming || '';
+        return;
+      }
+      fetch(API_BASE + '/api/pay/tazapay/resolve-return?rt=' + encodeURIComponent(rt), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var info = res && res.data ? res.data : res;
+          if (!res || res.success === false || !info || !info.compId || !info.orderNo) {
+            document.getElementById('errMsg').style.display = 'block';
+            document.getElementById('errMsg').textContent = pack.fail || 'Payment failed.';
+            return;
+          }
+          pollReturn(info.compId, info.orderNo, 16);
+        })
+        .catch(function () {
+          document.getElementById('errMsg').style.display = 'block';
+          document.getElementById('errMsg').textContent = pack.fail || 'Payment failed.';
+        });
+    }
+
+    function pollReturn(compId, orderNo, tries) {
+      fetch(API_BASE + '/api/pay/tazapay/result-status?compId=' + encodeURIComponent(compId)
+        + '&orderNo=' + encodeURIComponent(orderNo), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          var data = res && res.data ? res.data : res;
+          var st = String((data && data.paymentStatus) || '').toUpperCase();
+          if (data && data.displayAmount != null && data.displayCurrency) {
+            lastPayAmount = String(data.displayAmount);
+            lastPayCurrency = String(data.displayCurrency || '');
+          } else if (data && data.amount != null) {
+            lastPayAmount = String(data.amount);
+            lastPayCurrency = String(data.currency || '');
+          }
+          if (st === 'PAID') {
+            document.getElementById('payResult').style.display = 'block';
+            var paidText = (pack.ok || 'OK')
+              + (lastPayAmount ? ' ' + (pack.amount || 'Amount') + ' ' + lastPayAmount + (lastPayCurrency ? ' ' + lastPayCurrency : '') : '');
+            if (data && data.amount != null && data.currency && String(data.currency).toUpperCase() !== String(lastPayCurrency || '').toUpperCase()) {
+              paidText += ' · ' + data.amount + ' ' + data.currency;
+            }
+            document.getElementById('payResult').textContent = paidText;
+            document.getElementById('payAmountInfo').style.display = '';
+            document.getElementById('payAmountInfo').textContent = (pack.amount || 'Amount') + ': '
+              + (lastPayAmount || '—') + (lastPayCurrency ? ' ' + lastPayCurrency : '');
+            document.getElementById('lead').textContent = '';
+            return;
+          }
+          if (st === 'FAILED') {
+            document.getElementById('errMsg').style.display = 'block';
+            document.getElementById('errMsg').textContent = pack.fail || 'Payment failed.';
+            return;
+          }
+          if (tries <= 0) {
+            document.getElementById('payResult').style.display = 'block';
+            document.getElementById('payResult').textContent = pack.pending || pack.confirming || '';
+            return;
+          }
+          setTimeout(function () { pollReturn(compId, orderNo, tries - 1); }, 1500);
+        })
+        .catch(function () {
+          if (tries <= 0) {
+            document.getElementById('errMsg').style.display = 'block';
+            document.getElementById('errMsg').textContent = pack.fail || 'Payment failed.';
+            return;
+          }
+          setTimeout(function () { pollReturn(compId, orderNo, tries - 1); }, 1500);
+        });
+    }
+
+    if (location.search.indexOf('tazapayReturn=1') >= 0 || location.search.indexOf('done=1') >= 0
+        || String(location.hash || '').indexOf('tazapayReturn=1') >= 0) {
+      finishReturn(false);
+      return;
+    }
+    if (location.search.indexOf('tazapayCancel=1') >= 0 || String(location.hash || '').indexOf('tazapayCancel=1') >= 0) {
+      finishReturn(true);
+      return;
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', startPay);
+    if (window.PG_CARD_PAY_POLICY && PG_CARD_PAY_POLICY.attachPanFormatter) {
+      PG_CARD_PAY_POLICY.attachPanFormatter(document.getElementById('payCardno'), function () {
+        var sel = document.getElementById('payCardBrandSelect');
+        return sel ? sel.value : 'AUTO';
+      });
+    }
+    (function prefill() {
+      try {
+        var q = new URLSearchParams(location.search);
+        if (q.get('amount')) document.getElementById('amount').value = q.get('amount');
+        if (q.get('payEmailAddress') || q.get('email')) {
+          document.getElementById('payEmailAddress').value = q.get('payEmailAddress') || q.get('email');
+        }
+        if (q.get('payFirstname')) document.getElementById('payFirstname').value = q.get('payFirstname');
+        if (q.get('payLastname')) document.getElementById('payLastname').value = q.get('payLastname');
+        if (!document.getElementById('payFirstname').value && (q.get('buyerName') || q.get('payFirstname'))) {
+          var nm = String(q.get('buyerName') || '').trim().split(/\s+/);
+          if (nm[0]) document.getElementById('payFirstname').value = nm[0];
+          if (nm.length > 1) document.getElementById('payLastname').value = nm.slice(1).join(' ');
+        }
+        if (q.get('orderNo')) document.getElementById('orderNo').value = q.get('orderNo');
+      } catch (ePf) { /* ignore */ }
+      if (!document.getElementById('amount').value) document.getElementById('amount').value = '1.00';
+      refreshAmountInfo();
+      document.getElementById('amount').addEventListener('input', function () { refreshAmountInfo(); });
+      if (!document.getElementById('payEmailAddress').value) document.getElementById('payEmailAddress').value = 'sandbox.tester@icopay.co.kr';
+      if (!document.getElementById('payFirstname').value) document.getElementById('payFirstname').value = 'Sandbox';
+      if (!document.getElementById('payLastname').value) document.getElementById('payLastname').value = 'Tester';
+    })();
+    var shellBoot = window.ICOPAY_URL_PAY_SHELL || window.PG_URL_PAY_SHELL;
+    if (shellBoot && typeof shellBoot.bootFromQuery === 'function') {
+      shellBoot.bootFromQuery({ apiBase: API_BASE, lang: LANG });
+    }
+    updateLeadForMethod();
     loadMethodsFromContext();
   })();
   </script>

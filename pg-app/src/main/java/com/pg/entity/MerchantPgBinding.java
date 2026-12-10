@@ -86,10 +86,9 @@ public class MerchantPgBinding {
     private String qrWalletScope = "";
 
     /**
-     * tp(Tazapay) 가맹 허용 결제수단 CSV.
-     * 빈 값 = 본사 {@code tazapay_methods_visible} 따름.
-     * 예: {@code CARD}, {@code KAKAOPAY}, {@code APM}(카드제외 간편결제), {@code KAKAOPAY,NAVERPAY}.
-     * 실제 노출 = 본사 허용 ∩ 이 값.
+     * 가맹 APM 허용 코드.
+     * 빈 값 = 본사 간편결제 따름. ALL, KNP, KNS, NPS, KN, KS, NS, KP, PS, NP, K, N, P, S, NONE(사용안함).
+     * 카드 사용 여부는 {@code cardBrandScope}가 NONE이 아닌지로 정한다.
      */
     @Column(name = "tazapay_method_scope", nullable = false, length = 120)
     private String tazapayMethodScope = "";

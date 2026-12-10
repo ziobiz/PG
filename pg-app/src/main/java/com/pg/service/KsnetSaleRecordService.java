@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -43,17 +42,17 @@ public class KsnetSaleRecordService {
 
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
-    private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public KsnetSaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                   OrgUnitRepository orgUnitRepository,
-                                  HqLedgerSysSettingsService hqLedgerSysSettingsService,
-                                  @Lazy TransactionReceiptEmailService transactionReceiptEmailService) {
+                                  @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
+                                  PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
-        this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional
@@ -212,6 +211,7 @@ public class KsnetSaleRecordService {
             }
             PgTrnsctn t = ex.get();
             String prev = trim(t.getStatus());
+            String prevReason = t.getOutcomeReasonCode();
             if (ST_PAID.equals(prev)) {
                 /* 이미 승인이어도 마스킹 카드·tid·승인번호(12자리 ref)·결제시각 보강 */
                 boolean changed = fillMaskedCardIfEmpty(t, maskedCard);
@@ -221,7 +221,7 @@ public class KsnetSaleRecordService {
                     changed = true;
                 }
                 if (tradeAt != null && t.getPaidAt() == null) {
-                    t.setPaidAt(tradeAt);
+                    t.setPaidAt(com.pg.integration.pg.ksnet.KsnetTradeClock.toThailandWall(tradeAt));
                     changed = true;
                 }
                 String payRefPaid = t.getPayNo() != null ? t.getPayNo().trim() : "";
@@ -233,6 +233,7 @@ public class KsnetSaleRecordService {
                 }
                 if (changed) {
                     pgTrnsctnRepository.save(t);
+                    payCardFailCooldownService.applyFromTxn(PgVendor.KSNET, t, prev, prevReason);
                 }
                 return Optional.of(t);
             }
@@ -249,8 +250,7 @@ public class KsnetSaleRecordService {
             fillMaskedCardIfEmpty(t, maskedCard);
             if (paid) {
                 t.setStatus(ST_PAID);
-                ZoneId wall = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
-                t.setPaidAt(tradeAt != null ? tradeAt : LocalDateTime.now(wall));
+                t.setPaidAt(com.pg.integration.pg.ksnet.KsnetTradeClock.paidAtForStore(tradeAt));
                 t.setChillPaymentStatus(truncate(msg != null && !msg.isBlank() ? msg.trim() : "Success", 50));
             } else {
                 t.setStatus(ST_FAIL);
@@ -262,6 +262,7 @@ public class KsnetSaleRecordService {
                         com.pg.util.TxnOutcomeReasonApplier.SOURCE_ICOPAY);
             }
             pgTrnsctnRepository.save(t);
+            payCardFailCooldownService.applyFromTxn(PgVendor.KSNET, t, prev, prevReason);
             if (paid) {
                 hookReceiptEmail(t);
             }
@@ -289,6 +290,7 @@ public class KsnetSaleRecordService {
         }
         PgTrnsctn t = ex.get();
         String prev = trim(t.getStatus());
+        String prevReason = t.getOutcomeReasonCode();
         if (!ST_PENDING.equals(prev)) {
             return Optional.of(t);
         }
@@ -299,6 +301,8 @@ public class KsnetSaleRecordService {
                 reasonCode != null && !reasonCode.isBlank() ? reasonCode : "KSNET_AUTH_FAILED",
                 com.pg.util.TxnOutcomeReasonApplier.SOURCE_ICOPAY);
         pgTrnsctnRepository.save(t);
+        /* 카드 마스킹 없으면(-) 집계 불가 — applyFromTxn 이 no-op */
+        payCardFailCooldownService.applyFromTxn(PgVendor.KSNET, t, prev, prevReason);
         return Optional.of(t);
     }
 
@@ -373,12 +377,13 @@ public class KsnetSaleRecordService {
         return out;
     }
 
-    /** 마스킹 카드가 비어 있을 때만 채움. true = 값이 반영됨. KSNET 포털형 XXXX 유지. */
+    /** 마스킹 카드가 비어 있을 때만 채움. true = 값이 반영됨. 가능하면 6***4·마스크 해시 세팅. */
     private static boolean fillMaskedCardIfEmpty(PgTrnsctn t, String maskedCard) {
         if (t == null || maskedCard == null || maskedCard.isBlank()) {
             return false;
         }
         if (t.getCardPanDisplay() != null && !t.getCardPanDisplay().isBlank()) {
+            ensureMaskHashIfMissing(t);
             return false;
         }
         String display = normalizeCardPanDisplay(maskedCard);
@@ -386,17 +391,40 @@ public class KsnetSaleRecordService {
             return false;
         }
         t.setCardPanDisplay(truncate(display, 32));
+        ensureMaskHashIfMissing(t);
         return true;
     }
 
-    /** 공개: 통합내역·거래조회 보강에서도 동일 규칙으로 카드표시. */
+    private static void ensureMaskHashIfMissing(PgTrnsctn t) {
+        if (t == null || (t.getCardPanHash() != null && !t.getCardPanHash().isBlank())) {
+            return;
+        }
+        String mk = com.pg.util.PayCardMaskKeyUtil.normalizeMaskInput(t.getCardPanDisplay());
+        if (mk.isEmpty()) {
+            return;
+        }
+        String hash = com.pg.util.PayCardMaskKeyUtil.hashForMaskKey(mk);
+        if (!hash.isBlank()) {
+            t.setCardPanHash(hash);
+            if (!com.pg.util.PayCardMaskKeyUtil.isValidMaskKey(
+                    t.getCardPanDisplay() != null ? t.getCardPanDisplay().trim() : "")) {
+                t.setCardPanDisplay(truncate(mk, 32));
+            }
+        }
+    }
+
+    /** 공개: 통합내역·거래조회 보강에서도 동일 규칙으로 카드표시(가능 시 6***4). */
     public static String normalizeCardPanDisplay(String maskedCard) {
-        if (maskedCard == null || maskedCard.isBlank()) {
+        if (maskedCard == null || maskedCard.isBlank() || "-".equals(maskedCard.trim())) {
             return "";
         }
         String raw = maskedCard.trim().replaceAll("\\s+", "");
         if (raw.length() < 4) {
             return "";
+        }
+        String asMask = com.pg.util.PayCardMaskKeyUtil.normalizeMaskInput(raw);
+        if (!asMask.isEmpty()) {
+            return asMask;
         }
         if (raw.contains("*") || raw.toUpperCase(java.util.Locale.ROOT).contains("X")) {
             return raw.length() > 32 ? raw.substring(0, 32) : raw;
@@ -425,6 +453,8 @@ public class KsnetSaleRecordService {
         if (t == null) {
             return Optional.empty();
         }
+        String prev = trim(t.getStatus());
+        String prevReason = t.getOutcomeReasonCode();
         boolean changed = fillMaskedCardIfEmpty(t, maskedCard);
         if (tid != null && !tid.isBlank()
                 && (t.getChillTransactionId() == null || t.getChillTransactionId().isBlank())) {
@@ -436,7 +466,7 @@ public class KsnetSaleRecordService {
             changed = true;
         }
         if (tradeAt != null && t.getPaidAt() == null && "10".equals(trim(t.getStatus()))) {
-            t.setPaidAt(tradeAt);
+            t.setPaidAt(com.pg.integration.pg.ksnet.KsnetTradeClock.toThailandWall(tradeAt));
             changed = true;
         }
         if (currency != null && !currency.isBlank()
@@ -446,6 +476,8 @@ public class KsnetSaleRecordService {
         }
         if (changed) {
             pgTrnsctnRepository.save(t);
+            /* 대사로 카드가 뒤늦게 채워진 경우에도 성공 RESET·실패 집계 반영 */
+            payCardFailCooldownService.applyFromTxn(PgVendor.KSNET, t, prev, prevReason);
         }
         return Optional.of(t);
     }

@@ -223,6 +223,8 @@ public class PayCardFailCooldownService {
     /**
      * 전 PG 공통 — 거래 승인(10) 시 실패 누적 RESET, 비성공 확정 시 1회 집계.
      * 환불·차지백(30/31/42)은 집계하지 않는다. JPAY 사후 고위험/PY0124 는 호출 측에서 별도 처리.
+     * cardPanHash 가 없고 마스킹 표시(6***4 / XXXX)만 있으면 마스크 키 해시로 집계.
+     * 카드가 없거나(-) 집계 불가면 no-op.
      */
     @Transactional
     public void applyFromTxn(String pgVendorRaw, PgTrnsctn t, String prevStatus, String prevOutcomeReasonCode) {
@@ -230,7 +232,7 @@ public class PayCardFailCooldownService {
             return;
         }
         try {
-            String hash = t.getCardPanHash();
+            String hash = resolveCardPanHashForRisk(t);
             if (hash == null || hash.isBlank()) {
                 return;
             }
@@ -252,12 +254,35 @@ public class PayCardFailCooldownService {
             if (riskCode.isEmpty()) {
                 return;
             }
-            recordFromTxnHash(pgVendorRaw, hash.trim(), t.getCardPanDisplay(), riskCode.get(),
+            String maskKey = PayCardMaskKeyUtil.normalizeMaskInput(t.getCardPanDisplay());
+            String panMask = !maskKey.isEmpty() ? maskKey : t.getCardPanDisplay();
+            recordFromTxnHash(pgVendorRaw, hash.trim(), panMask, riskCode.get(),
                     t.getOutcomeReason(), orgUnitId, t.getCustomerNm());
         } catch (Exception e) {
             log.warn("카드 실패 쿨다운 반영 실패 pg={} orderNo={}: {}",
                     pgVendorRaw, t.getOrderNo(), e.getMessage());
         }
+    }
+
+    /** PAN 해시 우선, 없으면 표시 마스킹 → MASK:6***4 해시. */
+    private static String resolveCardPanHashForRisk(PgTrnsctn t) {
+        if (t.getCardPanHash() != null && !t.getCardPanHash().isBlank()) {
+            return t.getCardPanHash().trim();
+        }
+        String mk = PayCardMaskKeyUtil.normalizeMaskInput(t.getCardPanDisplay());
+        if (mk.isEmpty()) {
+            return "";
+        }
+        String fromMask = PayCardMaskKeyUtil.hashForMaskKey(mk);
+        if (fromMask.isBlank()) {
+            return "";
+        }
+        t.setCardPanHash(fromMask);
+        if (t.getCardPanDisplay() == null || t.getCardPanDisplay().isBlank()
+                || !PayCardMaskKeyUtil.isValidMaskKey(t.getCardPanDisplay().trim())) {
+            t.setCardPanDisplay(mk.length() > 32 ? mk.substring(0, 32) : mk);
+        }
+        return fromMask;
     }
 
     private static boolean isRefundOrChargebackStatus(String status) {
@@ -459,5 +484,56 @@ public class PayCardFailCooldownService {
             return cooldownRepository.findByPgVendorAndPanHashAndOrgUnitId(pg, hash, orgUnitId);
         }
         return cooldownRepository.findByPgVendorAndPanHashAndOrgUnitIdIsNull(pg, hash);
+    }
+
+    /**
+     * 기존 쿨다운 누적분이 자동 비활성등록을 놓친 경우 일괄 보정.
+     * {@code minFailOverride} 가 있으면 그 이상만, 없으면 가맹/본사 정책 트리거 차수 이상.
+     */
+    @Transactional
+    public Map<String, Object> backfillAutoBlacklistFromCooldown(Integer minFailOverride) {
+        int scanMin = minFailOverride != null && minFailOverride > 0 ? minFailOverride : 1;
+        List<PayCardFailCooldown> rows = cooldownRepository.findAllWithFailCountAtLeast(scanMin);
+        int scanned = 0;
+        int registered = 0;
+        int skippedPolicy = 0;
+        int skippedMask = 0;
+        int already = 0;
+        for (PayCardFailCooldown row : rows) {
+            scanned++;
+            CardRiskPolicyEffective policy = hqRiskCardPolicyService.resolveForOrgUnit(row.getOrgUnitId());
+            int trigger = (minFailOverride != null && minFailOverride > 0)
+                    ? minFailOverride
+                    : policy.autoBlacklistTriggerTier();
+            if (!policy.enabled() || trigger < 1 || row.getFailCount() < trigger) {
+                skippedPolicy++;
+                continue;
+            }
+            String mk = PayCardMaskKeyUtil.normalizeMaskInput(row.getPanMaskKey());
+            if (mk.isEmpty()) {
+                skippedMask++;
+                continue;
+            }
+            row.setPanMaskKey(mk);
+            var created = payCardPolicyService.addBlacklistAutoMask(
+                    row.getPgVendor(), mk,
+                    "AUTO_FAIL_COOLDOWN(" + trigger + "차 BACKFILL)",
+                    row.getOrgUnitId(), null);
+            if (created == null) {
+                already++;
+            } else {
+                registered++;
+            }
+            row.setBlockedUntil(LocalDateTime.now().plusYears(10));
+            cooldownRepository.save(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("scanned", scanned);
+        out.put("registered", registered);
+        out.put("alreadyActive", already);
+        out.put("skippedPolicy", skippedPolicy);
+        out.put("skippedMask", skippedMask);
+        out.put("minFail", minFailOverride != null ? minFailOverride : "policy");
+        return out;
     }
 }

@@ -38,17 +38,20 @@ public class OpsInactiveCardService {
     private final AuthService authService;
     private final OrgPagePermissionService orgPagePermissionService;
     private final OrgUnitRepository orgUnitRepository;
+    private final com.pg.service.PayCardFailCooldownService payCardFailCooldownService;
 
     public OpsInactiveCardService(PayCardPolicyService payCardPolicyService,
                                   HqPayCardBlacklistRepository blacklistRepository,
                                   AuthService authService,
                                   OrgPagePermissionService orgPagePermissionService,
-                                  OrgUnitRepository orgUnitRepository) {
+                                  OrgUnitRepository orgUnitRepository,
+                                  com.pg.service.PayCardFailCooldownService payCardFailCooldownService) {
         this.payCardPolicyService = payCardPolicyService;
         this.blacklistRepository = blacklistRepository;
         this.authService = authService;
         this.orgPagePermissionService = orgPagePermissionService;
         this.orgUnitRepository = orgUnitRepository;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     public Map<String, Object> accessMeta(Authentication authentication) {
@@ -131,6 +134,7 @@ public class OpsInactiveCardService {
                                                 String searchFromDate,
                                                 String searchToDate,
                                                 String searchOrderDir,
+                                                String searchPgCd,
                                                 int page,
                                                 int size) {
         assertAccess(authentication);
@@ -141,12 +145,14 @@ public class OpsInactiveCardService {
         String panDigits = extractPanDigits(keyword);
         String fromDate = normalizeDateParam(searchFromDate);
         String toDate = normalizeDateParam(searchToDate);
+        String pgExact = searchPgCd != null ? searchPgCd.trim().toUpperCase(Locale.ROOT) : "";
+        String pgFamily = inactiveCardPgFamily(pgExact);
         boolean asc = searchOrderDir != null && "ASC".equalsIgnoreCase(searchOrderDir.trim());
         Page<HqPayCardBlacklist> pg = asc
                 ? blacklistRepository.searchFilteredAsc(active, keyword, panDigits, fromDate, toDate,
-                PageRequest.of(p - 1, s))
+                pgFamily, pgExact, PageRequest.of(p - 1, s))
                 : blacklistRepository.searchFilteredDesc(active, keyword, panDigits, fromDate, toDate,
-                PageRequest.of(p - 1, s));
+                pgFamily, pgExact, PageRequest.of(p - 1, s));
         List<Map<String, Object>> rows = new ArrayList<>();
         for (HqPayCardBlacklist row : pg.getContent()) {
             rows.add(toRowMap(row));
@@ -176,6 +182,24 @@ public class OpsInactiveCardService {
                 pg, pan, reason, user != null ? user.getUsername() : null, cardBrand, holderName,
                 orgUnitId, compId, compNm);
         return toRowMap(row);
+    }
+
+    /** 실패 쿨다운 누적(≥minFail) 카드 → 비활성카드 자동등록 보정. */
+    @Transactional
+    public Map<String, Object> backfillFailCooldown(Authentication authentication, Map<String, Object> body) {
+        assertWrite(authentication);
+        Integer minFail = null;
+        if (body != null && body.get("minFail") != null) {
+            try {
+                minFail = Integer.parseInt(body.get("minFail").toString().trim());
+            } catch (Exception ignored) {
+                minFail = null;
+            }
+        }
+        if (minFail == null || minFail < 1) {
+            minFail = 2; /* 2차 트리거 기본: 실패 2회 이상 */
+        }
+        return payCardFailCooldownService.backfillAutoBlacklistFromCooldown(minFail);
     }
 
     @Transactional
@@ -364,9 +388,59 @@ public class OpsInactiveCardService {
                     ? body.get("searchFromDate").toString() : "");
             String toDate = normalizeDateParam(body.get("searchToDate") != null
                     ? body.get("searchToDate").toString() : "");
-            return blacklistRepository.findActiveIdsByFilter(active, keyword, panDigits, fromDate, toDate);
+            String pgExact = body.get("searchPgCd") != null
+                    ? body.get("searchPgCd").toString().trim().toUpperCase(Locale.ROOT) : "";
+            String pgFamily = inactiveCardPgFamily(pgExact);
+            return blacklistRepository.findActiveIdsByFilter(active, keyword, panDigits, fromDate, toDate,
+                    pgFamily, pgExact);
         }
         throw new IllegalArgumentException("mode가 올바르지 않습니다.");
+    }
+
+    /** KSNET USDP → KSNET 등 세부 대행사 코드를 저장 PG 패밀리로 맞춤. */
+    static String inactiveCardPgFamily(String pgCd) {
+        if (pgCd == null || pgCd.isBlank()) {
+            return "";
+        }
+        String u = pgCd.trim().toUpperCase(Locale.ROOT);
+        if (u.startsWith("KSNET") || u.startsWith("KSPAY")) {
+            return "KSNET";
+        }
+        if (u.startsWith("ELEMENTPAY") || u.startsWith("ELEMENT")) {
+            return "ELEMENTPAY";
+        }
+        if (u.startsWith("JPAY")) {
+            return "JPAY";
+        }
+        if (u.startsWith("CHILLPAY") || u.startsWith("CHILL")) {
+            return "CHILLPAY";
+        }
+        if (u.startsWith("EXIMBAY")) {
+            return "EXIMBAY";
+        }
+        if (u.startsWith("ILK")) {
+            return "ILK";
+        }
+        if (u.startsWith("PAYSO") || u.startsWith("PAYSOLUTIONS")) {
+            return "PAYSO";
+        }
+        if (u.startsWith("OMSPAY") || u.startsWith("WAYLAR")) {
+            return "OMSPAY";
+        }
+        if (u.startsWith("QBANG") || u.startsWith("QBANK") || u.startsWith("QRBANK")) {
+            return "QBANG";
+        }
+        if (u.startsWith("QXIPAY") || u.startsWith("QXPAY")) {
+            return "QXIPAY";
+        }
+        if (u.startsWith("TAZAPAY")) {
+            return "TAZAPAY";
+        }
+        if (u.equals("OX") || u.startsWith("OX ") || u.startsWith("OXPAY") || u.startsWith("OX_")) {
+            return "OX";
+        }
+        int sp = u.indexOf(' ');
+        return sp > 0 ? u.substring(0, sp) : u;
     }
 
     private static String normalizeActiveYn(String searchActiveYn) {

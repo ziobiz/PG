@@ -330,6 +330,43 @@ public class MerchantProfile {
     @Column(name = "unified_payment_extra_footer_text_i18n", columnDefinition = "TEXT")
     private String unifiedPaymentExtraFooterTextI18n;
 
+    /** 통합결제 로고 — FOLLOW_WEB|FOLLOW_HQ|DEFAULT|HTML|ACTIVE|DISABLED */
+    @Column(name = "unified_pay_logo_mode", nullable = false, length = 16)
+    private String unifiedPayLogoMode = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_logo_url", length = 500)
+    private String unifiedPayLogoUrl;
+
+    @Column(name = "unified_pay_html_title", length = 80)
+    private String unifiedPayHtmlTitle;
+
+    @Column(name = "unified_pay_show_wallet_logo_yn", nullable = false, length = 16)
+    private String unifiedPayShowWalletLogoYn = "Y";
+
+    @Column(name = "unified_pay_show_amount_yn", nullable = false, length = 16)
+    private String unifiedPayShowAmountYn = "Y";
+
+    @Column(name = "unified_pay_show_order_no_yn", nullable = false, length = 16)
+    private String unifiedPayShowOrderNoYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_product_yn", nullable = false, length = 16)
+    private String unifiedPayShowProductYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_name_yn", nullable = false, length = 16)
+    private String unifiedPayShowNameYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_email_yn", nullable = false, length = 16)
+    private String unifiedPayShowEmailYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_phone_yn", nullable = false, length = 16)
+    private String unifiedPayShowPhoneYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_country_yn", nullable = false, length = 16)
+    private String unifiedPayShowCountryYn = "FOLLOW_WEB";
+
+    @Column(name = "unified_pay_show_shipping_yn", nullable = false, length = 16)
+    private String unifiedPayShowShippingYn = "FOLLOW_WEB";
+
     /**
      * 웹결제 결제창 로고 아래 경고/안내 문구 — {@link com.pg.urlpay.CheckoutHeaderSubtitleModeUtil}.
      */
@@ -1194,6 +1231,72 @@ public class MerchantProfile {
     public String getUnifiedPaymentExtraFooterTextI18n() { return unifiedPaymentExtraFooterTextI18n; }
     public void setUnifiedPaymentExtraFooterTextI18n(String unifiedPaymentExtraFooterTextI18n) {
         this.unifiedPaymentExtraFooterTextI18n = unifiedPaymentExtraFooterTextI18n;
+    }
+
+    public String getUnifiedPayLogoMode() { return unifiedPayLogoMode; }
+    public void setUnifiedPayLogoMode(String unifiedPayLogoMode) {
+        this.unifiedPayLogoMode = normalizeUnifiedPayLogoMode(unifiedPayLogoMode);
+    }
+    public String getUnifiedPayLogoUrl() { return unifiedPayLogoUrl; }
+    public void setUnifiedPayLogoUrl(String unifiedPayLogoUrl) { this.unifiedPayLogoUrl = unifiedPayLogoUrl; }
+    public String getUnifiedPayHtmlTitle() { return unifiedPayHtmlTitle; }
+    public void setUnifiedPayHtmlTitle(String unifiedPayHtmlTitle) { this.unifiedPayHtmlTitle = unifiedPayHtmlTitle; }
+    public String getUnifiedPayShowWalletLogoYn() { return unifiedPayShowWalletLogoYn; }
+    public void setUnifiedPayShowWalletLogoYn(String v) { this.unifiedPayShowWalletLogoYn = normalizeUnifiedPayYn(v, "Y"); }
+    public String getUnifiedPayShowAmountYn() { return unifiedPayShowAmountYn; }
+    public void setUnifiedPayShowAmountYn(String v) { this.unifiedPayShowAmountYn = normalizeUnifiedPayYn(v, "Y"); }
+    public String getUnifiedPayShowOrderNoYn() { return unifiedPayShowOrderNoYn; }
+    public void setUnifiedPayShowOrderNoYn(String v) { this.unifiedPayShowOrderNoYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowProductYn() { return unifiedPayShowProductYn; }
+    public void setUnifiedPayShowProductYn(String v) { this.unifiedPayShowProductYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowNameYn() { return unifiedPayShowNameYn; }
+    public void setUnifiedPayShowNameYn(String v) { this.unifiedPayShowNameYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowEmailYn() { return unifiedPayShowEmailYn; }
+    public void setUnifiedPayShowEmailYn(String v) { this.unifiedPayShowEmailYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowPhoneYn() { return unifiedPayShowPhoneYn; }
+    public void setUnifiedPayShowPhoneYn(String v) { this.unifiedPayShowPhoneYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowCountryYn() { return unifiedPayShowCountryYn; }
+    public void setUnifiedPayShowCountryYn(String v) { this.unifiedPayShowCountryYn = normalizeUnifiedPayShowYn(v); }
+    public String getUnifiedPayShowShippingYn() { return unifiedPayShowShippingYn; }
+    public void setUnifiedPayShowShippingYn(String v) { this.unifiedPayShowShippingYn = normalizeUnifiedPayShowYn(v); }
+
+    private static String normalizeUnifiedPayLogoMode(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "FOLLOW_WEB";
+        }
+        String u = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("FOLLOW_HQ".equals(u) || "HQ".equals(u) || "FOLLOW_WEB".equals(u) || "WEB".equals(u)) {
+            return "FOLLOW_HQ".equals(u) || "HQ".equals(u) ? "FOLLOW_WEB" : "FOLLOW_WEB";
+        }
+        if ("DEFAULT".equals(u) || "HTML".equals(u) || "ACTIVE".equals(u) || "DISABLED".equals(u)) {
+            return u;
+        }
+        return "FOLLOW_WEB";
+    }
+
+    private static String normalizeUnifiedPayYn(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String u = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("N".equals(u) || "NO".equals(u) || "DISABLED".equals(u)) {
+            return "N";
+        }
+        return "Y";
+    }
+
+    private static String normalizeUnifiedPayShowYn(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "FOLLOW_WEB";
+        }
+        String u = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("Y".equals(u) || "YES".equals(u) || "ACTIVE".equals(u)) {
+            return "Y";
+        }
+        if ("N".equals(u) || "NO".equals(u) || "DISABLED".equals(u)) {
+            return "N";
+        }
+        return "FOLLOW_WEB";
     }
     private static String normalizeCryptoSubtitleMode(String raw) {
         if (raw == null || raw.isBlank()) {

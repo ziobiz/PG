@@ -48,6 +48,12 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
             AND (CAST(:fromDate AS varchar) = '' OR b.created_at >= CAST(:fromDate AS date))
             AND (CAST(:toDate AS varchar) = '' OR b.created_at < (CAST(:toDate AS date) + INTERVAL '1 day'))
             AND (
+              :pgFamily = ''
+              OR COALESCE(TRIM(b.pg_vendor), '') = ''
+              OR UPPER(TRIM(b.pg_vendor)) = :pgExact
+              OR UPPER(TRIM(b.pg_vendor)) LIKE CONCAT(:pgFamily, '%')
+            )
+            AND (
               :keyword = ''
               OR COALESCE(b.registered_comp_nm, '') ILIKE CONCAT('%', :keyword, '%')
               OR COALESCE(b.registered_comp_id, '') ILIKE CONCAT('%', :keyword, '%')
@@ -67,6 +73,12 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
             AND (CAST(:fromDate AS varchar) = '' OR b.created_at >= CAST(:fromDate AS date))
             AND (CAST(:toDate AS varchar) = '' OR b.created_at < (CAST(:toDate AS date) + INTERVAL '1 day'))
             AND (
+              :pgFamily = ''
+              OR COALESCE(TRIM(b.pg_vendor), '') = ''
+              OR UPPER(TRIM(b.pg_vendor)) = :pgExact
+              OR UPPER(TRIM(b.pg_vendor)) LIKE CONCAT(:pgFamily, '%')
+            )
+            AND (
               :keyword = ''
               OR COALESCE(b.registered_comp_nm, '') ILIKE CONCAT('%', :keyword, '%')
               OR COALESCE(b.registered_comp_id, '') ILIKE CONCAT('%', :keyword, '%')
@@ -85,6 +97,8 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
                                                 @Param("panDigits") String panDigits,
                                                 @Param("fromDate") String fromDate,
                                                 @Param("toDate") String toDate,
+                                                @Param("pgFamily") String pgFamily,
+                                                @Param("pgExact") String pgExact,
                                                 Pageable pageable);
 
     @Query(value = """
@@ -92,6 +106,12 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
             WHERE (:activeYn = 'ALL' OR b.active_yn = :activeYn)
             AND (CAST(:fromDate AS varchar) = '' OR b.created_at >= CAST(:fromDate AS date))
             AND (CAST(:toDate AS varchar) = '' OR b.created_at < (CAST(:toDate AS date) + INTERVAL '1 day'))
+            AND (
+              :pgFamily = ''
+              OR COALESCE(TRIM(b.pg_vendor), '') = ''
+              OR UPPER(TRIM(b.pg_vendor)) = :pgExact
+              OR UPPER(TRIM(b.pg_vendor)) LIKE CONCAT(:pgFamily, '%')
+            )
             AND (
               :keyword = ''
               OR COALESCE(b.registered_comp_nm, '') ILIKE CONCAT('%', :keyword, '%')
@@ -112,6 +132,12 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
             AND (CAST(:fromDate AS varchar) = '' OR b.created_at >= CAST(:fromDate AS date))
             AND (CAST(:toDate AS varchar) = '' OR b.created_at < (CAST(:toDate AS date) + INTERVAL '1 day'))
             AND (
+              :pgFamily = ''
+              OR COALESCE(TRIM(b.pg_vendor), '') = ''
+              OR UPPER(TRIM(b.pg_vendor)) = :pgExact
+              OR UPPER(TRIM(b.pg_vendor)) LIKE CONCAT(:pgFamily, '%')
+            )
+            AND (
               :keyword = ''
               OR COALESCE(b.registered_comp_nm, '') ILIKE CONCAT('%', :keyword, '%')
               OR COALESCE(b.registered_comp_id, '') ILIKE CONCAT('%', :keyword, '%')
@@ -130,6 +156,8 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
                                                @Param("panDigits") String panDigits,
                                                @Param("fromDate") String fromDate,
                                                @Param("toDate") String toDate,
+                                               @Param("pgFamily") String pgFamily,
+                                               @Param("pgExact") String pgExact,
                                                Pageable pageable);
 
     @Query(value = """
@@ -138,6 +166,12 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
             AND (:activeYn = 'ALL' OR :activeYn = 'Y')
             AND (CAST(:fromDate AS varchar) = '' OR b.created_at >= CAST(:fromDate AS date))
             AND (CAST(:toDate AS varchar) = '' OR b.created_at < (CAST(:toDate AS date) + INTERVAL '1 day'))
+            AND (
+              :pgFamily = ''
+              OR COALESCE(TRIM(b.pg_vendor), '') = ''
+              OR UPPER(TRIM(b.pg_vendor)) = :pgExact
+              OR UPPER(TRIM(b.pg_vendor)) LIKE CONCAT(:pgFamily, '%')
+            )
             AND (
               :keyword = ''
               OR COALESCE(b.registered_comp_nm, '') ILIKE CONCAT('%', :keyword, '%')
@@ -157,7 +191,9 @@ public interface HqPayCardBlacklistRepository extends JpaRepository<HqPayCardBla
                                      @Param("keyword") String keyword,
                                      @Param("panDigits") String panDigits,
                                      @Param("fromDate") String fromDate,
-                                     @Param("toDate") String toDate);
+                                     @Param("toDate") String toDate,
+                                     @Param("pgFamily") String pgFamily,
+                                     @Param("pgExact") String pgExact);
 
     Optional<HqPayCardBlacklist> findTopByRegisteredOrgUnitIdOrderByCreatedAtDesc(Long registeredOrgUnitId);
 

@@ -36,15 +36,18 @@ public class TazapaySaleRecordService {
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
     private final MerchantOutboundNotifyService merchantOutboundNotifyService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public TazapaySaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                     OrgUnitRepository orgUnitRepository,
                                     @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
-                                    @Lazy MerchantOutboundNotifyService merchantOutboundNotifyService) {
+                                    @Lazy MerchantOutboundNotifyService merchantOutboundNotifyService,
+                                    PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
         this.merchantOutboundNotifyService = merchantOutboundNotifyService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -131,6 +134,28 @@ public class TazapaySaleRecordService {
         }
     }
 
+    @Transactional
+    public void applyCardMask(String merchantId, String orderNo, String panRaw) {
+        if (merchantId == null || merchantId.isBlank() || orderNo == null || orderNo.isBlank()) {
+            return;
+        }
+        Optional<PgTrnsctn> txn = findByMerchantAndOrder(merchantId, orderNo);
+        if (txn.isEmpty()) {
+            return;
+        }
+        String pan = com.pg.util.PayCardBrandDetector.normalizePan(panRaw);
+        if (pan.length() < 10) {
+            return;
+        }
+        PgTrnsctn t = txn.get();
+        t.setCardPanHash(com.pg.util.PayCardPanHashUtil.hashPan(pan));
+        String mask = com.pg.util.PayCardMaskKeyUtil.maskKeyFromPan(pan);
+        if (!mask.isBlank()) {
+            t.setCardPanDisplay(mask.length() > 32 ? mask.substring(0, 32) : mask);
+        }
+        pgTrnsctnRepository.save(t);
+    }
+
     public Optional<PgTrnsctn> findByMerchantAndOrder(String merchantId, String orderNo) {
         if (merchantId == null || merchantId.isBlank() || orderNo == null || orderNo.isBlank()) {
             return Optional.empty();
@@ -181,6 +206,8 @@ public class TazapaySaleRecordService {
             return Optional.empty();
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         String stNow = t.getStatus() != null ? t.getStatus().trim() : "";
         if (ST_PAID.equals(stNow) || "00".equals(stNow)) {
             return Optional.of(t);
@@ -189,7 +216,10 @@ public class TazapaySaleRecordService {
             return Optional.empty();
         }
         if (payinId != null && !payinId.isBlank()) {
-            t.setChillTransactionId(trimTo(payinId, 64));
+            String existing = t.getChillTransactionId() != null ? t.getChillTransactionId().trim() : "";
+            if (!(existing.startsWith("chk_") && !payinId.startsWith("chk_"))) {
+                t.setChillTransactionId(trimTo(payinId, 64));
+            }
         }
         if (referenceId != null && !referenceId.isBlank()) {
             t.setPayNo(trimTo(referenceId, 50));
@@ -198,6 +228,7 @@ public class TazapaySaleRecordService {
         t.setPaidAt(LocalDateTime.now());
         t.setChillPaymentStatus("Paid");
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.TAZAPAY, t, prevStatus, prevReason);
         hookReceiptEmail(t);
         try {
             merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, "TAZAPAY_WEBHOOK");
@@ -219,6 +250,8 @@ public class TazapaySaleRecordService {
             return Optional.empty();
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         if (!ST_PENDING.equals(trim(t.getStatus()))) {
             return Optional.of(t);
         }
@@ -229,6 +262,7 @@ public class TazapaySaleRecordService {
                 reasonCode != null && !reasonCode.isBlank() ? reasonCode : "TAZAPAY_WEBHOOK_FAIL",
                 com.pg.util.TxnOutcomeReasonApplier.SOURCE_ICOPAY);
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.TAZAPAY, t, prevStatus, prevReason);
         try {
             merchantOutboundNotifyService.scheduleAfterTxnCommit(t, null, reasonCode);
         } catch (Exception e) {

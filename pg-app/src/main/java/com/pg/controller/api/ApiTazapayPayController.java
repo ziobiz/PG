@@ -13,6 +13,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -64,6 +66,54 @@ public class ApiTazapayPayController {
             }
             return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "URL_PAY_ROUTE_NOT_CONFIGURED"));
         }
+    }
+
+    @PostMapping(value = "/card-confirm", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> cardConfirm(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+        Map<String, Object> safe = body != null ? body : Map.of();
+        String compId = safe.get("compId") != null ? String.valueOf(safe.get("compId")).trim() : "";
+        Long merchantId = null;
+        if (safe.get("merchantId") != null && !String.valueOf(safe.get("merchantId")).isBlank()) {
+            try {
+                merchantId = Long.parseLong(String.valueOf(safe.get("merchantId")).trim());
+            } catch (NumberFormatException ignored) {
+                merchantId = null;
+            }
+        }
+        Long orgUnitId = resolveOrg(merchantId, compId);
+        if (orgUnitId == null) {
+            return ResponseEntity.ok(ApiResponse.fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND"));
+        }
+        String ua = request != null ? request.getHeader("User-Agent") : "";
+        Map<String, Object> result = tazapayPaymentService.confirmInlineCard(orgUnitId, safe, request, ua);
+        if (Boolean.TRUE.equals(result.get("success"))) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = result.get("data") instanceof Map<?, ?> map
+                    ? (Map<String, Object>) map
+                    : result;
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        }
+        return ResponseEntity.ok(ApiResponse.fail(
+                String.valueOf(result.getOrDefault("message", "결제에 실패했습니다.")),
+                String.valueOf(result.getOrDefault("errorCode", "TAZAPAY_CONFIRM"))));
+    }
+
+    @GetMapping(value = "/resolve-return", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> resolveReturn(
+            @RequestParam(required = false) String rt) {
+        Map<String, Object> result = tazapayPaymentService.resolveHostedReturn(rt);
+        if (!Boolean.TRUE.equals(result.get("success"))) {
+            return ResponseEntity.ok(ApiResponse.fail(
+                    String.valueOf(result.getOrDefault("message", "복귀 정보를 확인할 수 없습니다.")),
+                    String.valueOf(result.getOrDefault("errorCode", "INVALID_RETURN_TOKEN"))));
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = result.get("data") instanceof Map<?, ?> map
+                ? (Map<String, Object>) map
+                : result;
+        return ResponseEntity.ok(ApiResponse.ok(data));
     }
 
     @GetMapping(value = "/result-status", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -16,16 +16,22 @@ public final class PayCardMaskKeyUtil {
         if (raw == null || raw.isBlank()) {
             return false;
         }
-        return raw.indexOf('*') >= 0;
+        /* KSNET 포털형 XXXX 와 * 마스킹 모두 허용 */
+        String u = raw.toUpperCase(Locale.ROOT);
+        return raw.indexOf('*') >= 0 || u.indexOf('X') >= 0;
     }
 
-    /** 등록 입력 → 531289***8601 */
+    private static boolean isMaskChar(char c) {
+        return c == '*' || c == 'X' || c == 'x';
+    }
+
+    /** 등록 입력·PG 마스킹 → 531289***8601 (X 마스킹 포함) */
     public static String normalizeMaskInput(String raw) {
         if (raw == null) {
             return "";
         }
         String t = raw.trim().replaceAll("\\s+", "");
-        if (t.isEmpty()) {
+        if (t.isEmpty() || "-".equals(t)) {
             return "";
         }
         if (!isMaskInput(t)) {
@@ -43,7 +49,7 @@ public final class PayCardMaskKeyUtil {
                 } else {
                     digits += c;
                 }
-            } else if (c == '*') {
+            } else if (isMaskChar(c)) {
                 inStars = true;
                 stars.append('*');
             }
@@ -57,6 +63,15 @@ public final class PayCardMaskKeyUtil {
             return "";
         }
         return prefix + MASK_MIDDLE + last4;
+    }
+
+    /** 표시 마스킹 → 쿨다운/비활성 집계용 해시. 불가 시 빈 문자열. */
+    public static String hashFromDisplayMask(String panDisplay) {
+        String mk = normalizeMaskInput(panDisplay);
+        if (mk.isEmpty()) {
+            return "";
+        }
+        return hashForMaskKey(mk);
     }
 
     /** 전체 PAN → 531289***8601 */

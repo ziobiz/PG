@@ -85,7 +85,10 @@ public class PgTrnsctn {
     @Column(name = "payment_channel", length = 80)
     private String paymentChannel;
 
-    /** ChillPay 결제 완료 시각 (거래 적재 시각과 별도일 수 있음) */
+    /**
+     * 결제 완료 시각 (거래 적재 시각과 별도일 수 있음).
+     * 원장 표준시각 {@code Asia/Bangkok} naive 벽시계로 저장한다.
+     */
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 

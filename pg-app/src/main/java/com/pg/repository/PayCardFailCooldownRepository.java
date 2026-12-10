@@ -22,4 +22,12 @@ public interface PayCardFailCooldownRepository extends JpaRepository<PayCardFail
     List<PayCardFailCooldown> findAllByPgAndPanIdentity(@Param("pg") String pgVendor,
                                                         @Param("panHash") String panHash,
                                                         @Param("panMaskKey") String panMaskKey);
+
+    @Query("""
+            SELECT c FROM PayCardFailCooldown c
+            WHERE c.failCount >= :minFail
+            AND c.panMaskKey IS NOT NULL AND c.panMaskKey <> ''
+            ORDER BY c.failCount DESC, c.lastFailAt DESC NULLS LAST
+            """)
+    List<PayCardFailCooldown> findAllWithFailCountAtLeast(@Param("minFail") int minFail);
 }

@@ -39,17 +39,24 @@ public class TazapayMerchantMethodScopeService {
 
     public List<String> resolveVisibleForOrg(Long orgUnitId) {
         String hq = hqMethodsCsv();
-        String scope = resolveMerchantScopeCsv(orgUnitId);
-        return TazapayPaymentMethodCatalog.resolveMerchantVisible(hq, scope);
+        MerchantPgBinding binding = resolveMerchantBinding(orgUnitId);
+        String scope = binding != null ? nz(binding.getTazapayMethodScope()) : "";
+        String brand = binding != null ? binding.getCardBrandScope() : "ALL";
+        return TazapayPaymentMethodCatalog.resolveMerchantVisible(hq, scope, brand);
     }
 
     public String resolveMerchantScopeCsv(Long orgUnitId) {
+        MerchantPgBinding binding = resolveMerchantBinding(orgUnitId);
+        return binding != null ? nz(binding.getTazapayMethodScope()) : "";
+    }
+
+    private MerchantPgBinding resolveMerchantBinding(Long orgUnitId) {
         if (orgUnitId == null) {
-            return "";
+            return null;
         }
         Optional<MerchantPgBinding> op = chillPayService.findOperationalWebBindingForUrlPay(orgUnitId);
         if (op.isPresent() && isTazapayBinding(op.get())) {
-            return nz(op.get().getTazapayMethodScope());
+            return op.get();
         }
         /* 운영 WEB이 다른 PG여도 tp 바인딩이 있으면 그 스코프 사용 */
         List<MerchantPgBinding> all = merchantPgBindingRepository.findByOrgUnitIdOrderBySortOrderAsc(orgUnitId);
@@ -60,10 +67,10 @@ public class TazapayMerchantMethodScopeService {
             String pm = b.getPayMethod();
             if (pm == null || pm.isBlank() || "WEB".equalsIgnoreCase(pm.trim())
                     || "APM".equalsIgnoreCase(pm.trim())) {
-                return nz(b.getTazapayMethodScope());
+                return b;
             }
         }
-        return "";
+        return null;
     }
 
     public boolean isAllowed(Long orgUnitId, String methodKey) {

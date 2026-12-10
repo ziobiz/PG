@@ -6,9 +6,11 @@ import com.pg.integration.pg.PgVendor;
 import com.pg.repository.PgAgencyRepository;
 import com.pg.service.TazapayMerchantMethodScopeService;
 import com.pg.service.TazapayPaymentMethodCatalog;
+import com.pg.service.UrlPayDisplayFxService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,11 +27,14 @@ public class TazapayUrlPayCheckoutContextEnricher implements UrlPayCheckoutConte
 
     private final PgAgencyRepository pgAgencyRepository;
     private final TazapayMerchantMethodScopeService methodScopeService;
+    private final UrlPayDisplayFxService urlPayDisplayFxService;
 
     public TazapayUrlPayCheckoutContextEnricher(PgAgencyRepository pgAgencyRepository,
-                                                TazapayMerchantMethodScopeService methodScopeService) {
+                                                TazapayMerchantMethodScopeService methodScopeService,
+                                                UrlPayDisplayFxService urlPayDisplayFxService) {
         this.pgAgencyRepository = pgAgencyRepository;
         this.methodScopeService = methodScopeService;
+        this.urlPayDisplayFxService = urlPayDisplayFxService;
     }
 
     @Override
@@ -53,6 +58,14 @@ public class TazapayUrlPayCheckoutContextEnricher implements UrlPayCheckoutConte
         data.put("tazapayCardOnly", TazapayPaymentMethodCatalog.isCardOnly(visible));
         data.put("tazapayApmEnabled", visible.stream().anyMatch(TazapayPaymentMethodCatalog::isApm));
         data.put("paymentMethods", TazapayPaymentMethodCatalog.toPublicMethodList(visible));
+        data.put("tazapayApmCurrency", "KRW");
+        String fromCur = firstCurrency(data);
+        if (!fromCur.isBlank()) {
+            Optional<BigDecimal> perUnit = urlPayDisplayFxService.convertAmount(BigDecimal.ONE, fromCur, "KRW");
+            if (perUnit.isPresent() && perUnit.get().compareTo(BigDecimal.ZERO) > 0) {
+                data.put("tazapayApmKrwPerUnit", perUnit.get().stripTrailingZeros().toPlainString());
+            }
+        }
 
         String opPg = String.valueOf(data.getOrDefault("urlPayOperationalPgCd", "")).trim();
         Optional<PgAgency> agency = opPg.isEmpty() ? Optional.empty() : pgAgencyRepository.findByPgCd(opPg);
@@ -65,5 +78,21 @@ public class TazapayUrlPayCheckoutContextEnricher implements UrlPayCheckoutConte
             hint.put("sandbox", sandbox);
             data.put("tazapayHints", hint);
         });
+    }
+
+    private static String firstCurrency(Map<String, Object> data) {
+        if (data == null) {
+            return "";
+        }
+        String[] keys = {
+                "checkoutCurrencyCode", "urlPaySettlementCurrencyCode", "defaultCurrency", "currency"
+        };
+        for (String key : keys) {
+            Object v = data.get(key);
+            if (v != null && !String.valueOf(v).isBlank()) {
+                return String.valueOf(v).trim().toUpperCase();
+            }
+        }
+        return "";
     }
 }

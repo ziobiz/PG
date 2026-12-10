@@ -106,58 +106,149 @@ public final class TazapayPaymentMethodCatalog {
     }
 
     /**
-     * 가맹 실효 노출 = 본사 허용 ∩ 가맹 스코프.
-     * 가맹 스코프 빈값 / FOLLOW_HQ / ALL → 본사 목록 그대로.
-     * {@code APM} = 본사에 있는 간편결제만(카드 제외).
-     * 교집합이 비면 빈 목록(카드 폴백 없음) — 가맹이 의도적으로 막은 경우.
+     * 가맹 실효 노출.
+     * 카드는 본사 카드 허용이고 가맹 카드브랜드가 NONE(사용안함)이 아닐 때 포함한다.
+     * APM 스코프는 간편결제만 고른다. 빈값·FOLLOW_HQ는 본사 간편결제를 따른다.
      */
     public static List<String> resolveMerchantVisible(String hqCsv, String merchantScopeCsv) {
+        return resolveMerchantVisible(hqCsv, merchantScopeCsv, "ALL");
+    }
+
+    public static List<String> resolveMerchantVisible(String hqCsv, String merchantScopeCsv, String cardBrandScope) {
         List<String> hq = resolveVisible(hqCsv);
-        if (merchantScopeCsv == null || merchantScopeCsv.isBlank()) {
-            return new ArrayList<>(hq);
-        }
-        String raw = merchantScopeCsv.trim();
-        String upper = raw.toUpperCase(Locale.ROOT).replaceAll("[^A-Z,_]", "");
-        if (upper.isEmpty() || "FOLLOWHQ".equals(upper.replace(",", ""))
-                || "ALL".equals(upper.replace(",", ""))
-                || "FOLLOW_HQ".equalsIgnoreCase(raw.trim())) {
-            return new ArrayList<>(hq);
-        }
-        Set<String> wanted = parseWantedKeys(raw);
-        if (wanted.isEmpty()) {
-            return new ArrayList<>(hq);
-        }
         List<String> out = new ArrayList<>();
-        for (String key : displayOrder()) {
-            if (wanted.contains(key) && hq.contains(key)) {
+        boolean cardOn = hq.contains(KEY_CARD)
+                && !com.pg.util.CardBrandScopeUtil.isNone(cardBrandScope);
+        if (cardOn) {
+            out.add(KEY_CARD);
+        }
+        for (String key : walletsForMerchant(hq, merchantScopeCsv)) {
+            if (!out.contains(key)) {
                 out.add(key);
             }
         }
         return out;
     }
 
-    /** 가맹 스코프 CSV 정규화 저장용. FOLLOW_HQ·빈값 → "". */
+    private static List<String> walletsForMerchant(List<String> hq, String merchantScopeCsv) {
+        List<String> hqWallets = new ArrayList<>();
+        for (String key : displayOrder()) {
+            if (isApm(key) && hq.contains(key)) {
+                hqWallets.add(key);
+            }
+        }
+        if (merchantScopeCsv == null || merchantScopeCsv.isBlank()) {
+            return hqWallets;
+        }
+        String raw = merchantScopeCsv.trim();
+        String compact = raw.toUpperCase(Locale.ROOT).replaceAll("[^A-Z]", "");
+        if (compact.isEmpty() || "FOLLOWHQ".equals(compact) || "FOLLOW_HQ".equalsIgnoreCase(raw)) {
+            return hqWallets;
+        }
+        if ("NONE".equals(compact) || "CARD".equals(compact) || "OFF".equals(compact) || "UNUSED".equals(compact)) {
+            return new ArrayList<>();
+        }
+        String letters = apmLetters(raw);
+        if (letters == null) {
+            return hqWallets;
+        }
+        List<String> out = new ArrayList<>();
+        for (String key : hqWallets) {
+            if (letters.contains(letterOf(key))) {
+                out.add(key);
+            }
+        }
+        return out;
+    }
+
+    private static String letterOf(String key) {
+        if (KEY_KAKAOPAY.equals(key)) {
+            return "K";
+        }
+        if (KEY_NAVERPAY.equals(key)) {
+            return "N";
+        }
+        if (KEY_PAYCO.equals(key)) {
+            return "P";
+        }
+        if (KEY_SAMSUNGPAY.equals(key)) {
+            return "S";
+        }
+        return "";
+    }
+
+    /** APM 코드 → 사용 문자. 알 수 없으면 null. */
+    private static String apmLetters(String raw) {
+        String compact = raw.trim().toUpperCase(Locale.ROOT).replaceAll("[^A-Z,]", "");
+        String plain = compact.replace(",", "");
+        if ("APM".equals(plain) || "APMONLY".equals(plain) || "WALLET".equals(plain) || "ALL".equals(plain)
+                || "KNPS".equals(plain)) {
+            return "KNPS";
+        }
+        if (plain.matches("[KNPS]+") && plain.length() <= 4) {
+            return canonicalLetters(plain);
+        }
+        Set<String> wanted = parseWantedKeys(raw);
+        wanted.remove(KEY_CARD);
+        StringBuilder sb = new StringBuilder();
+        if (wanted.contains(KEY_KAKAOPAY)) {
+            sb.append('K');
+        }
+        if (wanted.contains(KEY_NAVERPAY)) {
+            sb.append('N');
+        }
+        if (wanted.contains(KEY_PAYCO)) {
+            sb.append('P');
+        }
+        if (wanted.contains(KEY_SAMSUNGPAY)) {
+            sb.append('S');
+        }
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    private static String canonicalLetters(String letters) {
+        if (letters == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        if (letters.indexOf('K') >= 0) {
+            sb.append('K');
+        }
+        if (letters.indexOf('N') >= 0) {
+            sb.append('N');
+        }
+        if (letters.indexOf('P') >= 0) {
+            sb.append('P');
+        }
+        if (letters.indexOf('S') >= 0) {
+            sb.append('S');
+        }
+        return sb.toString();
+    }
+
+    /** 가맹 APM 스코프 정규화 저장용. FOLLOW_HQ·빈값 → "". ALL은 간편결제 전체. */
     public static String normalizeScopeForPersist(String merchantScopeCsv) {
         if (merchantScopeCsv == null || merchantScopeCsv.isBlank()) {
             return "";
         }
         String raw = merchantScopeCsv.trim();
         String compact = raw.toUpperCase(Locale.ROOT).replaceAll("[^A-Z,]", "");
-        if (compact.isEmpty() || "FOLLOWHQ".equals(compact.replace(",", ""))
-                || "ALL".equals(compact.replace(",", ""))) {
+        String plain = compact.replace(",", "");
+        if (plain.isEmpty() || "FOLLOWHQ".equals(plain)) {
             return "";
         }
-        Set<String> wanted = parseWantedKeys(raw);
-        if (wanted.isEmpty()) {
-            return "";
+        if ("NONE".equals(plain) || "CARD".equals(plain) || "OFF".equals(plain) || "UNUSED".equals(plain)) {
+            return "NONE";
         }
-        List<String> ordered = new ArrayList<>();
-        for (String key : displayOrder()) {
-            if (wanted.contains(key)) {
-                ordered.add(key);
-            }
+        String letters = apmLetters(raw);
+        if (letters == null || letters.isBlank()) {
+            return "NONE";
         }
-        return String.join(",", ordered);
+        letters = canonicalLetters(letters);
+        if ("KNPS".equals(letters) || "ALL".equals(plain)) {
+            return "ALL";
+        }
+        return letters;
     }
 
     public static boolean isMethodAllowed(List<String> visible, String uiKey) {
@@ -196,9 +287,13 @@ public final class TazapayPaymentMethodCatalog {
     }
 
     public static String toCsv(List<String> keys) {
-        List<String> vis = keys == null || keys.isEmpty()
-                ? resolveVisible(null)
-                : resolveVisible(String.join(",", keys));
+        if (keys == null) {
+            return String.join(",", resolveVisible(null));
+        }
+        if (keys.isEmpty()) {
+            return "";
+        }
+        List<String> vis = resolveVisible(String.join(",", keys));
         return String.join(",", vis);
     }
 
@@ -208,8 +303,11 @@ public final class TazapayPaymentMethodCatalog {
 
     /** 가맹 prepare 공개 목록 (ICOPAY 키만). */
     public static List<Map<String, Object>> toPublicMethodList(List<String> visible) {
-        List<String> keys = visible == null || visible.isEmpty() ? resolveVisible(null) : visible;
+        List<String> keys = visible == null ? resolveVisible(null) : visible;
         List<Map<String, Object>> out = new ArrayList<>();
+        if (keys.isEmpty()) {
+            return out;
+        }
         for (String key : keys) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("key", key);

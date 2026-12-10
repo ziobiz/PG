@@ -19,6 +19,14 @@ class PayCardMaskKeyUtilTest {
     }
 
     @Test
+    void normalizeMaskInputAcceptsKsnetXMask() {
+        assertEquals("455621***1529", PayCardMaskKeyUtil.normalizeMaskInput("455621XXXXXX1529"));
+        assertEquals("", PayCardMaskKeyUtil.normalizeMaskInput("-"));
+        assertTrue(PayCardMaskKeyUtil.hashFromDisplayMask("-").isEmpty());
+        assertFalse(PayCardMaskKeyUtil.hashFromDisplayMask("455621XXXXXX1529").isEmpty());
+    }
+
+    @Test
     void isValidMaskKeyRequiresPattern() {
         assertTrue(PayCardMaskKeyUtil.isValidMaskKey("531289***8601"));
         assertFalse(PayCardMaskKeyUtil.isValidMaskKey("53128***8601"));

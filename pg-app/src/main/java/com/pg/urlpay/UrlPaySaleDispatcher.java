@@ -128,7 +128,14 @@ public class UrlPaySaleDispatcher {
         MerchantPgBindingRouterService.RoutingHint hint = qrSale
                 ? MerchantPgBindingRouterService.RoutingHint.qr(qrWallet, currency)
                 : MerchantPgBindingRouterService.RoutingHint.standard(cardBrand, currency);
-        Optional<MerchantPgBinding> binding = pgBindingRouter.resolveOperationalBinding(orgUnitId, hint);
+        String paymentMethod = firstNonBlank(body, "paymentMethod", "payMethod", "apm");
+        boolean apmSale = !qrSale && com.pg.service.TazapayPaymentMethodCatalog.isApm(paymentMethod);
+        Optional<MerchantPgBinding> binding;
+        if (apmSale && pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)) {
+            binding = pgBindingRouter.resolveTazapayApmBinding(orgUnitId, currency);
+        } else {
+            binding = pgBindingRouter.resolveOperationalBinding(orgUnitId, hint);
+        }
         String opPg = "";
         if (binding.isPresent() && binding.get().getPgCd() != null) {
             opPg = binding.get().getPgCd().trim();

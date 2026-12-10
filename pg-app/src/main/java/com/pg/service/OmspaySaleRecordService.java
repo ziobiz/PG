@@ -31,13 +31,16 @@ public class OmspaySaleRecordService {
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public OmspaySaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                    OrgUnitRepository orgUnitRepository,
-                                   @Lazy TransactionReceiptEmailService transactionReceiptEmailService) {
+                                   @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
+                                   PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -257,6 +260,8 @@ public class OmspaySaleRecordService {
             txn.get().setVan(PgVendor.OMSPAY);
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         t.setStatus("10");
         if (t.getPaidAt() == null) {
             t.setPaidAt(LocalDateTime.now());
@@ -278,6 +283,7 @@ public class OmspaySaleRecordService {
             }
         }
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.OMSPAY, t, prevStatus, prevReason);
         hookReceiptEmail(t);
         return Optional.of(t);
     }
@@ -320,6 +326,7 @@ public class OmspaySaleRecordService {
             }
         }
         String prev = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         t.setStatus("99");
         if (omsOrderCode != null && !omsOrderCode.isBlank()) {
             t.setChillTransactionId(omsOrderCode.trim());
@@ -331,6 +338,7 @@ public class OmspaySaleRecordService {
                 reasonCode != null && !reasonCode.isBlank() ? reasonCode : "OMSPAY_PENDING_EXPIRED",
                 com.pg.util.TxnOutcomeReasonApplier.SOURCE_ICOPAY);
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.OMSPAY, t, prev, prevReason);
         hookReceiptEmail(t);
         return Optional.of(t);
     }

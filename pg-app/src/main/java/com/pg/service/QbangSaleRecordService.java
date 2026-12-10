@@ -28,13 +28,16 @@ public class QbangSaleRecordService {
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public QbangSaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                   OrgUnitRepository orgUnitRepository,
-                                  @Lazy TransactionReceiptEmailService transactionReceiptEmailService) {
+                                  @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
+                                  PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -128,6 +131,8 @@ public class QbangSaleRecordService {
             return Optional.empty();
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         t.setStatus("10");
         if (t.getPaidAt() == null) {
             t.setPaidAt(LocalDateTime.now());
@@ -149,6 +154,7 @@ public class QbangSaleRecordService {
             /* brand 는 고객명이 아님 — skip */
         }
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.QBANG, t, prevStatus, prevReason);
         hookReceiptEmail(t);
         return Optional.of(t);
     }
@@ -164,11 +170,14 @@ public class QbangSaleRecordService {
             return Optional.empty();
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         t.setStatus("99");
         if (qbangTxnNo != null && !qbangTxnNo.isBlank()) {
             t.setChillTransactionId(qbangTxnNo.trim());
         }
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.QBANG, t, prevStatus, prevReason);
         hookReceiptEmail(t);
         return Optional.of(t);
     }

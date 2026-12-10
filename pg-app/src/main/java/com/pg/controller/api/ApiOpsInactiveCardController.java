@@ -39,12 +39,13 @@ public class ApiOpsInactiveCardController {
             @RequestParam(required = false) String searchFromDate,
             @RequestParam(required = false) String searchToDate,
             @RequestParam(required = false) String searchOrderDir,
+            @RequestParam(required = false) String searchPgCd,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         try {
             PageResult<Map<String, Object>> pr = opsInactiveCardService.list(
                     authentication, searchActiveYn, searchKeyword, searchFromDate, searchToDate,
-                    searchOrderDir, page, size);
+                    searchOrderDir, searchPgCd, page, size);
             return ResponseEntity.ok(ApiResponse.ok(pr));
         } catch (IllegalStateException e) {
             return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "FORBIDDEN"));
@@ -58,6 +59,22 @@ public class ApiOpsInactiveCardController {
         try {
             Map<String, Object> row = opsInactiveCardService.register(authentication, body != null ? body : Map.of());
             return ResponseEntity.ok(ApiResponse.ok(row));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "FORBIDDEN"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "ERROR"));
+        }
+    }
+
+    /** 실패 쿨다운 누적 카드 비활성 일괄 등록(보정). body.minFail 기본 2(2차). */
+    @PostMapping("/backfillFailCooldown")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> backfillFailCooldown(
+            Authentication authentication,
+            @RequestBody(required = false) Map<String, Object> body) {
+        try {
+            Map<String, Object> result = opsInactiveCardService.backfillFailCooldown(
+                    authentication, body != null ? body : Map.of());
+            return ResponseEntity.ok(ApiResponse.ok(result));
         } catch (IllegalStateException e) {
             return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "FORBIDDEN"));
         } catch (Exception e) {

@@ -2163,6 +2163,7 @@ public class CompService {
                                             ? mp.getUnifiedPaymentExtraFooterMode() : "FOLLOW_HQ");
                             m.put("unifiedPaymentExtraFooterText",
                                     mp.getUnifiedPaymentExtraFooterText() != null ? mp.getUnifiedPaymentExtraFooterText() : "");
+                            putUnifiedCheckoutDisplayFields(m, mp);
                             m.put("webPaymentHeaderSubtitleMode", com.pg.urlpay.CheckoutHeaderSubtitleModeUtil.normalizeMerchantStored(mp.getWebPaymentHeaderSubtitleMode()));
                             m.put("urlPayCheckoutMode", com.pg.urlpay.UrlPayCheckoutModeUtil.normalize(mp.getUrlPayCheckoutMode()));
                             m.put("urlPayProductNameUseYn", mp.getUrlPayProductNameUseYn() != null ? mp.getUrlPayProductNameUseYn() : "Y");
@@ -2327,6 +2328,25 @@ public class CompService {
                                     merchantProfileRepository.save(mp);
                                 }
                                 m.put("webPaymentUseYn", mp.getWebPaymentUseYn() != null ? mp.getWebPaymentUseYn() : "Y");
+                                putUnifiedCheckoutDisplayFields(m, mp);
+                                m.put("unifiedPaymentHeaderSubtitleMode",
+                                        mp.getUnifiedPaymentHeaderSubtitleMode() != null
+                                                && !mp.getUnifiedPaymentHeaderSubtitleMode().isBlank()
+                                                ? mp.getUnifiedPaymentHeaderSubtitleMode() : "FOLLOW_HQ");
+                                m.put("unifiedPaymentHeaderSubtitleText",
+                                        mp.getUnifiedPaymentHeaderSubtitleText() != null ? mp.getUnifiedPaymentHeaderSubtitleText() : "");
+                                m.put("unifiedPaymentNoticeMode",
+                                        mp.getUnifiedPaymentNoticeMode() != null
+                                                && !mp.getUnifiedPaymentNoticeMode().isBlank()
+                                                ? mp.getUnifiedPaymentNoticeMode() : "FOLLOW_HQ");
+                                m.put("unifiedPaymentNoticeText",
+                                        mp.getUnifiedPaymentNoticeText() != null ? mp.getUnifiedPaymentNoticeText() : "");
+                                m.put("unifiedPaymentExtraFooterMode",
+                                        mp.getUnifiedPaymentExtraFooterMode() != null
+                                                && !mp.getUnifiedPaymentExtraFooterMode().isBlank()
+                                                ? mp.getUnifiedPaymentExtraFooterMode() : "FOLLOW_HQ");
+                                m.put("unifiedPaymentExtraFooterText",
+                                        mp.getUnifiedPaymentExtraFooterText() != null ? mp.getUnifiedPaymentExtraFooterText() : "");
                                 putMerchantWebPaymentQrFields(m, mp);
                                 m.put("urlPayCheckoutMode", com.pg.urlpay.UrlPayCheckoutModeUtil.normalize(mp.getUrlPayCheckoutMode()));
                                 m.put("urlPayProductNameUseYn", mp.getUrlPayProductNameUseYn() != null ? mp.getUrlPayProductNameUseYn() : "Y");
@@ -4140,6 +4160,104 @@ public class CompService {
             if (cryptoPaymentHeaderHtmlTitle != null) {
                 String t = cryptoPaymentHeaderHtmlTitle.trim();
                 mp.setCryptoPaymentHeaderHtmlTitle(t.isEmpty() ? null : (t.length() > 80 ? t.substring(0, 80) : t));
+            }
+            merchantProfileRepository.save(mp);
+        });
+    }
+
+    private void putUnifiedCheckoutDisplayFields(Map<String, Object> m, MerchantProfile mp) {
+        if (m == null || mp == null) {
+            return;
+        }
+        m.put("unifiedPayLogoMode", mp.getUnifiedPayLogoMode() != null ? mp.getUnifiedPayLogoMode() : "FOLLOW_WEB");
+        m.put("unifiedPayLogoUrl", mp.getUnifiedPayLogoUrl() != null ? mp.getUnifiedPayLogoUrl() : "");
+        m.put("unifiedPayHtmlTitle", mp.getUnifiedPayHtmlTitle() != null ? mp.getUnifiedPayHtmlTitle() : "");
+        m.put("unifiedPayShowWalletLogoYn", mp.getUnifiedPayShowWalletLogoYn() != null ? mp.getUnifiedPayShowWalletLogoYn() : "Y");
+        m.put("unifiedPayShowAmountYn", mp.getUnifiedPayShowAmountYn() != null ? mp.getUnifiedPayShowAmountYn() : "Y");
+        m.put("unifiedPayShowOrderNoYn", mp.getUnifiedPayShowOrderNoYn() != null ? mp.getUnifiedPayShowOrderNoYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowProductYn", mp.getUnifiedPayShowProductYn() != null ? mp.getUnifiedPayShowProductYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowNameYn", mp.getUnifiedPayShowNameYn() != null ? mp.getUnifiedPayShowNameYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowEmailYn", mp.getUnifiedPayShowEmailYn() != null ? mp.getUnifiedPayShowEmailYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowPhoneYn", mp.getUnifiedPayShowPhoneYn() != null ? mp.getUnifiedPayShowPhoneYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowCountryYn", mp.getUnifiedPayShowCountryYn() != null ? mp.getUnifiedPayShowCountryYn() : "FOLLOW_WEB");
+        m.put("unifiedPayShowShippingYn", mp.getUnifiedPayShowShippingYn() != null ? mp.getUnifiedPayShowShippingYn() : "FOLLOW_WEB");
+    }
+
+    /** 통합결제 카드 — 로고·노출 항목. null 인자는 미변경. */
+    @Transactional
+    public void applyMerchantUnifiedCheckoutDisplay(String compId,
+                                                    String unifiedPayLogoMode,
+                                                    String unifiedPayLogoUrl,
+                                                    String unifiedPayHtmlTitle,
+                                                    String unifiedPayShowWalletLogoYn,
+                                                    String unifiedPayShowAmountYn,
+                                                    String unifiedPayShowOrderNoYn,
+                                                    String unifiedPayShowProductYn,
+                                                    String unifiedPayShowNameYn,
+                                                    String unifiedPayShowEmailYn,
+                                                    String unifiedPayShowPhoneYn,
+                                                    String unifiedPayShowCountryYn,
+                                                    String unifiedPayShowShippingYn) {
+        if (compId == null || compId.isBlank()) {
+            return;
+        }
+        if (unifiedPayLogoMode == null && unifiedPayLogoUrl == null && unifiedPayHtmlTitle == null
+                && unifiedPayShowWalletLogoYn == null && unifiedPayShowAmountYn == null
+                && unifiedPayShowOrderNoYn == null && unifiedPayShowProductYn == null
+                && unifiedPayShowNameYn == null && unifiedPayShowEmailYn == null
+                && unifiedPayShowPhoneYn == null && unifiedPayShowCountryYn == null
+                && unifiedPayShowShippingYn == null) {
+            return;
+        }
+        orgUnitRepository.findByCode(compId.trim()).flatMap(ou -> {
+            if (ou.getOrgLevel() != OrgLevel.MERCHANT) {
+                return Optional.empty();
+            }
+            return merchantProfileRepository.findByOrgUnitId(ou.getId());
+        }).ifPresent(mp -> {
+            if (unifiedPayLogoMode != null && !unifiedPayLogoMode.isBlank()) {
+                mp.setUnifiedPayLogoMode(unifiedPayLogoMode.trim());
+            }
+            if (unifiedPayLogoUrl != null) {
+                String u = unifiedPayLogoUrl.trim();
+                if (u.length() > 500) {
+                    u = u.substring(0, 500);
+                }
+                if (!u.isEmpty() && !(u.startsWith("https://") || u.startsWith("/"))) {
+                    throw new IllegalArgumentException("통합결제 로고 URL은 HTTPS 주소여야 합니다.");
+                }
+                mp.setUnifiedPayLogoUrl(u.isEmpty() ? null : u);
+            }
+            if (unifiedPayHtmlTitle != null) {
+                String t = unifiedPayHtmlTitle.trim();
+                mp.setUnifiedPayHtmlTitle(t.isEmpty() ? null : (t.length() > 80 ? t.substring(0, 80) : t));
+            }
+            if (unifiedPayShowWalletLogoYn != null) {
+                mp.setUnifiedPayShowWalletLogoYn(unifiedPayShowWalletLogoYn);
+            }
+            if (unifiedPayShowAmountYn != null) {
+                mp.setUnifiedPayShowAmountYn(unifiedPayShowAmountYn);
+            }
+            if (unifiedPayShowOrderNoYn != null) {
+                mp.setUnifiedPayShowOrderNoYn(unifiedPayShowOrderNoYn);
+            }
+            if (unifiedPayShowProductYn != null) {
+                mp.setUnifiedPayShowProductYn(unifiedPayShowProductYn);
+            }
+            if (unifiedPayShowNameYn != null) {
+                mp.setUnifiedPayShowNameYn(unifiedPayShowNameYn);
+            }
+            if (unifiedPayShowEmailYn != null) {
+                mp.setUnifiedPayShowEmailYn(unifiedPayShowEmailYn);
+            }
+            if (unifiedPayShowPhoneYn != null) {
+                mp.setUnifiedPayShowPhoneYn(unifiedPayShowPhoneYn);
+            }
+            if (unifiedPayShowCountryYn != null) {
+                mp.setUnifiedPayShowCountryYn(unifiedPayShowCountryYn);
+            }
+            if (unifiedPayShowShippingYn != null) {
+                mp.setUnifiedPayShowShippingYn(unifiedPayShowShippingYn);
             }
             merchantProfileRepository.save(mp);
         });

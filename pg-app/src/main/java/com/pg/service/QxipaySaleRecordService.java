@@ -28,13 +28,16 @@ public class QxipaySaleRecordService {
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public QxipaySaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                    OrgUnitRepository orgUnitRepository,
-                                   @Lazy TransactionReceiptEmailService transactionReceiptEmailService) {
+                                   @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
+                                   PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -133,6 +136,8 @@ public class QxipaySaleRecordService {
             return Optional.empty();
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         String st = status != null ? status.trim().toLowerCase() : "";
         if ("succeeded".equals(st) || "paid".equals(st) || "success".equals(st)) {
             t.setStatus("10");
@@ -150,6 +155,7 @@ public class QxipaySaleRecordService {
         }
         t.setVan(PgVendor.QXIPAY);
         PgTrnsctn saved = pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.QXIPAY, saved, prevStatus, prevReason);
         try {
             transactionReceiptEmailService.scheduleIfDue(saved);
         } catch (Exception ex) {

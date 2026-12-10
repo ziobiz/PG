@@ -116,11 +116,17 @@ public class NeutralCheckoutRouteController {
             Long orgUnitId = orgUnitRepository.findByCode(mid).map(OrgUnit::getId).orElse(null);
             if (orgUnitId != null) {
                 boolean cryptoOn = cryptoCheckoutService.cryptoMeansAllowed(orgUnitId);
-                boolean cardOn = cardUrlMeansAllowed(orgUnitId);
+                boolean urlMeansOn = cardUrlMeansAllowed(orgUnitId);
+                boolean cardOn = urlMeansOn && pgBindingRouter.hasOperationalCardMeans(orgUnitId);
+                boolean walletOn = urlMeansOn && pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)
+                        && pgBindingRouter.tazapayApmSeparateFromCardCheckout(orgUnitId);
                 boolean qrOn = qrPaymentMeansService.qrMeansAllowed(orgUnitId);
-                int means = (cryptoOn ? 1 : 0) + (cardOn ? 1 : 0) + (qrOn ? 1 : 0);
+                int means = (cryptoOn ? 1 : 0) + (cardOn ? 1 : 0) + (walletOn ? 1 : 0) + (qrOn ? 1 : 0);
                 if (means >= 2) {
                     return "forward:/checkout-means.html" + q;
+                }
+                if (walletOn) {
+                    return "forward:/tazapay-pay.html" + withParam(q, "payMeans", "APM");
                 }
                 if (qrOn) {
                     return "forward:" + resolveQrPagePath(orgUnitId, q);
@@ -128,7 +134,7 @@ public class NeutralCheckoutRouteController {
                 if (cryptoOn) {
                     return "forward:/crypto-pay.html" + q;
                 }
-                if (cardOn) {
+                if (cardOn || urlMeansOn) {
                     return "forward:" + resolveCardPagePath(orgUnitId, q);
                 }
             }
@@ -157,6 +163,9 @@ public class NeutralCheckoutRouteController {
                 if (wantsQrMeans(request)) {
                     return resolveQrPagePath(orgUnitId, q);
                 }
+                if (wantsApmMeans(request) && pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)) {
+                    return "/tazapay-pay.html" + withParam(q, "payMeans", "APM");
+                }
                 return resolveCardPagePath(orgUnitId, q);
             }
         } catch (RuntimeException ignore) {
@@ -174,6 +183,9 @@ public class NeutralCheckoutRouteController {
         String opPg = pgBindingRouter.resolveOperationalPgCd(
                 orgUnitId, MerchantPgBindingRouterService.RoutingHint.standard("", ""));
         if (opPg == null || opPg.isBlank()) {
+            if (pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)) {
+                return "/tazapay-pay.html" + q;
+            }
             if (qrPaymentMeansService.qrMeansAllowed(orgUnitId)) {
                 return resolveQrPagePath(orgUnitId, q);
             }
@@ -234,10 +246,12 @@ public class NeutralCheckoutRouteController {
             return false;
         }
         String opPg = chillPayService.resolveUrlPayOperationalPgCd(orgUnitId);
-        if (opPg == null || opPg.isBlank() || PgVendor.isCryptoFamily(opPg)) {
+        if (opPg != null && PgVendor.isCryptoFamily(opPg)
+                && !pgBindingRouter.hasOperationalTazapayApmMeans(orgUnitId)
+                && !pgBindingRouter.hasOperationalCardMeans(orgUnitId)) {
             return false;
         }
-        return pgBindingRouter.hasOperationalCardMeans(orgUnitId);
+        return pgBindingRouter.hasOperationalUrlCheckoutMeans(orgUnitId);
     }
 
     /** Prefer QBANG QR page when a QBANG wallet is bound; otherwise ILK PayPay QR. */
@@ -251,6 +265,17 @@ public class NeutralCheckoutRouteController {
             }
         }
         return "/ilk-pay.html" + withMeans;
+    }
+
+    private boolean wantsApmMeans(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String means = nz(request.getParameter("payMeans"));
+        if (means.isEmpty()) {
+            means = nz(request.getParameter("means"));
+        }
+        return "APM".equalsIgnoreCase(means) || "WALLET".equalsIgnoreCase(means);
     }
 
     private boolean wantsQrMeans(HttpServletRequest request) {
@@ -293,6 +318,10 @@ public class NeutralCheckoutRouteController {
         String[] passKeys = {
                 "session", "entry", "lang", "langCode", "payMeans", "means",
                 "orderNo", "OrderNo", "amount", "currency",
+                "productName", "item", "product",
+                "email", "payEmailAddress", "buyerName", "payFirstname", "payLastname",
+                "phone", "payPhone", "buyerPhone", "country", "buyerCountry",
+                "shipping", "shippingAddress", "buyerAddress",
                 "preview", "uiPreview",
                 "done", "omspay", "omspayReturn", "payso", "paysoReturn", "ksnetReturn", "outcome", "status", "icopay_status"
         };

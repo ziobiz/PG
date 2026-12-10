@@ -39,17 +39,20 @@ public class PaysoSaleRecordService {
     private final TransactionReceiptEmailService transactionReceiptEmailService;
     private final PaysoNotiMirrorService paysoNotiMirrorService;
     private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
+    private final PayCardFailCooldownService payCardFailCooldownService;
 
     public PaysoSaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                    OrgUnitRepository orgUnitRepository,
                                    @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
                                    @Lazy PaysoNotiMirrorService paysoNotiMirrorService,
-                                   HqLedgerSysSettingsService hqLedgerSysSettingsService) {
+                                   HqLedgerSysSettingsService hqLedgerSysSettingsService,
+                                   PayCardFailCooldownService payCardFailCooldownService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
         this.paysoNotiMirrorService = paysoNotiMirrorService;
         this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
+        this.payCardFailCooldownService = payCardFailCooldownService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -281,6 +284,8 @@ public class PaysoSaleRecordService {
             txn.get().setVan(PgVendor.PAYSO);
         }
         PgTrnsctn t = txn.get();
+        String prevStatus = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         String stNow = t.getStatus() != null ? t.getStatus().trim() : "";
         if ("10".equals(stNow) || "00".equals(stNow)) {
             /* 이미 승인이어도 orderDateTime 이 있으면 paid_at(JVM +2h 오저장) 정정 */
@@ -389,6 +394,7 @@ public class PaysoSaleRecordService {
             }
         }
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.PAYSO, t, prevStatus, prevReason);
         hookReceiptEmail(t);
         return Optional.of(t);
     }
@@ -461,6 +467,7 @@ public class PaysoSaleRecordService {
             }
         }
         String prev = t.getStatus();
+        String prevReason = t.getOutcomeReasonCode();
         t.setStatus("99");
         t.setPaidAt(null);
         t.setMwOutboundLastSentStatus(null);
@@ -475,6 +482,7 @@ public class PaysoSaleRecordService {
                 code,
                 com.pg.util.TxnOutcomeReasonApplier.SOURCE_ICOPAY);
         pgTrnsctnRepository.save(t);
+        payCardFailCooldownService.applyFromTxn(PgVendor.PAYSO, t, prev, prevReason);
         hookReceiptEmail(t);
         /* 페이소 미통보(카드 미입력·3DS 전 이탈 등)여도 ICOPAY 실패 확정은 가맹 수신통보 필수 */
         scheduleIcopayOriginFailNotify(t, code);

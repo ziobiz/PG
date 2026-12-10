@@ -8,6 +8,17 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="/css/pay-inline.css?v=40" rel="stylesheet" />
   <link href="/css/icopay-crypto.css?v=19" rel="stylesheet" />
+  <style>
+    .ic-means-fields { margin-top: 14px; display: grid; gap: 8px; }
+    .ic-means-fields label { display: block; font-size: 12px; color: #445; margin-bottom: 2px; }
+    .ic-means-fields input, .ic-means-fields textarea {
+      width: 100%; border: 1px solid #d8dde6; border-radius: 8px; padding: 6px 8px; font-size: 13px;
+    }
+    .ic-means-amount { font-size: 15px; font-weight: 700; margin: 8px 0 4px; }
+    .ic-means-wallet-logos { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }
+    .ic-means-wallet-logos .pm-logo { height: 16px; width: auto; max-width: 72px; display: block; }
+    .ic-crypto-tile[data-code="WALLET"] { grid-column: 1 / -1; }
+  </style>
 </head>
 <body class="pay-inline-body ic-means-page">
   <div class="pay-shell">
@@ -20,6 +31,8 @@
         </div>
       </div>
       <div class="pay-lang" id="langBar" role="group" aria-label="Language"></div>
+      <div class="ic-means-amount" id="meansAmount" hidden></div>
+      <div class="ic-means-fields" id="meansFields"></div>
       <div class="ic-crypto-section">
         <div class="ic-crypto-grid ic-crypto-means" id="meansGrid"></div>
       </div>
@@ -29,44 +42,90 @@
     </div>
   </div>
   <script src="/js/icopay-crypto-wallets.js"></script>
+  <script src="/js/icopay-pay-method-logos.js?v=2"></script>
   <script src="/js/icopay-checkout-header.js?v=7"></script>
   <script>
 (function () {
   var T = {
     KO: {
       card: '카드',
+      wallet: '간편결제',
       crypto: '암호화폐',
       qr: 'QR',
+      amount: '금액',
+      orderNo: '주문번호',
+      product: '상품명',
+      name: '성명',
+      email: '이메일',
+      phone: '전화번호',
+      country: '국가코드',
+      shipping: '배송주소',
       err: '결제 수단을 선택할 수 없습니다.',
-      notice: '주의: 선택한 수단으로 결제가 진행됩니다. 카드, QR, 암호화폐는 별도 결제창에서 처리되며, 결제 완료 전까지 창을 닫지 마세요.'
+      notice: '주의: 선택한 수단으로 결제가 진행됩니다. 카드, 간편결제, QR, 암호화폐는 별도 결제창에서 처리되며, 결제 완료 전까지 창을 닫지 마세요.'
     },
     EN: {
       card: 'Card',
+      wallet: 'Wallet',
       crypto: 'Crypto',
       qr: 'QR',
+      amount: 'Amount',
+      orderNo: 'Order number',
+      product: 'Product',
+      name: 'Name',
+      email: 'Email',
+      phone: 'Phone',
+      country: 'Country code',
+      shipping: 'Shipping address',
       err: 'Payment method is not available.',
-      notice: 'Note: Payment continues with the method you select. Card, QR, and crypto open separate checkout pages. Do not close the window until payment is complete.'
+      notice: 'Note: Payment continues with the method you select. Card, wallet, QR, and crypto open separate checkout pages. Do not close the window until payment is complete.'
     },
     JP: {
       card: 'カード',
+      wallet: 'ウォレット',
       crypto: '暗号資産',
       qr: 'QR',
+      amount: '金額',
+      orderNo: '注文番号',
+      product: '商品名',
+      name: '氏名',
+      email: 'メール',
+      phone: '電話番号',
+      country: '国コード',
+      shipping: '配送先住所',
       err: 'お支払い方法を選べません。',
-      notice: '注意: 選択した方法で決済が続きます。カード、QR、暗号資産は別画面です。完了まで閉じないでください。'
+      notice: '注意: 選択した方法で決済が続きます。カード、ウォレット、QR、暗号資産は別画面です。完了まで閉じないでください。'
     },
     CH: {
       card: '银行卡',
+      wallet: '钱包支付',
       crypto: '加密货币',
       qr: 'QR',
+      amount: '金额',
+      orderNo: '订单号',
+      product: '商品名称',
+      name: '姓名',
+      email: '电子邮箱',
+      phone: '电话号码',
+      country: '国家代码',
+      shipping: '收货地址',
       err: '无法选择支付方式。',
-      notice: '注意：将按所选方式继续支付。银行卡、QR 与加密货币为不同页面。完成前请勿关闭窗口。'
+      notice: '注意：将按所选方式继续支付。银行卡、钱包、QR 与加密货币为不同页面。完成前请勿关闭窗口。'
     },
     TH: {
       card: 'บัตร',
+      wallet: 'วอลเล็ต',
       crypto: 'คริปโต',
       qr: 'QR',
+      amount: 'จำนวนเงิน',
+      orderNo: 'หมายเลขคำสั่งซื้อ',
+      product: 'ชื่อสินค้า',
+      name: 'ชื่อ',
+      email: 'อีเมล',
+      phone: 'โทรศัพท์',
+      country: 'รหัสประเทศ',
+      shipping: 'ที่อยู่จัดส่ง',
       err: 'เลือกวิธีชำระไม่ได้',
-      notice: 'หมายเหตุ: จะชำระตามวิธีที่เลือก บัตร QR และคริปโตเปิดหน้าต่างคนละหน้า อย่าปิดจนกว่าจะชำระเสร็จ'
+      notice: 'หมายเหตุ: จะชำระตามวิธีที่เลือก บัตร วอลเล็ต QR และคริปโตเปิดหน้าต่างคนละหน้า อย่าปิดจนกว่าจะชำระเสร็จ'
     }
   };
 
@@ -150,12 +209,93 @@
     history.replaceState(null, '', u.toString());
     applyTexts();
     if (H) H.paintLangBar(null, lang, setLang);
+    paintFields();
     paintMeans();
   }
 
   /* 서버 context 로드 전엔 빈 그리드 — 카드/QR/크립토를 임의로 켜지 않음 */
-  var meansFlags = { card: false, crypto: false, qr: false };
+  var meansFlags = { card: false, wallet: false, crypto: false, qr: false };
   var meansReady = false;
+
+  function fieldValue(id) {
+    var el = document.getElementById(id);
+    return el ? String(el.value || '').trim() : '';
+  }
+
+  function shown(flag) {
+    return String((headerCtx && headerCtx[flag]) || 'N').toUpperCase() === 'Y';
+  }
+
+  function queryFirst(keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var v = q.get(keys[i]);
+      if (v != null && String(v).trim() !== '') return String(v).trim();
+    }
+    return '';
+  }
+
+  function paintFields() {
+    var box = document.getElementById('meansFields');
+    var amtEl = document.getElementById('meansAmount');
+    if (!box) return;
+    var amount = fieldValue('meansAmountInput') || queryFirst(['amount']);
+    var orderNo = fieldValue('meansOrderNo') || queryFirst(['orderNo', 'OrderNo']);
+    var product = fieldValue('meansProduct') || queryFirst(['productName', 'item', 'product'])
+      || String((headerCtx && headerCtx.defaultProductName) || '');
+    var name = fieldValue('meansName') || queryFirst(['buyerName', 'name']);
+    var email = fieldValue('meansEmail') || queryFirst(['email', 'payEmailAddress']);
+    var phone = fieldValue('meansPhone') || queryFirst(['phone', 'payPhone', 'buyerPhone']);
+    var country = fieldValue('meansCountry') || queryFirst(['country', 'buyerCountry']);
+    var shipping = fieldValue('meansShipping') || queryFirst(['shipping', 'shippingAddress', 'buyerAddress']);
+    var currency = queryFirst(['currency']) || String((headerCtx && (headerCtx.displayCurrency || headerCtx.checkoutCurrencyCode)) || '');
+    if (amtEl) {
+      if (shown('unifiedShowAmountYn')) {
+        amtEl.hidden = false;
+        amtEl.innerHTML = '';
+        var lab = document.createElement('label');
+        lab.setAttribute('for', 'meansAmountInput');
+        lab.textContent = pack.amount + (currency ? ' (' + currency + ')' : '');
+        var inp = document.createElement('input');
+        inp.id = 'meansAmountInput';
+        inp.type = 'text';
+        inp.inputMode = 'decimal';
+        inp.value = amount;
+        amtEl.appendChild(lab);
+        amtEl.appendChild(inp);
+        amtEl.className = 'ic-means-fields';
+      } else {
+        amtEl.hidden = true;
+        amtEl.textContent = '';
+      }
+    }
+    var rows = [];
+    if (shown('unifiedShowOrderNoYn')) rows.push(['meansOrderNo', pack.orderNo, orderNo, 'text']);
+    if (shown('unifiedShowProductYn')) rows.push(['meansProduct', pack.product, product, 'text']);
+    if (shown('unifiedShowNameYn')) rows.push(['meansName', pack.name, name, 'text']);
+    if (shown('unifiedShowEmailYn')) rows.push(['meansEmail', pack.email, email, 'email']);
+    if (shown('unifiedShowPhoneYn')) rows.push(['meansPhone', pack.phone, phone, 'tel']);
+    if (shown('unifiedShowCountryYn')) rows.push(['meansCountry', pack.country, country, 'text']);
+    if (shown('unifiedShowShippingYn')) rows.push(['meansShipping', pack.shipping, shipping, 'text']);
+    box.innerHTML = '';
+    rows.forEach(function (row) {
+      var wrap = document.createElement('div');
+      var lab = document.createElement('label');
+      lab.setAttribute('for', row[0]);
+      lab.textContent = row[1];
+      var inp = document.createElement('input');
+      inp.id = row[0];
+      inp.type = row[3];
+      inp.value = row[2] || '';
+      if (row[0] === 'meansCountry') inp.maxLength = 2;
+      wrap.appendChild(lab);
+      wrap.appendChild(inp);
+      box.appendChild(wrap);
+    });
+  }
+
+  function appendIf(params, key, value) {
+    if (value) params.set(key, value);
+  }
 
   function go(means) {
     if (!compId) {
@@ -168,13 +308,40 @@
     if (means === 'CRYPTO') path = '/checkout-crypto/' + encodeURIComponent(compId);
     else if (means === 'QR') path = '/checkout-qr/' + encodeURIComponent(compId);
     else path = '/checkout/' + encodeURIComponent(compId);
-    location.href = path + '?lang=' + encodeURIComponent(lang);
+    var params = new URLSearchParams();
+    q.forEach(function (value, key) {
+      if (key !== 'lang' && key !== 'payMeans' && key !== 'means') params.set(key, value);
+    });
+    params.set('lang', lang);
+    if (means === 'WALLET') params.set('payMeans', 'APM');
+    if (means === 'CARD' && meansFlags.wallet) params.set('payMeans', 'CARD');
+    var amount = shown('unifiedShowAmountYn') ? fieldValue('meansAmountInput') : queryFirst(['amount']);
+    appendIf(params, 'amount', amount || queryFirst(['amount']));
+    if (shown('unifiedShowOrderNoYn')) appendIf(params, 'orderNo', fieldValue('meansOrderNo'));
+    if (shown('unifiedShowProductYn')) {
+      var product = fieldValue('meansProduct');
+      appendIf(params, 'productName', product);
+      appendIf(params, 'item', product);
+    }
+    if (shown('unifiedShowNameYn')) appendIf(params, 'buyerName', fieldValue('meansName'));
+    if (shown('unifiedShowEmailYn')) {
+      var email = fieldValue('meansEmail');
+      appendIf(params, 'email', email);
+      appendIf(params, 'payEmailAddress', email);
+    }
+    if (shown('unifiedShowPhoneYn')) appendIf(params, 'phone', fieldValue('meansPhone'));
+    if (shown('unifiedShowCountryYn')) appendIf(params, 'country', fieldValue('meansCountry'));
+    if (shown('unifiedShowShippingYn')) appendIf(params, 'shippingAddress', fieldValue('meansShipping'));
+    location.href = path + '?' + params.toString();
   }
 
   function paintMeans() {
     var items = [];
     if (meansFlags.card) {
       items.push({ code: 'CARD', name: pack.card, pastelBg: '#EEF2FF', pastelFg: '#3730A3', accent: '#0d6efd', iconKey: 'card' });
+    }
+    if (meansFlags.wallet) {
+      items.push({ code: 'WALLET', name: pack.wallet || 'Wallet', pastelBg: '#FDF2F8', pastelFg: '#9D174D', accent: '#db2777', iconKey: 'card' });
     }
     if (meansFlags.qr) {
       items.push({ code: 'QR', name: pack.qr, pastelBg: '#FFF7ED', pastelFg: '#9A3412', accent: '#ea580c', iconKey: 'qr' });
@@ -198,10 +365,34 @@
     }
     if (window.ICOPAY_CRYPTO_UI && ICOPAY_CRYPTO_UI.renderGrid) {
       ICOPAY_CRYPTO_UI.renderGrid(grid, items, go);
+      paintWalletLogos(grid);
     } else if (meansReady && err0) {
       err0.hidden = false;
       err0.textContent = pack.err;
     }
+  }
+
+  function walletLogoKey(raw) {
+    var k = String(raw || '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (k.indexOf('KAKAO') === 0) return 'KAKAOPAY';
+    if (k.indexOf('NAVER') === 0) return 'NAVERPAY';
+    if (k.indexOf('PAYCO') === 0) return 'PAYCO';
+    if (k.indexOf('SAMSUNG') === 0) return 'SAMSUNGPAY';
+    return k;
+  }
+
+  function paintWalletLogos(grid) {
+    if (!grid || !shown('unifiedShowWalletLogoYn') || !window.ICOPAY_PAY_METHOD_UI) return;
+    var tile = grid.querySelector('.ic-crypto-tile[data-code="WALLET"]');
+    if (!tile) return;
+    var keys = (headerCtx && headerCtx.walletMethodKeys) || [];
+    if (!keys.length) return;
+    var box = document.createElement('span');
+    box.className = 'ic-means-wallet-logos';
+    keys.forEach(function (key) {
+      box.insertAdjacentHTML('beforeend', ICOPAY_PAY_METHOD_UI.logosFor(walletLogoKey(key)) || '');
+    });
+    tile.appendChild(box);
   }
 
   applyTexts();
@@ -225,10 +416,12 @@
         }
         headerCtx = body.data;
         meansFlags.card = headerCtx.cardMeans === true;
+        meansFlags.wallet = headerCtx.walletMeans === true;
         meansFlags.crypto = headerCtx.cryptoEnabled === true;
         meansFlags.qr = headerCtx.qrMeans === true
           || (Array.isArray(headerCtx.qrWallets) && headerCtx.qrWallets.length > 0);
         applyMeansCopy();
+        paintFields();
         paintMeans();
         if (H) {
           H.applyLogo(headerCtx);

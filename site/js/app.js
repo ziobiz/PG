@@ -2636,11 +2636,27 @@
     var cryptoCard = form.querySelector('#merchantCryptoCard');
     if (cryptoCard && !pgIsCompFormCardHiddenForSave(cryptoCard)) {
       ['cryptoPaymentHeaderLogoMode', 'cryptoPaymentHeaderLogoUrl', 'cryptoPaymentHeaderHtmlTitle',
-        'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText',
-        'unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText',
-        'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText',
-        'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText'].forEach(function (n) {
+        'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText'].forEach(function (n) {
         var el = cryptoCard.querySelector('[name="' + n + '"]');
+        if (el && el.disabled) {
+          el.disabled = false;
+          fd[n] = el.value;
+          el.disabled = true;
+        } else if (el && el.name) {
+          fd[n] = el.value;
+        }
+      });
+    }
+    var unifiedCard = form.querySelector('#merchantUnifiedPaymentCard');
+    if (unifiedCard && !pgIsCompFormCardHiddenForSave(unifiedCard)) {
+      ['unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText',
+        'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText',
+        'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText',
+        'unifiedPayLogoMode', 'unifiedPayLogoUrl', 'unifiedPayHtmlTitle',
+        'unifiedPayShowWalletLogoYn', 'unifiedPayShowAmountYn', 'unifiedPayShowOrderNoYn',
+        'unifiedPayShowProductYn', 'unifiedPayShowNameYn', 'unifiedPayShowEmailYn',
+        'unifiedPayShowPhoneYn', 'unifiedPayShowCountryYn', 'unifiedPayShowShippingYn'].forEach(function (n) {
+        var el = unifiedCard.querySelector('[name="' + n + '"]');
         if (el && el.disabled) {
           el.disabled = false;
           fd[n] = el.value;
@@ -6017,6 +6033,43 @@
     applyOpsIcRegPanBrandUi(pane);
   }
 
+  function opsIcPgFamilyKey(code) {
+    var u = String(code || '').trim().toUpperCase();
+    if (!u) return '';
+    if (u.indexOf('KSNET') === 0 || u.indexOf('KSPAY') === 0) return 'KSNET';
+    if (u.indexOf('ELEMENTPAY') === 0 || u.indexOf('ELEMENT') === 0) return 'ELEMENTPAY';
+    if (u.indexOf('JPAY') === 0) return 'JPAY';
+    if (u.indexOf('CHILLPAY') === 0 || u.indexOf('CHILL') === 0) return 'CHILLPAY';
+    if (u.indexOf('EXIMBAY') === 0) return 'EXIMBAY';
+    if (u.indexOf('ILK') === 0) return 'ILK';
+    if (u.indexOf('PAYSO') === 0 || u.indexOf('PAYSOLUTIONS') === 0) return 'PAYSO';
+    if (u.indexOf('OMSPAY') === 0 || u.indexOf('WAYLAR') === 0) return 'OMSPAY';
+    if (u.indexOf('QBANG') === 0 || u.indexOf('QBANK') === 0 || u.indexOf('QRBANK') === 0) return 'QBANG';
+    if (u.indexOf('QXIPAY') === 0 || u.indexOf('QXPAY') === 0) return 'QXIPAY';
+    if (u.indexOf('TAZAPAY') === 0) return 'TAZAPAY';
+    if (u === 'OX' || u.indexOf('OX ') === 0 || u.indexOf('OXPAY') === 0 || u.indexOf('OX_') === 0) return 'OX';
+    var sp = u.indexOf(' ');
+    return sp > 0 ? u.substring(0, sp) : u;
+  }
+
+  function opsIcPgVendorDisplay(code) {
+    var raw = String(code || '').trim();
+    if (!raw) return pgAdminUiT('전체 PG');
+    var list = window._pgOpsIcAgencyList || [];
+    var up = raw.toUpperCase();
+    var fam = opsIcPgFamilyKey(up);
+    var familyHit = null;
+    for (var i = 0; i < list.length; i++) {
+      var cd = String(list[i] && list[i].pgCd != null ? list[i].pgCd : '').trim();
+      if (!cd) continue;
+      if (cd.toUpperCase() === up) return opsIcPgVendorOptionLabel(list[i]);
+      if (!familyHit && fam && opsIcPgFamilyKey(cd) === fam) familyHit = list[i];
+      if (fam && cd.toUpperCase() === fam) familyHit = list[i];
+    }
+    if (familyHit) return opsIcPgVendorOptionLabel(familyHit);
+    return raw;
+  }
+
   function opsIcPgVendorOptionLabel(row) {
     var cd = String(row && row.pgCd != null ? row.pgCd : '').trim();
     var nm = String(row && row.pgNm != null ? row.pgNm : '').trim();
@@ -6095,17 +6148,22 @@
       searchKeyword: '',
       searchFromDate: '',
       searchToDate: '',
-      searchOrderDir: 'DESC'
+      searchOrderDir: 'DESC',
+      searchPgCd: ''
     };
     if (!pane) return out;
     var form = pane.querySelector('#screenSearchForm') || pane.querySelector('form');
     if (!form) return out;
-    ['searchActiveYn', 'searchKeyword', 'searchFromDate', 'searchToDate'].forEach(function (n) {
+    ['searchActiveYn', 'searchKeyword', 'searchFromDate', 'searchToDate', 'searchPgCd'].forEach(function (n) {
       var el = form.querySelector('[name="' + n + '"]') || pane.querySelector('#' + n);
       if (el && el.value) out[n] = String(el.value).trim();
     });
     var dirEl = form.querySelector('[name="searchOrderDir"]') || pane.querySelector('input.screen-list-sort-dir-hidden[name="searchOrderDir"]');
     if (dirEl && dirEl.value) out.searchOrderDir = String(dirEl.value).trim().toUpperCase();
+    if (!out.searchPgCd) {
+      var regPg = pane.querySelector('#opsIcRegPg');
+      if (regPg && regPg.value) out.searchPgCd = String(regPg.value).trim();
+    }
     return out;
   }
 
@@ -6257,7 +6315,8 @@
           searchActiveYn: filter.searchActiveYn,
           searchKeyword: filter.searchKeyword,
           searchFromDate: filter.searchFromDate,
-          searchToDate: filter.searchToDate
+          searchToDate: filter.searchToDate,
+          searchPgCd: filter.searchPgCd
         };
         if (mode === 'SELECTED') body.ids = (ctx.ids || []).slice();
         window.PG_API.opsInactiveCardReleaseBulk(body)
@@ -7745,6 +7804,7 @@
     if (pane._inactiveCardBound) {
       fillOpsIcPgVendorSelect(pane.querySelector('#opsIcRegPg'));
       fillOpsIcPgVendorSelect(document.getElementById('opsIcEditPg'));
+      fillOpsIcPgVendorSelect(pane.querySelector('select[name="searchPgCd"]'));
       return;
     }
     pane._inactiveCardBound = true;
@@ -7767,6 +7827,27 @@
     applyOpsInactiveCardWriteUi(pane, canWriteOpsInactiveCard());
     fillOpsIcPgVendorSelect(pane.querySelector('#opsIcRegPg'), '');
     fillOpsIcPgVendorSelect(document.getElementById('opsIcEditPg'), '');
+    fillOpsIcPgVendorSelect(pane.querySelector('select[name="searchPgCd"]'), '').then(function () {
+      if (pane._lastGridList && pane._lastGridList.length && typeof doSearchFn === 'function') {
+        doSearchFn(pane, tabId, parseInt(pane.getAttribute('data-last-page') || '1', 10) || 1);
+      }
+    });
+    var regPgSel = pane.querySelector('#opsIcRegPg');
+    if (regPgSel && !regPgSel._opsIcSearchPgSync) {
+      regPgSel._opsIcSearchPgSync = true;
+      regPgSel.addEventListener('change', function () {
+        var searchSel = pane.querySelector('select[name="searchPgCd"]');
+        if (searchSel) searchSel.value = String(regPgSel.value || '');
+        if (typeof doSearchFn === 'function') doSearchFn(pane, tabId, 1);
+      });
+    }
+    var searchPgSel = pane.querySelector('select[name="searchPgCd"]');
+    if (searchPgSel && !searchPgSel._opsIcSearchPgBound) {
+      searchPgSel._opsIcSearchPgBound = true;
+      searchPgSel.addEventListener('change', function () {
+        if (typeof doSearchFn === 'function') doSearchFn(pane, tabId, 1);
+      });
+    }
     if (window.PG_API && typeof window.PG_API.opsInactiveCardAccess === 'function') {
       window.PG_API.opsInactiveCardAccess().then(function (meta) {
         if (meta && meta.allowed === false) {
@@ -8648,7 +8729,7 @@
       '<option value="U">U (UNION)</option>' +
       '<option value="A">A (AMX)</option>' +
       '<option value="D">D (DINERS)</option>' +
-      '<option value="NONE" data-pg-ui-t="카드 없음">카드 없음</option>';
+      '<option value="NONE" data-pg-ui-t="사용안함">사용안함</option>';
   }
 
   function pgQrWalletScopeOptionsHtml() {
@@ -8657,18 +8738,92 @@
       '<option value="QBANG">QBANG</option>';
   }
 
-  /** tp(Tazapay) 가맹 수단 스코프 — 빈값=본사따름. APM=카드제외 간편결제. 복수는 CSV. */
+  /** 가맹 APM 스코프. 빈값=본사설정 따름. 카드 사용은 카드브랜드가 정한다. */
   function pgTazapayMethodScopeOptionsHtml() {
-    return '<option value="" data-pg-ui-t="본사설정 따름">본사설정 따름</option>' +
-      '<option value="CARD" data-pg-ui-t="신용카드만">신용카드만</option>' +
-      '<option value="APM" data-pg-ui-t="간편결제만(카드제외)">간편결제만(카드제외)</option>' +
-      '<option value="KAKAOPAY" data-pg-ui-t="카카오페이">카카오페이</option>' +
-      '<option value="NAVERPAY" data-pg-ui-t="네이버페이">네이버페이</option>' +
-      '<option value="PAYCO" data-pg-ui-t="페이코">페이코</option>' +
-      '<option value="SAMSUNGPAY" data-pg-ui-t="삼성페이">삼성페이</option>' +
-      '<option value="KAKAOPAY,NAVERPAY" data-pg-ui-t="카카오+네이버">카카오+네이버</option>' +
-      '<option value="CARD,KAKAOPAY" data-pg-ui-t="카드+카카오">카드+카카오</option>' +
-      '<option value="CARD,KAKAOPAY,NAVERPAY,PAYCO,SAMSUNGPAY" data-pg-ui-t="카드+간편전체">카드+간편전체</option>';
+    var opts = [
+      ['', '본사설정 따름'],
+      ['ALL', 'ALL - 모두 사용'],
+      ['KNP', 'KNP - 삼성페이 제외 모두 사용'],
+      ['KNS', 'KNS - 페이코 제외 모두 사용'],
+      ['NPS', 'NPS - 카카오 제외 모두 사용'],
+      ['KN', 'KN - 카카오와 네이버만 사용'],
+      ['KS', 'KS - 카카오와 삼성만 사용'],
+      ['NS', 'NS - 네이버와 삼성만 사용'],
+      ['KP', 'KP - 카카오와 페이코만 사용'],
+      ['PS', 'PS - 페이코와 삼성만 사용'],
+      ['NP', 'NP - 네이버와 페이코만 사용'],
+      ['K', 'K - 카카오만 사용'],
+      ['N', 'N - 네이버만 사용'],
+      ['P', 'P - 페이코만 사용'],
+      ['S', 'S - 삼성만 사용'],
+      ['NONE', '사용안함']
+    ];
+    return opts.map(function (o) {
+      return '<option value="' + o[0] + '" data-pg-ui-t="' + o[1] + '">' + o[1] + '</option>';
+    }).join('');
+  }
+
+  function pgTazapayMethodScopeCellHtml() {
+    return '<select class="form-control form-control-sm" data-field="tazapayMethodScope" style="min-width:168px">' +
+      pgTazapayMethodScopeOptionsHtml() + '</select>';
+  }
+
+  function pgTzScopeSelectValue(raw) {
+    var tz = String(raw || '').trim().toUpperCase();
+    if (!tz || tz === 'FOLLOW_HQ' || tz === 'FOLLOWHQ') return '';
+    if (tz === 'NONE' || tz === 'CARD' || tz === 'OFF' || tz === 'UNUSED') return 'NONE';
+    if (tz === 'ALL' || tz === 'APM' || tz === 'APMONLY' || tz === 'WALLET' || tz === 'KNPS') return 'ALL';
+    var letters = '';
+    if (/^[KNPS]+$/.test(tz) && tz.length <= 4) {
+      letters = tz;
+    } else {
+      var set = {};
+      tz.split(/[,;\s]+/).forEach(function (p) {
+        var k = String(p || '').replace(/[^A-Z]/g, '');
+        if (k === 'KAKAO' || k === 'KAKAOPAY' || k === 'KAKAOPAYKRW') set.K = true;
+        if (k === 'NAVER' || k === 'NAVERPAY' || k === 'NAVERPAYKRW') set.N = true;
+        if (k === 'PAYCO' || k === 'PAYCOKRW') set.P = true;
+        if (k === 'SAMSUNG' || k === 'SAMSUNGPAY' || k === 'SSPAY') set.S = true;
+      });
+      letters = (set.K ? 'K' : '') + (set.N ? 'N' : '') + (set.P ? 'P' : '') + (set.S ? 'S' : '');
+    }
+    var canon = (letters.indexOf('K') >= 0 ? 'K' : '') + (letters.indexOf('N') >= 0 ? 'N' : '') +
+      (letters.indexOf('P') >= 0 ? 'P' : '') + (letters.indexOf('S') >= 0 ? 'S' : '');
+    if (!canon) return 'NONE';
+    if (canon === 'KNPS') return 'ALL';
+    return canon;
+  }
+
+  function pgTzScopeApplyValue(tr, raw) {
+    if (!tr) return;
+    var el = tr.querySelector('[data-field="tazapayMethodScope"]');
+    if (!el) return;
+    var val = pgTzScopeSelectValue(raw);
+    var has = false;
+    if (el.options) {
+      for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value === val) { has = true; break; }
+      }
+      if (!has && val) {
+        var opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        el.appendChild(opt);
+      }
+    }
+    el.value = val;
+  }
+
+  function pgTzScopeCollect(tr) {
+    if (!tr) return '';
+    var el = tr.querySelector('[data-field="tazapayMethodScope"]');
+    if (!el) return '';
+    return el.value || '';
+  }
+
+  function pgTzScopeBind(tr) {
+    if (!tr) return;
+    tr._pgTzScopeBound = true;
   }
 
   function pgIsTazapayFamilyPgCd(pgCd) {
@@ -8751,9 +8906,20 @@
   }
   window.pgMerchantQrUseEffectiveOn = pgMerchantQrUseEffectiveOn;
 
-  /** 가맹 바인딩·크립토사용·QR사용으로 카드/QR/크립토 수단 활성 여부 (운영 WEB 행 기준, 복수 운영 허용) */
+  /** 카드브랜드 사용안함이어도 APM이 켜진 운영 행이면 결제 URL 수단으로 봅니다. */
+  function pgBindingRowHasTazapayApm(tr) {
+    if (!tr || !tr.querySelector) return false;
+    var pgSel = tr.querySelector('[data-field="pgCd"]');
+    var cd = pgSel && pgSel.value ? String(pgSel.value).trim() : '';
+    if (!pgIsTazapayFamilyPgCd(cd)) return false;
+    var tzEl = tr.querySelector('[data-field="tazapayMethodScope"]');
+    var tz = tzEl ? String(tzEl.value || '').trim().toUpperCase() : '';
+    return tz !== 'NONE';
+  }
+
+  /** 가맹 바인딩·크립토사용·QR사용으로 카드/간편결제/QR/크립토 수단 활성 여부 (운영 WEB 행 기준, 복수 운영 허용) */
   function pgMerchantMeansFlagsFromPane(pane) {
-    var flags = { card: false, qr: false, crypto: false, qrWallets: [] };
+    var flags = { card: false, cardBrand: false, wallet: false, nonTazapayCard: false, qr: false, crypto: false, qrWallets: [] };
     if (!pane || !pane.querySelector) return flags;
     var cryptoUseEl = pane.querySelector('#compCryptoUseYn') || pane.querySelector('[name="cryptoUseYn"]');
     flags.crypto = !!(cryptoUseEl && String(cryptoUseEl.value || '').toUpperCase() === 'Y');
@@ -8768,9 +8934,17 @@
       var pmEl = tr.querySelector('[data-field="payMethod"]');
       var pm = pmEl ? String(pmEl.value || '').trim().toUpperCase() : '';
       if (pm && pm !== 'WEB') return;
+      var pgSel = tr.querySelector('[data-field="pgCd"]');
+      var pgCd = pgSel && pgSel.value ? String(pgSel.value).trim() : '';
       var brandEl = tr.querySelector('[data-field="cardBrandScope"]');
       var brand = brandEl ? String(brandEl.value || '').trim().toUpperCase() : '';
-      if (brand && brand !== 'NONE' && brand !== '-') flags.card = true;
+      if (brand && brand !== 'NONE' && brand !== '-') {
+        flags.card = true;
+        flags.cardBrand = true;
+        if (!pgIsTazapayFamilyPgCd(pgCd)) flags.nonTazapayCard = true;
+      }
+      if (pgBindingRowHasTazapayApm(tr)) flags.wallet = true;
+      if (!flags.card && pgBindingRowHasTazapayApm(tr)) flags.card = true;
       var qrEl = tr.querySelector('[data-field="qrWalletScope"]');
       var qr = qrEl ? String(qrEl.value || '').trim().toUpperCase() : '';
       if (qr && qr !== 'NONE') {
@@ -8787,6 +8961,7 @@
     if (flags.qr && !pgMerchantQrUseEffectiveOn(pane)) {
       flags.qr = false;
     }
+    flags.walletSeparate = !!flags.wallet && (!flags.cardBrand || !!flags.nonTazapayCard);
     return flags;
   }
   window.pgMerchantMeansFlagsFromPane = pgMerchantMeansFlagsFromPane;
@@ -8818,6 +8993,8 @@
     pane.querySelectorAll('#merchantCheckoutMeansBadges [data-means]').forEach(function (badge) {
       var key = badge.getAttribute('data-means');
       var on = !!(means[key]);
+      if (key === 'card') on = !!means.cardBrand;
+      if (key === 'wallet') on = !!means.walletSeparate;
       badge.classList.toggle('text-bg-primary', on);
       badge.classList.toggle('text-bg-secondary', !on);
       badge.classList.toggle('opacity-50', !on);
@@ -9144,8 +9321,10 @@
     var cryptoUseOn = !!means.crypto;
     var qrUseOn = !!means.qr;
     var cardUseOn = webUseOn && !!means.card;
-    var meansCount = (cardUseOn ? 1 : 0) + (qrUseOn && webUseOn ? 1 : 0) + (cryptoUseOn ? 1 : 0);
-    /* QR-only / crypto-only 도 통합 없이 전용 URL. 2수단 이상이면 /checkout-all */
+    var cardBrandOn = webUseOn && !!means.cardBrand;
+    var walletSeparateOn = webUseOn && !!means.walletSeparate;
+    var meansCount = (cardBrandOn ? 1 : 0) + (walletSeparateOn ? 1 : 0) + (qrUseOn && webUseOn ? 1 : 0) + (cryptoUseOn ? 1 : 0);
+    /* QR-only / crypto-only / 간편결제만 은 통합 없이 전용 URL. 2수단 이상이면 /checkout-all */
     var unifiedOn = meansCount >= 2;
 
     function setLockedUrl(el, copy, lockedPh, lockedAttr) {
@@ -9195,7 +9374,7 @@
         setActiveUrl(paymentUrlEl, copyBtn, base + cardPath + encodeURIComponent(cid), '_pgPaymentUrlPlaceholderKey');
       } else {
         setLockedUrl(paymentUrlEl, copyBtn,
-          webUseOn ? '카드브랜드가 있는 결제대행사 행이 필요합니다' : '웹결제 사용을 켜 주세요',
+          webUseOn ? '카드브랜드 또는 APM이 있는 결제대행사 행이 필요합니다' : '웹결제 사용을 켜 주세요',
           'data-pg-payment-url-locked');
       }
     }
@@ -9216,7 +9395,7 @@
         setActiveUrl(paymentUnifiedUrlEl, copyUnifiedBtn, base + unifiedPath + encodeURIComponent(cid), '_pgUnifiedUrlPlaceholderKey');
       } else {
         setLockedUrl(paymentUnifiedUrlEl, copyUnifiedBtn,
-          '카드·QR·크립토 중 2개 이상일 때 생성됩니다',
+          '카드·간편결제·QR·크립토 중 2개 이상일 때 생성됩니다',
           'data-pg-unified-url-locked');
       }
     }
@@ -10334,7 +10513,7 @@
       cidKey: '_pgUnifiedPayQrCompIdForDownload',
       urlFn: 'pgUnifiedPayQrPngUrl',
       filePrefix: 'unified-pay-qr-',
-      errMsg: '통합결제 QR를 불러올 수 없습니다. 카드·QR·크립토 중 2개 이상인지 확인하세요.',
+      errMsg: '통합결제 QR를 불러올 수 없습니다. 카드·간편결제·QR·크립토 중 2개 이상인지 확인하세요.',
       rowId: '#unifiedPayQrRow',
       imgId: '#unifiedPayQrImg',
       phId: '#unifiedPayQrPlaceholder',
@@ -10886,6 +11065,7 @@
     }
 
     function rowSnapshot(tr) {
+      if (typeof pgTzScopeCollect === 'function') pgTzScopeCollect(tr);
       var sel = function (f) {
         var e = tr.querySelector('[data-field="' + f + '"]');
         return e ? e.value : '';
@@ -10931,6 +11111,7 @@
       setSel('currencyScope', snap.currencyScope);
       setSel('qrWalletScope', snap.qrWalletScope);
       setSel('tazapayMethodScope', snap.tazapayMethodScope);
+      if (typeof pgTzScopeApplyValue === 'function') pgTzScopeApplyValue(tr, snap.tazapayMethodScope);
       if (!omitExtSettleCols) {
         setSel('extSettleMode', snap.extSettleMode);
         setSel('extSettleLag', snap.extSettleLag);
@@ -10947,12 +11128,13 @@
       var scEl = tr.querySelector('[data-field="tazapayMethodScope"]');
       if (!scEl) return;
       var isTp = pgIsTazapayFamilyPgCd(pgEl && pgEl.value ? pgEl.value : '');
-      scEl.disabled = !isTp;
+      var rowLocked = !!(pgEl && pgEl.disabled);
+      scEl.disabled = !isTp || rowLocked;
       if (!isTp) {
         scEl.value = '';
         scEl.title = pgAdminUiT('tp(Tazapay) 행에서만 설정');
       } else {
-        scEl.title = pgAdminUiT('본사 허용 ∩ 이 값. 빈값=본사설정 따름. APM=카드제외 간편결제');
+        scEl.title = pgAdminUiT('APM은 간편결제만 고릅니다. 카드는 카드브랜드를 설정하면 사용하고, 카드브랜드가 사용안함이면 카드를 쓰지 않습니다.');
       }
     }
 
@@ -10968,10 +11150,12 @@
     function setRowReadonly(tr, ro) {
       tr.querySelectorAll('[data-field]').forEach(function (el) { el.disabled = ro; });
       tr.querySelectorAll('input[name="pgOperational"]').forEach(function (el) { el.disabled = ro; });
+      tr.querySelectorAll('.pg-tz-follow, .pg-tz-method').forEach(function (el) { el.disabled = ro; });
       if (!ro) {
         syncPgBindingExtSettleBatchTime(tr);
         pgSyncPgBindingRowRoutingScopeUi(tr, pgAgencyCatalog);
       }
+      syncPgBindingTazapayMethodScope(tr);
     }
 
     function toggleRowEditUi(tr, editing) {
@@ -11027,7 +11211,7 @@
         });
       }
 
-      ['qrWalletScope', 'cardBrandScope'].forEach(function (fld) {
+      ['qrWalletScope', 'cardBrandScope', 'tazapayMethodScope'].forEach(function (fld) {
         var elMeans = tr.querySelector('[data-field="' + fld + '"]');
         if (!elMeans || elMeans._pgMeansUrlRefreshBound) return;
         elMeans._pgMeansUrlRefreshBound = true;
@@ -11161,7 +11345,7 @@
             cardBrandScope: sel('cardBrandScope') || 'ALL',
             currencyScope: sel('currencyScope') || 'ALL',
             qrWalletScope: sel('qrWalletScope') || '',
-            tazapayMethodScope: sel('tazapayMethodScope') || '',
+                  tazapayMethodScope: (typeof pgTzScopeCollect === 'function' ? pgTzScopeCollect(tr) : '') || sel('tazapayMethodScope') || '',
             extSettleMode: extMRow,
             extSettleLag: extLagRow,
             extSettleBatchTime: String(extMRow || '').toUpperCase() === 'D' ? extBtRow : ''
@@ -11248,7 +11432,7 @@
         '<td><select class="form-control form-control-sm" data-field="cardBrandScope">' + cardBrandScopeOpts() + '</select></td>' +
         '<td><select class="form-control form-control-sm" data-field="currencyScope">' + currencyScopeOpts() + '</select></td>' +
         '<td><select class="form-control form-control-sm" data-field="qrWalletScope">' + qrWalletScopeOpts() + '</select></td>' +
-        '<td><select class="form-control form-control-sm" data-field="tazapayMethodScope" title="' + escPgOpt(pgAdminUiT('본사 허용 ∩ 이 값. 빈값=본사설정 따름')) + '">' + tazapayMethodScopeOpts() + '</select></td>' +
+        '<td>' + pgTazapayMethodScopeCellHtml() + '</td>' +
         extSettleCells +
         '<td class="pg-binding-actions">' + actionsCell + '</td>';
 
@@ -11316,15 +11500,8 @@
       if (tzEl) {
         var tz = (data.tazapayMethodScope != null && String(data.tazapayMethodScope).trim() !== '')
           ? String(data.tazapayMethodScope).trim().toUpperCase() : '';
-        var okTz = false;
-        tzEl.querySelectorAll('option').forEach(function (o) { if (o.value === tz) okTz = true; });
-        if (tz && !okTz) {
-          var tzOpt = document.createElement('option');
-          tzOpt.value = tz;
-          tzOpt.textContent = tz;
-          tzEl.appendChild(tzOpt);
-        }
-        tzEl.value = tz || '';
+        pgTzScopeApplyValue(tr, tz);
+        pgTzScopeBind(tr);
       }
       syncPgBindingTazapayMethodScope(tr);
       if (!omitExtSettleCols) {
@@ -16585,6 +16762,14 @@
         if (name === 'searchDetailOrderDir') return;
         if (name.indexOf('search') === 0) params[name] = v;
       });
+      if ((p.getAttribute('formurl') || '') === '/ops/inactiveCard') {
+        var icSearchPg = params.searchPgCd != null ? String(params.searchPgCd).trim() : '';
+        if (!icSearchPg) {
+          var icRegPg = p.querySelector('#opsIcRegPg');
+          if (icRegPg && String(icRegPg.value || '').trim()) icSearchPg = String(icRegPg.value).trim();
+        }
+        params.searchPgCd = icSearchPg;
+      }
       /* 화면의 #searchFromDate/#searchToDate 를 최종 권위로(동명 빈 필드가 덮어쓰는 경우 방지) */
       var feAuth = p.querySelector('#searchFromDate');
       var teAuth = p.querySelector('#searchToDate');
@@ -21501,6 +21686,8 @@
                 if (url === '/ops/inactiveCard' && c.key === 'pgVendor' && !String(val).trim()) {
                   html += '<td class="text-center"><span data-pg-ui-t="전체 PG">' +
                     pgAdminEscHtml(pgAdminUiT('전체 PG')) + '</span></td>';
+                } else if (url === '/ops/inactiveCard' && c.key === 'pgVendor') {
+                  html += '<td class="text-center text-nowrap">' + pgAdminEscHtml(opsIcPgVendorDisplay(val)) + '</td>';
                 } else if (url === '/ops/inactiveCard' && (c.key === 'registeredAt' || c.key === 'lastModifiedAt') && val) {
                   html += '<td class="text-nowrap small">' + pgAdminEscHtml(val.replace('T', ' ').substring(0, 19)) + '</td>';
                 } else if (url === '/ops/inactiveCard' && c.key === 'lastModifiedAt' && !String(val).trim()) {
@@ -25193,7 +25380,7 @@
                 cardBrandScope: sel('cardBrandScope') || 'ALL',
                 currencyScope: sel('currencyScope') || 'ALL',
                 qrWalletScope: sel('qrWalletScope') || '',
-                tazapayMethodScope: sel('tazapayMethodScope') || '',
+                tazapayMethodScope: (typeof pgTzScopeCollect === 'function' ? pgTzScopeCollect(tr) : '') || sel('tazapayMethodScope') || '',
                 extSettleMode: extM,
                 extSettleLag: extLag,
                 extSettleBatchTime: extBt
@@ -26855,7 +27042,7 @@
         form.querySelectorAll('input, select, textarea').forEach(function (el) { el.disabled = false; });
         var updBtnReset = pane.querySelector('#compInfoUpdateBtn');
         if (updBtnReset) updBtnReset.style.display = '';
-        var allFieldsInfo = ['compId', 'parentComp', 'compNm', 'compDiv', 'regNo', 'bizType', 'industry', 'tradeNm', 'bizNature', 'product', 'homepage', 'settleName', 'settleTelNo', 'ceoNm', 'ceoMobile', 'compTel', 'fax', 'zipCode', 'addr', 'addrDetail', 'addrEtc', 'addrCountryCd', 'addrCountryCdOther', 'email', 'siteUrl', 'siteSummary', 'useYn', 'loginId', 'bankCd', 'transferFee', 'cryptoTransferFee', 'accountNo', 'accountHolder', 'commissionConfigAllowed', 'webPaymentUseYn', 'webPaymentQrMode', 'webPayQrTitleMode', 'webPayQrTitleText', 'webPayQrFooterMode', 'webPayQrFooterText', 'webPaymentHeaderLogoMode', 'webPaymentHeaderLogoUrl', 'webPaymentHeaderHtmlTitle', 'cryptoPaymentHeaderLogoMode', 'cryptoPaymentHeaderLogoUrl', 'cryptoPaymentHeaderHtmlTitle', 'apiPaymentHeaderLogoMode', 'apiPaymentHeaderLogoUrl', 'apiPaymentHeaderHtmlTitle', 'webPaymentHeaderSubtitleMode', 'webPaymentHeaderSubtitleText', 'unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText', 'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText', 'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText', 'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText', 'qrPaymentUseYn', 'qrPaymentHeaderLogoMode', 'qrPaymentHeaderLogoUrl', 'qrPaymentHeaderHtmlTitle', 'qrPaymentBrandTitleMode', 'qrPaymentBrandTitleText', 'qrPaymentHeaderSubtitleMode', 'qrPaymentHeaderSubtitleText', 'qrPaymentFooterMode', 'qrPaymentFooterText', 'hqQrPaymentUseDefaultYn', 'urlPayCardInputMode', 'urlPayCardInputDisabledText', 'urlPayCheckoutMoveMode', 'urlPayCheckoutMoveTargetType', 'urlPayCheckoutMoveTarget', 'urlPayCheckoutMoveMessage', 'urlPayCheckoutMode', 'urlPayInputMode', 'urlPayCardExpiryMode', 'urlPayProductNameUseYn', 'urlPayCompanyNameShowYn', 'urlPayLangMenuUseYn', 'checkoutContactRememberMode', 'urlPayShippingAddressUseYn', 'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayBuyerNameUseYn', 'apiBuyerNameUseYn', 'jpayPhoneDialCodeYn', 'urlPayOrderNoShowYn', 'redirectCheckoutLeadMode', 'redirectCheckoutLeadText', 'redirectCheckoutHintMode', 'redirectCheckoutHintText', 'simplePayCheckoutLeadMode', 'simplePayCheckoutLeadText', 'simplePayCheckoutHintMode', 'simplePayCheckoutHintText', 'simplePayCheckoutAutoMode', 'simplePayCheckoutAutoText', 'urlPayCheckoutFieldPresetId', 'apiUrlPayCheckoutMode', 'splitPayEnabledYn', 'splitPayIntervalMonthYn', 'splitPayIntervalDayYn', 'splitPayIntervalMultiYn', 'splitPayDayIntervalDays', 'splitPayMonthIntervalMonths', 'splitPayMultiMaxMonths', 'splitPayFirstPayMode', 'splitPayHeaderLogoMode', 'splitPayHeaderLogoUrl', 'splitPayHeaderHtmlTitle', 'splitPayHeaderSubtitleMode', 'splitPayHeaderSubtitleText', 'splitPayLangMenuUseYn', 'chatbotUrlPayCheckoutMode', 'jpayCheckoutFieldMode', 'apiJpaySubscriptionUseYn', 'apiBrokerInlineUseYn', 'apiBrokerRedirectUseYn', 'apiWordpressUseYn', 'simpleQrCheckoutUseYn', 'pgBuyerEmailAttestYn', 'outboundWebhookSignYn', 'simpleQrShowOrderNoYn', 'simpleQrShowProductYn', 'simpleQrShowNameYn', 'simpleQrShowEmailYn', 'simpleQrShowPhoneYn', 'mobileCheckoutMode', 'chatbotPaymentUseYn', 'chatbotProductSlotLimit', 'chatbotHeaderLogoUrl', 'chatbotAdminUsername', 'chatbotCatalogListingGrant', 'chatbotMaxProductImagesGrant', 'chatbotCatalogListingEnabled', 'baseCurrency', 'remark', 'operationRecord', 'countryCd', 'countryCdOther', 'swift', 'branchName', 'branchAddr', 'contactTel', 'walletAddress', 'networkName', 'withdrawRestrictType', 'withdrawStartTime', 'withdrawEndTime', 'payLimitDefault', 'payLimitExtra', 'payLimitAlertSms', 'payLmtCurrency', 'payLmtTxMax', 'payLmtTxMaxMode', 'payLmtTxMin', 'payLmtTxMinMode', 'payLmtDay', 'payLmtDayMode', 'payLmtMonth', 'payLmtMonthMode', 'payLmtYearCorp', 'payLmtYearCorpMode', 'payLmtYearInd', 'payLmtYearIndMode', 'payLmtUiMode', 'holdRateFollowHq', 'holdRate', 'holdDays', 'commissionFollowHq', 'commissionCryptoFollowHq', 'hqCryptoPolicyScope', 'fiatCommissionSlotYn', 'commissionQrFollowHq', 'hqQrPolicyScope', 'qrCurrencyCode', 'commissionQrHoldFollowHq', 'qrHoldRate', 'qrHoldDays', 'qrPayRate', 'qrFailFee', 'qrCancelRate', 'qrVoidFeePerTx', 'qrHandVoidFeePerTx', 'qrManualVoidFeePerTx', 'qrHandRefundFeePerTx', 'qrRefundRate', 'qrUsageRate', 'qrFeeSettlementPerTx', 'qrFee3dsRate', 'qrCommissionMemo', 'hqPolicyScope', 'failFee', 'usageRate', 'payRate', 'cancelRate', 'voidFeePerTx', 'handVoidFeePerTx', 'manualVoidFeePerTx', 'handRefundFeePerTx', 'refundRate', 'voidSettlementMode', 'manualVoidSettlementMode', 'refundSettlementMode', 'forceRefundSettlementMode', 'commissionMemo', 'feeSettlementPerTx', 'remittanceTransferFee', 'usdtTransferFeeUsd', 'feeUsdt', 'feeFx', 'fee3dsRate', 'chargebackFeePerTx', 'chargebackPolicyId', 'cryptoChargebackFeePerTx', 'cryptoChargebackPolicyId', 'qrChargebackFeePerTx', 'qrChargebackPolicyId', 'payFollowMerchantUseYn', 'payFollowAutoVoidYn', 'payFollowEmailVoidYn', 'payFollowManualVoidYn', 'payFollowAutoRefundYn', 'payFollowManualRefundYn', 'payFollowForceRefundYn', 'urlPayAlertEmailYn', 'receiptEmailFollowHqYn', 'receiptEmailUseYn', 'receiptEmailEnabledYn', 'calcCycle', 'calcProcType', 'calcCloseTime', 'transferType', 'transferCycleDays', 'autoTransferMin', 'calcMinAmt', 'transferExecTime', 'calcExcludeYn', 'calcExcludeTarget', 'calcStartTime', 'payHoldYn', 'feeVatApplyYn', 'feeVatRatePct', 'calcCycleTransitionMode', 'calcCycleChangeRemark', 'defaultProductName', 'defaultProductCode', 'defaultProductAmount', 'defaultProductDesc', 'notifyUrlBackground', 'notifyUrlResult', 'jpayNotifyUrl', 'jpayCallbackUrl', 'assistantLoginId', 'assistantPwd', 'assistantRoleType', 'brandingEditAllowedYn', 'cardRiskPolicyMode', 'cardRiskTier1Hours', 'cardRiskTier1Min', 'cardRiskTier2Hours', 'cardRiskTier2Min', 'cardRiskTier3Hours', 'cardRiskTier3Min', 'cardRiskTier4Hours', 'cardRiskTier4Min', 'cardRiskAutoBlacklistTier', 'cardRiskTrackPeriodPolicy', 'cardRiskTrackPeriodMode', 'cardRiskTrackPeriodValue', 'cardRiskPresaleMode', 'cardRiskPresaleBuyerMismatchYn', 'cardRiskPresaleHolderNameYn', 'cardRiskPresalePhoneInvalidYn', 'cardRiskPresaleEmailInvalidYn', 'cardRiskPresaleVelocityCardYn', 'cardRiskPresaleVelocityEmailYn', 'cardRiskPresaleVelocityIpYn', 'cardRiskPresaleVelCardWinMin', 'cardRiskPresaleVelCardMax', 'cardRiskPresaleVelEmailWinMin', 'cardRiskPresaleVelEmailMax', 'cardRiskPresaleVelIpWinMin', 'cardRiskPresaleVelIpMax', 'copyright'];
+        var allFieldsInfo = ['compId', 'parentComp', 'compNm', 'compDiv', 'regNo', 'bizType', 'industry', 'tradeNm', 'bizNature', 'product', 'homepage', 'settleName', 'settleTelNo', 'ceoNm', 'ceoMobile', 'compTel', 'fax', 'zipCode', 'addr', 'addrDetail', 'addrEtc', 'addrCountryCd', 'addrCountryCdOther', 'email', 'siteUrl', 'siteSummary', 'useYn', 'loginId', 'bankCd', 'transferFee', 'cryptoTransferFee', 'accountNo', 'accountHolder', 'commissionConfigAllowed', 'webPaymentUseYn', 'webPaymentQrMode', 'webPayQrTitleMode', 'webPayQrTitleText', 'webPayQrFooterMode', 'webPayQrFooterText', 'webPaymentHeaderLogoMode', 'webPaymentHeaderLogoUrl', 'webPaymentHeaderHtmlTitle', 'cryptoPaymentHeaderLogoMode', 'cryptoPaymentHeaderLogoUrl', 'cryptoPaymentHeaderHtmlTitle', 'apiPaymentHeaderLogoMode', 'apiPaymentHeaderLogoUrl', 'apiPaymentHeaderHtmlTitle', 'webPaymentHeaderSubtitleMode', 'webPaymentHeaderSubtitleText', 'unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText', 'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText', 'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText', 'unifiedPayLogoMode', 'unifiedPayLogoUrl', 'unifiedPayHtmlTitle', 'unifiedPayShowWalletLogoYn', 'unifiedPayShowAmountYn', 'unifiedPayShowOrderNoYn', 'unifiedPayShowProductYn', 'unifiedPayShowNameYn', 'unifiedPayShowEmailYn', 'unifiedPayShowPhoneYn', 'unifiedPayShowCountryYn', 'unifiedPayShowShippingYn', 'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText', 'qrPaymentUseYn', 'qrPaymentHeaderLogoMode', 'qrPaymentHeaderLogoUrl', 'qrPaymentHeaderHtmlTitle', 'qrPaymentBrandTitleMode', 'qrPaymentBrandTitleText', 'qrPaymentHeaderSubtitleMode', 'qrPaymentHeaderSubtitleText', 'qrPaymentFooterMode', 'qrPaymentFooterText', 'hqQrPaymentUseDefaultYn', 'urlPayCardInputMode', 'urlPayCardInputDisabledText', 'urlPayCheckoutMoveMode', 'urlPayCheckoutMoveTargetType', 'urlPayCheckoutMoveTarget', 'urlPayCheckoutMoveMessage', 'urlPayCheckoutMode', 'urlPayInputMode', 'urlPayCardExpiryMode', 'urlPayProductNameUseYn', 'urlPayCompanyNameShowYn', 'urlPayLangMenuUseYn', 'checkoutContactRememberMode', 'urlPayShippingAddressUseYn', 'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayBuyerNameUseYn', 'apiBuyerNameUseYn', 'jpayPhoneDialCodeYn', 'urlPayOrderNoShowYn', 'redirectCheckoutLeadMode', 'redirectCheckoutLeadText', 'redirectCheckoutHintMode', 'redirectCheckoutHintText', 'simplePayCheckoutLeadMode', 'simplePayCheckoutLeadText', 'simplePayCheckoutHintMode', 'simplePayCheckoutHintText', 'simplePayCheckoutAutoMode', 'simplePayCheckoutAutoText', 'urlPayCheckoutFieldPresetId', 'apiUrlPayCheckoutMode', 'splitPayEnabledYn', 'splitPayIntervalMonthYn', 'splitPayIntervalDayYn', 'splitPayIntervalMultiYn', 'splitPayDayIntervalDays', 'splitPayMonthIntervalMonths', 'splitPayMultiMaxMonths', 'splitPayFirstPayMode', 'splitPayHeaderLogoMode', 'splitPayHeaderLogoUrl', 'splitPayHeaderHtmlTitle', 'splitPayHeaderSubtitleMode', 'splitPayHeaderSubtitleText', 'splitPayLangMenuUseYn', 'chatbotUrlPayCheckoutMode', 'jpayCheckoutFieldMode', 'apiJpaySubscriptionUseYn', 'apiBrokerInlineUseYn', 'apiBrokerRedirectUseYn', 'apiWordpressUseYn', 'simpleQrCheckoutUseYn', 'pgBuyerEmailAttestYn', 'outboundWebhookSignYn', 'simpleQrShowOrderNoYn', 'simpleQrShowProductYn', 'simpleQrShowNameYn', 'simpleQrShowEmailYn', 'simpleQrShowPhoneYn', 'mobileCheckoutMode', 'chatbotPaymentUseYn', 'chatbotProductSlotLimit', 'chatbotHeaderLogoUrl', 'chatbotAdminUsername', 'chatbotCatalogListingGrant', 'chatbotMaxProductImagesGrant', 'chatbotCatalogListingEnabled', 'baseCurrency', 'remark', 'operationRecord', 'countryCd', 'countryCdOther', 'swift', 'branchName', 'branchAddr', 'contactTel', 'walletAddress', 'networkName', 'withdrawRestrictType', 'withdrawStartTime', 'withdrawEndTime', 'payLimitDefault', 'payLimitExtra', 'payLimitAlertSms', 'payLmtCurrency', 'payLmtTxMax', 'payLmtTxMaxMode', 'payLmtTxMin', 'payLmtTxMinMode', 'payLmtDay', 'payLmtDayMode', 'payLmtMonth', 'payLmtMonthMode', 'payLmtYearCorp', 'payLmtYearCorpMode', 'payLmtYearInd', 'payLmtYearIndMode', 'payLmtUiMode', 'holdRateFollowHq', 'holdRate', 'holdDays', 'commissionFollowHq', 'commissionCryptoFollowHq', 'hqCryptoPolicyScope', 'fiatCommissionSlotYn', 'commissionQrFollowHq', 'hqQrPolicyScope', 'qrCurrencyCode', 'commissionQrHoldFollowHq', 'qrHoldRate', 'qrHoldDays', 'qrPayRate', 'qrFailFee', 'qrCancelRate', 'qrVoidFeePerTx', 'qrHandVoidFeePerTx', 'qrManualVoidFeePerTx', 'qrHandRefundFeePerTx', 'qrRefundRate', 'qrUsageRate', 'qrFeeSettlementPerTx', 'qrFee3dsRate', 'qrCommissionMemo', 'hqPolicyScope', 'failFee', 'usageRate', 'payRate', 'cancelRate', 'voidFeePerTx', 'handVoidFeePerTx', 'manualVoidFeePerTx', 'handRefundFeePerTx', 'refundRate', 'voidSettlementMode', 'manualVoidSettlementMode', 'refundSettlementMode', 'forceRefundSettlementMode', 'commissionMemo', 'feeSettlementPerTx', 'remittanceTransferFee', 'usdtTransferFeeUsd', 'feeUsdt', 'feeFx', 'fee3dsRate', 'chargebackFeePerTx', 'chargebackPolicyId', 'cryptoChargebackFeePerTx', 'cryptoChargebackPolicyId', 'qrChargebackFeePerTx', 'qrChargebackPolicyId', 'payFollowMerchantUseYn', 'payFollowAutoVoidYn', 'payFollowEmailVoidYn', 'payFollowManualVoidYn', 'payFollowAutoRefundYn', 'payFollowManualRefundYn', 'payFollowForceRefundYn', 'urlPayAlertEmailYn', 'receiptEmailFollowHqYn', 'receiptEmailUseYn', 'receiptEmailEnabledYn', 'calcCycle', 'calcProcType', 'calcCloseTime', 'transferType', 'transferCycleDays', 'autoTransferMin', 'calcMinAmt', 'transferExecTime', 'calcExcludeYn', 'calcExcludeTarget', 'calcStartTime', 'payHoldYn', 'feeVatApplyYn', 'feeVatRatePct', 'calcCycleTransitionMode', 'calcCycleChangeRemark', 'defaultProductName', 'defaultProductCode', 'defaultProductAmount', 'defaultProductDesc', 'notifyUrlBackground', 'notifyUrlResult', 'jpayNotifyUrl', 'jpayCallbackUrl', 'assistantLoginId', 'assistantPwd', 'assistantRoleType', 'brandingEditAllowedYn', 'cardRiskPolicyMode', 'cardRiskTier1Hours', 'cardRiskTier1Min', 'cardRiskTier2Hours', 'cardRiskTier2Min', 'cardRiskTier3Hours', 'cardRiskTier3Min', 'cardRiskTier4Hours', 'cardRiskTier4Min', 'cardRiskAutoBlacklistTier', 'cardRiskTrackPeriodPolicy', 'cardRiskTrackPeriodMode', 'cardRiskTrackPeriodValue', 'cardRiskPresaleMode', 'cardRiskPresaleBuyerMismatchYn', 'cardRiskPresaleHolderNameYn', 'cardRiskPresalePhoneInvalidYn', 'cardRiskPresaleEmailInvalidYn', 'cardRiskPresaleVelocityCardYn', 'cardRiskPresaleVelocityEmailYn', 'cardRiskPresaleVelocityIpYn', 'cardRiskPresaleVelCardWinMin', 'cardRiskPresaleVelCardMax', 'cardRiskPresaleVelEmailWinMin', 'cardRiskPresaleVelEmailMax', 'cardRiskPresaleVelIpWinMin', 'cardRiskPresaleVelIpMax', 'copyright'];
         allFieldsInfo.forEach(function (k) {
           if (data[k] != null) pgSetCompFormFieldValues(form, k, data[k]);
         });
@@ -28374,7 +28561,7 @@
                     cardBrandScope: sel('cardBrandScope') || 'ALL',
                     currencyScope: sel('currencyScope') || 'ALL',
                     qrWalletScope: sel('qrWalletScope') || '',
-                    tazapayMethodScope: sel('tazapayMethodScope') || '',
+                    tazapayMethodScope: (typeof pgTzScopeCollect === 'function' ? pgTzScopeCollect(tr) : '') || sel('tazapayMethodScope') || '',
                     extSettleMode: extMI,
                     extSettleLag: extLagI,
                     extSettleBatchTime: extBtI
@@ -28842,7 +29029,7 @@
         pgLoadVolumeCommitmentIntoForm(form, compId);
         if (!form) return;
         initAttachmentSection(pane);
-        var allFields = ['compId', 'parentComp', 'compNm', 'compDiv', 'regNo', 'bizType', 'industry', 'tradeNm', 'bizNature', 'product', 'homepage', 'settleName', 'settleTelNo', 'ceoNm', 'ceoMobile', 'compTel', 'fax', 'zipCode', 'addr', 'addrDetail', 'addrEtc', 'addrCountryCd', 'addrCountryCdOther', 'email', 'siteUrl', 'siteSummary', 'useYn', 'loginId', 'bankCd', 'transferFee', 'cryptoTransferFee', 'accountNo', 'accountHolder', 'commissionConfigAllowed', 'webPaymentUseYn', 'webPaymentQrMode', 'webPayQrTitleMode', 'webPayQrTitleText', 'webPayQrFooterMode', 'webPayQrFooterText', 'webPaymentHeaderLogoMode', 'webPaymentHeaderLogoUrl', 'webPaymentHeaderHtmlTitle', 'cryptoPaymentHeaderLogoMode', 'cryptoPaymentHeaderLogoUrl', 'cryptoPaymentHeaderHtmlTitle', 'apiPaymentHeaderLogoMode', 'apiPaymentHeaderLogoUrl', 'apiPaymentHeaderHtmlTitle', 'webPaymentHeaderSubtitleMode', 'webPaymentHeaderSubtitleText', 'unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText', 'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText', 'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText', 'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText', 'qrPaymentUseYn', 'qrPaymentHeaderLogoMode', 'qrPaymentHeaderLogoUrl', 'qrPaymentHeaderHtmlTitle', 'qrPaymentBrandTitleMode', 'qrPaymentBrandTitleText', 'qrPaymentHeaderSubtitleMode', 'qrPaymentHeaderSubtitleText', 'qrPaymentFooterMode', 'qrPaymentFooterText', 'hqQrPaymentUseDefaultYn', 'urlPayCardInputMode', 'urlPayCardInputDisabledText', 'urlPayCheckoutMoveMode', 'urlPayCheckoutMoveTargetType', 'urlPayCheckoutMoveTarget', 'urlPayCheckoutMoveMessage', 'urlPayCheckoutMode', 'urlPayInputMode', 'urlPayCardExpiryMode', 'urlPayProductNameUseYn', 'urlPayCompanyNameShowYn', 'urlPayLangMenuUseYn', 'checkoutContactRememberMode', 'urlPayShippingAddressUseYn', 'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayBuyerNameUseYn', 'apiBuyerNameUseYn', 'jpayPhoneDialCodeYn', 'urlPayOrderNoShowYn', 'redirectCheckoutLeadMode', 'redirectCheckoutLeadText', 'redirectCheckoutHintMode', 'redirectCheckoutHintText', 'simplePayCheckoutLeadMode', 'simplePayCheckoutLeadText', 'simplePayCheckoutHintMode', 'simplePayCheckoutHintText', 'simplePayCheckoutAutoMode', 'simplePayCheckoutAutoText', 'urlPayCheckoutFieldPresetId', 'apiUrlPayCheckoutMode', 'splitPayEnabledYn', 'splitPayIntervalMonthYn', 'splitPayIntervalDayYn', 'splitPayIntervalMultiYn', 'splitPayDayIntervalDays', 'splitPayMonthIntervalMonths', 'splitPayMultiMaxMonths', 'splitPayFirstPayMode', 'splitPayHeaderLogoMode', 'splitPayHeaderLogoUrl', 'splitPayHeaderHtmlTitle', 'splitPayHeaderSubtitleMode', 'splitPayHeaderSubtitleText', 'splitPayLangMenuUseYn', 'chatbotUrlPayCheckoutMode', 'jpayCheckoutFieldMode', 'apiJpaySubscriptionUseYn', 'apiBrokerInlineUseYn', 'apiBrokerRedirectUseYn', 'apiWordpressUseYn', 'simpleQrCheckoutUseYn', 'pgBuyerEmailAttestYn', 'outboundWebhookSignYn', 'simpleQrShowOrderNoYn', 'simpleQrShowProductYn', 'simpleQrShowNameYn', 'simpleQrShowEmailYn', 'simpleQrShowPhoneYn', 'mobileCheckoutMode', 'chatbotPaymentUseYn', 'chatbotProductSlotLimit', 'chatbotHeaderLogoUrl', 'chatbotAdminUsername', 'chatbotCatalogListingGrant', 'chatbotMaxProductImagesGrant', 'chatbotCatalogListingEnabled', 'baseCurrency', 'remark', 'operationRecord', 'settleType', 'commissionRate', 'limitAmt', 'countryCd', 'countryCdOther', 'swift', 'branchName', 'branchAddr', 'contactTel', 'walletAddress', 'networkName', 'withdrawRestrictType', 'withdrawStartTime', 'withdrawEndTime', 'payLimitDefault', 'payLimitExtra', 'payLimitAlertSms', 'payLmtCurrency', 'payLmtTxMax', 'payLmtTxMaxMode', 'payLmtTxMin', 'payLmtTxMinMode', 'payLmtDay', 'payLmtDayMode', 'payLmtMonth', 'payLmtMonthMode', 'payLmtYearCorp', 'payLmtYearCorpMode', 'payLmtYearInd', 'payLmtYearIndMode', 'payLmtUiMode', 'holdRateFollowHq', 'holdRate', 'holdDays', 'commissionFollowHq', 'commissionCryptoFollowHq', 'hqCryptoPolicyScope', 'fiatCommissionSlotYn', 'commissionQrFollowHq', 'hqQrPolicyScope', 'qrCurrencyCode', 'commissionQrHoldFollowHq', 'qrHoldRate', 'qrHoldDays', 'qrPayRate', 'qrFailFee', 'qrCancelRate', 'qrVoidFeePerTx', 'qrHandVoidFeePerTx', 'qrManualVoidFeePerTx', 'qrHandRefundFeePerTx', 'qrRefundRate', 'qrUsageRate', 'qrFeeSettlementPerTx', 'qrFee3dsRate', 'qrCommissionMemo', 'hqPolicyScope', 'failFee', 'usageRate', 'payRate', 'cancelRate', 'voidFeePerTx', 'handVoidFeePerTx', 'manualVoidFeePerTx', 'handRefundFeePerTx', 'refundRate', 'voidSettlementMode', 'manualVoidSettlementMode', 'refundSettlementMode', 'forceRefundSettlementMode', 'commissionMemo', 'feeSettlementPerTx', 'remittanceTransferFee', 'usdtTransferFeeUsd', 'feeUsdt', 'feeFx', 'fee3dsRate', 'chargebackFeePerTx', 'chargebackPolicyId', 'cryptoChargebackFeePerTx', 'cryptoChargebackPolicyId', 'qrChargebackFeePerTx', 'qrChargebackPolicyId', 'payFollowMerchantUseYn', 'payFollowAutoVoidYn', 'payFollowEmailVoidYn', 'payFollowManualVoidYn', 'payFollowAutoRefundYn', 'payFollowManualRefundYn', 'payFollowForceRefundYn', 'urlPayAlertEmailYn', 'receiptEmailFollowHqYn', 'receiptEmailUseYn', 'receiptEmailEnabledYn', 'calcCycle', 'calcProcType', 'calcCloseTime', 'transferType', 'transferCycleDays', 'autoTransferMin', 'calcMinAmt', 'transferExecTime', 'calcExcludeYn', 'calcExcludeTarget', 'calcStartTime', 'payHoldYn', 'feeVatApplyYn', 'feeVatRatePct', 'calcCycleTransitionMode', 'calcCycleChangeRemark', 'defaultProductName', 'defaultProductCode', 'defaultProductAmount', 'defaultProductDesc', 'notifyUrlBackground', 'notifyUrlResult', 'jpayNotifyUrl', 'jpayCallbackUrl', 'notifyUrl1', 'notifyUrl2', 'notifyUrl3', 'notifyUrl4', 'remitterName', 'balanceNotifyAmt', 'suspiciousNotifyAmt', 'overseasLoginNotifyAmt', 'tempPwdNotifyAmt', 'nonTranCriterionMonth', 'sameCardLimitWebDay', 'sameCardLimitWebTimes', 'sameCardLimitWebAmt', 'sameCardLimitTerminalDay', 'sameCardLimitTerminalTimes', 'sameCardLimitTerminalAmt', 'dailyUsageFee', 'depositNameLookup', 'transferAuthNo', 'autoConvertNewMemberLimit', 'newMemberDailyLimit', 'convertRefDate', 'convertDailyLimit', 'applyStartDate', 'pgFeeGeneral', 'settleDiffMonthCnt', 'settleReportBankCd', 'pgFeeSamsung', 'smsFee', 'taxInvoiceEmail', 'settleAccountNo', 'directFee', 'solutionFee', 'settleAccountHolder', 'withdrawRestrictType', 'withdrawRestrictStartTime', 'withdrawRestrictEndTime', 'terminalPayRestrict', 'webPayRestrict', 'defaultFeeHq', 'defaultFeeDist', 'defaultFeeBranch', 'defaultFeeAgency', 'defaultFeeSalesOffice', 'defaultPayLimitPerTx', 'defaultPayLimitDay', 'defaultPayLimitMonth', 'defaultPayLimitYearCorp', 'defaultPayLimitYearInd', 'cardRiskPolicyMode', 'cardRiskTier1Hours', 'cardRiskTier1Min', 'cardRiskTier2Hours', 'cardRiskTier2Min', 'cardRiskTier3Hours', 'cardRiskTier3Min', 'cardRiskTier4Hours', 'cardRiskTier4Min', 'cardRiskAutoBlacklistTier', 'cardRiskTrackPeriodPolicy', 'cardRiskTrackPeriodMode', 'cardRiskTrackPeriodValue', 'cardRiskPresaleMode', 'cardRiskPresaleBuyerMismatchYn', 'cardRiskPresaleHolderNameYn', 'cardRiskPresalePhoneInvalidYn', 'cardRiskPresaleEmailInvalidYn', 'cardRiskPresaleVelocityCardYn', 'cardRiskPresaleVelocityEmailYn', 'cardRiskPresaleVelocityIpYn', 'cardRiskPresaleVelCardWinMin', 'cardRiskPresaleVelCardMax', 'cardRiskPresaleVelEmailWinMin', 'cardRiskPresaleVelEmailMax', 'cardRiskPresaleVelIpWinMin', 'cardRiskPresaleVelIpMax', 'copyright', 'holidayProfileName', 'holidayProfileCountry', 'holidayCountryCode', 'holidayCountryCodes', 'businessHolidayRangesJson', 'businessHolidayExtraDates'];
+        var allFields = ['compId', 'parentComp', 'compNm', 'compDiv', 'regNo', 'bizType', 'industry', 'tradeNm', 'bizNature', 'product', 'homepage', 'settleName', 'settleTelNo', 'ceoNm', 'ceoMobile', 'compTel', 'fax', 'zipCode', 'addr', 'addrDetail', 'addrEtc', 'addrCountryCd', 'addrCountryCdOther', 'email', 'siteUrl', 'siteSummary', 'useYn', 'loginId', 'bankCd', 'transferFee', 'cryptoTransferFee', 'accountNo', 'accountHolder', 'commissionConfigAllowed', 'webPaymentUseYn', 'webPaymentQrMode', 'webPayQrTitleMode', 'webPayQrTitleText', 'webPayQrFooterMode', 'webPayQrFooterText', 'webPaymentHeaderLogoMode', 'webPaymentHeaderLogoUrl', 'webPaymentHeaderHtmlTitle', 'cryptoPaymentHeaderLogoMode', 'cryptoPaymentHeaderLogoUrl', 'cryptoPaymentHeaderHtmlTitle', 'apiPaymentHeaderLogoMode', 'apiPaymentHeaderLogoUrl', 'apiPaymentHeaderHtmlTitle', 'webPaymentHeaderSubtitleMode', 'webPaymentHeaderSubtitleText', 'unifiedPaymentHeaderSubtitleMode', 'unifiedPaymentHeaderSubtitleText', 'unifiedPaymentNoticeMode', 'unifiedPaymentNoticeText', 'unifiedPaymentExtraFooterMode', 'unifiedPaymentExtraFooterText', 'unifiedPayLogoMode', 'unifiedPayLogoUrl', 'unifiedPayHtmlTitle', 'unifiedPayShowWalletLogoYn', 'unifiedPayShowAmountYn', 'unifiedPayShowOrderNoYn', 'unifiedPayShowProductYn', 'unifiedPayShowNameYn', 'unifiedPayShowEmailYn', 'unifiedPayShowPhoneYn', 'unifiedPayShowCountryYn', 'unifiedPayShowShippingYn', 'cryptoPaymentHeaderSubtitleMode', 'cryptoPaymentHeaderSubtitleText', 'qrPaymentUseYn', 'qrPaymentHeaderLogoMode', 'qrPaymentHeaderLogoUrl', 'qrPaymentHeaderHtmlTitle', 'qrPaymentBrandTitleMode', 'qrPaymentBrandTitleText', 'qrPaymentHeaderSubtitleMode', 'qrPaymentHeaderSubtitleText', 'qrPaymentFooterMode', 'qrPaymentFooterText', 'hqQrPaymentUseDefaultYn', 'urlPayCardInputMode', 'urlPayCardInputDisabledText', 'urlPayCheckoutMoveMode', 'urlPayCheckoutMoveTargetType', 'urlPayCheckoutMoveTarget', 'urlPayCheckoutMoveMessage', 'urlPayCheckoutMode', 'urlPayInputMode', 'urlPayCardExpiryMode', 'urlPayProductNameUseYn', 'urlPayCompanyNameShowYn', 'urlPayLangMenuUseYn', 'checkoutContactRememberMode', 'urlPayShippingAddressUseYn', 'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayBuyerNameUseYn', 'apiBuyerNameUseYn', 'jpayPhoneDialCodeYn', 'urlPayOrderNoShowYn', 'redirectCheckoutLeadMode', 'redirectCheckoutLeadText', 'redirectCheckoutHintMode', 'redirectCheckoutHintText', 'simplePayCheckoutLeadMode', 'simplePayCheckoutLeadText', 'simplePayCheckoutHintMode', 'simplePayCheckoutHintText', 'simplePayCheckoutAutoMode', 'simplePayCheckoutAutoText', 'urlPayCheckoutFieldPresetId', 'apiUrlPayCheckoutMode', 'splitPayEnabledYn', 'splitPayIntervalMonthYn', 'splitPayIntervalDayYn', 'splitPayIntervalMultiYn', 'splitPayDayIntervalDays', 'splitPayMonthIntervalMonths', 'splitPayMultiMaxMonths', 'splitPayFirstPayMode', 'splitPayHeaderLogoMode', 'splitPayHeaderLogoUrl', 'splitPayHeaderHtmlTitle', 'splitPayHeaderSubtitleMode', 'splitPayHeaderSubtitleText', 'splitPayLangMenuUseYn', 'chatbotUrlPayCheckoutMode', 'jpayCheckoutFieldMode', 'apiJpaySubscriptionUseYn', 'apiBrokerInlineUseYn', 'apiBrokerRedirectUseYn', 'apiWordpressUseYn', 'simpleQrCheckoutUseYn', 'pgBuyerEmailAttestYn', 'outboundWebhookSignYn', 'simpleQrShowOrderNoYn', 'simpleQrShowProductYn', 'simpleQrShowNameYn', 'simpleQrShowEmailYn', 'simpleQrShowPhoneYn', 'mobileCheckoutMode', 'chatbotPaymentUseYn', 'chatbotProductSlotLimit', 'chatbotHeaderLogoUrl', 'chatbotAdminUsername', 'chatbotCatalogListingGrant', 'chatbotMaxProductImagesGrant', 'chatbotCatalogListingEnabled', 'baseCurrency', 'remark', 'operationRecord', 'settleType', 'commissionRate', 'limitAmt', 'countryCd', 'countryCdOther', 'swift', 'branchName', 'branchAddr', 'contactTel', 'walletAddress', 'networkName', 'withdrawRestrictType', 'withdrawStartTime', 'withdrawEndTime', 'payLimitDefault', 'payLimitExtra', 'payLimitAlertSms', 'payLmtCurrency', 'payLmtTxMax', 'payLmtTxMaxMode', 'payLmtTxMin', 'payLmtTxMinMode', 'payLmtDay', 'payLmtDayMode', 'payLmtMonth', 'payLmtMonthMode', 'payLmtYearCorp', 'payLmtYearCorpMode', 'payLmtYearInd', 'payLmtYearIndMode', 'payLmtUiMode', 'holdRateFollowHq', 'holdRate', 'holdDays', 'commissionFollowHq', 'commissionCryptoFollowHq', 'hqCryptoPolicyScope', 'fiatCommissionSlotYn', 'commissionQrFollowHq', 'hqQrPolicyScope', 'qrCurrencyCode', 'commissionQrHoldFollowHq', 'qrHoldRate', 'qrHoldDays', 'qrPayRate', 'qrFailFee', 'qrCancelRate', 'qrVoidFeePerTx', 'qrHandVoidFeePerTx', 'qrManualVoidFeePerTx', 'qrHandRefundFeePerTx', 'qrRefundRate', 'qrUsageRate', 'qrFeeSettlementPerTx', 'qrFee3dsRate', 'qrCommissionMemo', 'hqPolicyScope', 'failFee', 'usageRate', 'payRate', 'cancelRate', 'voidFeePerTx', 'handVoidFeePerTx', 'manualVoidFeePerTx', 'handRefundFeePerTx', 'refundRate', 'voidSettlementMode', 'manualVoidSettlementMode', 'refundSettlementMode', 'forceRefundSettlementMode', 'commissionMemo', 'feeSettlementPerTx', 'remittanceTransferFee', 'usdtTransferFeeUsd', 'feeUsdt', 'feeFx', 'fee3dsRate', 'chargebackFeePerTx', 'chargebackPolicyId', 'cryptoChargebackFeePerTx', 'cryptoChargebackPolicyId', 'qrChargebackFeePerTx', 'qrChargebackPolicyId', 'payFollowMerchantUseYn', 'payFollowAutoVoidYn', 'payFollowEmailVoidYn', 'payFollowManualVoidYn', 'payFollowAutoRefundYn', 'payFollowManualRefundYn', 'payFollowForceRefundYn', 'urlPayAlertEmailYn', 'receiptEmailFollowHqYn', 'receiptEmailUseYn', 'receiptEmailEnabledYn', 'calcCycle', 'calcProcType', 'calcCloseTime', 'transferType', 'transferCycleDays', 'autoTransferMin', 'calcMinAmt', 'transferExecTime', 'calcExcludeYn', 'calcExcludeTarget', 'calcStartTime', 'payHoldYn', 'feeVatApplyYn', 'feeVatRatePct', 'calcCycleTransitionMode', 'calcCycleChangeRemark', 'defaultProductName', 'defaultProductCode', 'defaultProductAmount', 'defaultProductDesc', 'notifyUrlBackground', 'notifyUrlResult', 'jpayNotifyUrl', 'jpayCallbackUrl', 'notifyUrl1', 'notifyUrl2', 'notifyUrl3', 'notifyUrl4', 'remitterName', 'balanceNotifyAmt', 'suspiciousNotifyAmt', 'overseasLoginNotifyAmt', 'tempPwdNotifyAmt', 'nonTranCriterionMonth', 'sameCardLimitWebDay', 'sameCardLimitWebTimes', 'sameCardLimitWebAmt', 'sameCardLimitTerminalDay', 'sameCardLimitTerminalTimes', 'sameCardLimitTerminalAmt', 'dailyUsageFee', 'depositNameLookup', 'transferAuthNo', 'autoConvertNewMemberLimit', 'newMemberDailyLimit', 'convertRefDate', 'convertDailyLimit', 'applyStartDate', 'pgFeeGeneral', 'settleDiffMonthCnt', 'settleReportBankCd', 'pgFeeSamsung', 'smsFee', 'taxInvoiceEmail', 'settleAccountNo', 'directFee', 'solutionFee', 'settleAccountHolder', 'withdrawRestrictType', 'withdrawRestrictStartTime', 'withdrawRestrictEndTime', 'terminalPayRestrict', 'webPayRestrict', 'defaultFeeHq', 'defaultFeeDist', 'defaultFeeBranch', 'defaultFeeAgency', 'defaultFeeSalesOffice', 'defaultPayLimitPerTx', 'defaultPayLimitDay', 'defaultPayLimitMonth', 'defaultPayLimitYearCorp', 'defaultPayLimitYearInd', 'cardRiskPolicyMode', 'cardRiskTier1Hours', 'cardRiskTier1Min', 'cardRiskTier2Hours', 'cardRiskTier2Min', 'cardRiskTier3Hours', 'cardRiskTier3Min', 'cardRiskTier4Hours', 'cardRiskTier4Min', 'cardRiskAutoBlacklistTier', 'cardRiskTrackPeriodPolicy', 'cardRiskTrackPeriodMode', 'cardRiskTrackPeriodValue', 'cardRiskPresaleMode', 'cardRiskPresaleBuyerMismatchYn', 'cardRiskPresaleHolderNameYn', 'cardRiskPresalePhoneInvalidYn', 'cardRiskPresaleEmailInvalidYn', 'cardRiskPresaleVelocityCardYn', 'cardRiskPresaleVelocityEmailYn', 'cardRiskPresaleVelocityIpYn', 'cardRiskPresaleVelCardWinMin', 'cardRiskPresaleVelCardMax', 'cardRiskPresaleVelEmailWinMin', 'cardRiskPresaleVelEmailMax', 'cardRiskPresaleVelIpWinMin', 'cardRiskPresaleVelIpMax', 'copyright', 'holidayProfileName', 'holidayProfileCountry', 'holidayCountryCode', 'holidayCountryCodes', 'businessHolidayRangesJson', 'businessHolidayExtraDates'];
         allFields.forEach(function (k) {
           if (data[k] != null) pgSetCompFormFieldValues(form, k, data[k]);
         });
@@ -29332,7 +29519,7 @@
                   cardBrandScope: sel('cardBrandScope') || 'ALL',
                   currencyScope: sel('currencyScope') || 'ALL',
                   qrWalletScope: sel('qrWalletScope') || '',
-                  tazapayMethodScope: sel('tazapayMethodScope') || '',
+                  tazapayMethodScope: (typeof pgTzScopeCollect === 'function' ? pgTzScopeCollect(tr) : '') || sel('tazapayMethodScope') || '',
                   extSettleMode: extMD,
                   extSettleLag: extLagD,
                   extSettleBatchTime: extBtD

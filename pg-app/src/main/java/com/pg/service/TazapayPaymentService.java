@@ -3,8 +3,12 @@ package com.pg.service;
 import com.pg.entity.OrgUnit;
 import com.pg.entity.PgTrnsctn;
 import com.pg.integration.pg.PgVendor;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.pg.integration.pg.tazapay.TazapayApiClient;
 import com.pg.integration.pg.tazapay.TazapayCredentials;
+import com.pg.util.PayCardBrand;
+import com.pg.util.PayCardBrandDetector;
 import com.pg.middleware.notify.PgNotifyIngressPaths;
 import com.pg.noti.NotiProvisionClient;
 import com.pg.repository.OrgUnitRepository;
@@ -49,6 +53,8 @@ public class TazapayPaymentService {
     private final UrlPayPublicCheckoutService urlPayPublicCheckoutService;
     private final PgBuyerEmailAttestService pgBuyerEmailAttestService;
     private final TazapayMerchantMethodScopeService methodScopeService;
+    private final PayCardPolicyService payCardPolicyService;
+    private final UrlPayDisplayFxService urlPayDisplayFxService;
 
     @Value("${pg.public-base-url:https://api.icopay.co.kr}")
     private String publicBaseUrl;
@@ -64,7 +70,9 @@ public class TazapayPaymentService {
                                  PayPresaleRiskFilterService payPresaleRiskFilterService,
                                  @Lazy UrlPayPublicCheckoutService urlPayPublicCheckoutService,
                                  PgBuyerEmailAttestService pgBuyerEmailAttestService,
-                                 TazapayMerchantMethodScopeService methodScopeService) {
+                                 TazapayMerchantMethodScopeService methodScopeService,
+                                 PayCardPolicyService payCardPolicyService,
+                                 UrlPayDisplayFxService urlPayDisplayFxService) {
         this.orgUnitRepository = orgUnitRepository;
         this.pgAgencyRepository = pgAgencyRepository;
         this.chillPayService = chillPayService;
@@ -77,6 +85,8 @@ public class TazapayPaymentService {
         this.urlPayPublicCheckoutService = urlPayPublicCheckoutService;
         this.pgBuyerEmailAttestService = pgBuyerEmailAttestService;
         this.methodScopeService = methodScopeService;
+        this.payCardPolicyService = payCardPolicyService;
+        this.urlPayDisplayFxService = urlPayDisplayFxService;
     }
 
     public Map<String, String> publicNotiIngressUrls() {
@@ -179,6 +189,14 @@ public class TazapayPaymentService {
             body.put("paymentMethod", methodKey);
         }
 
+        if (!apm && body != null) {
+            Map<String, Object> cardBlock = payCardPolicyService.saleFailIfCardRejected(
+                    orgUnitId, PgVendor.TAZAPAY, body);
+            if (cardBlock != null) {
+                return cardBlock;
+            }
+        }
+
         if (!creds.sandbox()) {
             Optional<PayPresaleRiskFilterService.PresaleRiskBlock> presale =
                     payPresaleRiskFilterService.evaluate(orgUnitId, compCode, PgVendor.TAZAPAY, body);
@@ -200,9 +218,34 @@ public class TazapayPaymentService {
         final String pgOrderRef = IcopayPgOrderRef.paysoDigits12();
         IcopayPgOrderRef.putInSaleBody(body, pgOrderRef);
 
-        tazapaySaleRecordService.recordOrTouchPending(orgUnitId, orderNo, charge.pgAmount(),
-                charge.settlementCurrency(), null, origin,
-                charge.shopperDisplayAmount(), charge.shopperDisplayCurrency(),
+        BigDecimal chargeAmount = charge.pgAmount();
+        String chargeCurrency = charge.settlementCurrency();
+        if (apm) {
+            String fromCur = chargeCurrency != null ? chargeCurrency.trim().toUpperCase(Locale.ROOT) : "";
+            chargeCurrency = "KRW";
+            if (!"KRW".equals(fromCur)) {
+                Optional<BigDecimal> converted = urlPayDisplayFxService.convertAmountForOperationalPg(
+                        chargeAmount, fromCur, "KRW", opPg);
+                if (converted.isEmpty()) {
+                    converted = urlPayDisplayFxService.convertAmount(chargeAmount, fromCur, "KRW");
+                }
+                if (converted.isEmpty() || converted.get().compareTo(BigDecimal.ZERO) <= 0) {
+                    return fail("간편결제 금액을 원화로 환산할 수 없습니다.", "TAZAPAY_APM_FX");
+                }
+                chargeAmount = converted.get().setScale(0, java.math.RoundingMode.HALF_UP);
+                if (chargeAmount.compareTo(BigDecimal.ONE) < 0) {
+                    chargeAmount = BigDecimal.ONE;
+                }
+            } else if (chargeAmount != null) {
+                chargeAmount = chargeAmount.setScale(0, java.math.RoundingMode.HALF_UP);
+            }
+        }
+
+        tazapaySaleRecordService.recordOrTouchPending(orgUnitId, orderNo, chargeAmount,
+                chargeCurrency, null, origin,
+                charge.shopperDisplayAmount() != null ? charge.shopperDisplayAmount() : charge.pgAmount(),
+                charge.shopperDisplayCurrency() != null && !charge.shopperDisplayCurrency().isBlank()
+                        ? charge.shopperDisplayCurrency() : charge.settlementCurrency(),
                 buyerName, buyerEmail, buyerTel, body);
 
         String publicBase = resolvePublicApiBase(req);
@@ -222,16 +265,24 @@ public class TazapayPaymentService {
         boolean sendRealEmail = pgBuyerEmailAttestService.shouldSendRealBuyerEmail(orgUnitId);
         Map<String, Object> api;
         if (apm) {
-            /* 한국 APM — create+confirm → 리다이렉트. 카드 embed/호스티드와 분기. on_behalf_of 미사용. */
-            String buyerCountry = firstNonBlank(
-                    str(body.get("payCountry")), str(body.get("country")),
-                    str(body.get("countryCode")), "KR");
-            api = apiClient.createPayin(creds, pgOrderRef, charge.pgAmount(), charge.settlementCurrency(),
-                    buyerEmail, buyerName, buyerCountry, returnUrl, cancelUrl, webhookUrl, sendRealEmail,
+            /* 한국 APM — create+confirm → 지갑 리다이렉트. 실패 시 선택 수단만 연 체크아웃으로 이어간다. */
+            api = apiClient.createPayin(creds, pgOrderRef, chargeAmount, chargeCurrency,
+                    buyerEmail, buyerName, "KR", returnUrl, cancelUrl, webhookUrl, sendRealEmail,
                     TazapayApiClient.PayinOptions.apmRedirect(tazapayMethodType));
-        } else if (hosted) {
+            String firstRedirect = str(api.get("redirectUrl"));
+            if (!Boolean.TRUE.equals(api.get("ok")) || firstRedirect.isBlank()) {
+                log.info("TAZAPAY APM payin fallback mid={} order={} method={} ok={} msg={}",
+                        compCode, orderNo, methodKey, api.get("ok"), str(api.get("message")));
+                api = apiClient.createCheckout(creds, pgOrderRef, chargeAmount, chargeCurrency,
+                        buyerEmail, returnUrl, cancelUrl, webhookUrl, sendRealEmail, "KR",
+                        java.util.List.of(tazapayMethodType));
+            }
+        } else if (hosted || !apm) {
+            String checkoutCountry = firstNonBlank(
+                    str(body.get("payCountry")), str(body.get("country")),
+                    str(body.get("countryCode")), str(body.get("billingCountry")));
             api = apiClient.createCheckout(creds, pgOrderRef, charge.pgAmount(), charge.settlementCurrency(),
-                    buyerEmail, returnUrl, cancelUrl, webhookUrl, sendRealEmail);
+                    buyerEmail, returnUrl, cancelUrl, webhookUrl, sendRealEmail, checkoutCountry);
         } else {
             String buyerCountry = firstNonBlank(
                     str(body.get("payCountry")), str(body.get("country")),
@@ -248,14 +299,25 @@ public class TazapayPaymentService {
             if (code.isBlank()) {
                 code = "TAZAPAY_CREATE";
             }
+            if (apm) {
+                log.warn("TAZAPAY APM create failed mid={} order={} method={} code={} msg={}",
+                        compCode, orderNo, methodKey, code, msg);
+                return fail("간편결제를 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.", "TAZAPAY_APM_START");
+            }
             return fail(msg, code);
         }
         String payinId = str(api.get("payinId"));
         if (!payinId.isBlank()) {
-            tazapaySaleRecordService.recordOrTouchPending(orgUnitId, orderNo, charge.pgAmount(),
-                    charge.settlementCurrency(), payinId, origin,
-                    charge.shopperDisplayAmount(), charge.shopperDisplayCurrency(),
+            tazapaySaleRecordService.recordOrTouchPending(orgUnitId, orderNo, chargeAmount,
+                    chargeCurrency, payinId, origin,
+                    charge.shopperDisplayAmount() != null ? charge.shopperDisplayAmount() : charge.pgAmount(),
+                    charge.shopperDisplayCurrency() != null && !charge.shopperDisplayCurrency().isBlank()
+                            ? charge.shopperDisplayCurrency() : charge.settlementCurrency(),
                     buyerName, buyerEmail, buyerTel, body);
+            if (!apm && body != null) {
+                tazapaySaleRecordService.applyCardMask(compCode, orderNo,
+                        firstNonBlank(str(body.get("payCardno")), str(body.get("cardNo")), str(body.get("cardNumber"))));
+            }
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -267,8 +329,15 @@ public class TazapayPaymentService {
         data.put("referenceId", pgOrderRef);
         data.put("orderNo", orderNo);
         data.put("compId", compCode);
-        data.put("amount", charge.pgAmount().stripTrailingZeros().toPlainString());
-        data.put("currency", charge.settlementCurrency());
+        data.put("amount", chargeAmount.stripTrailingZeros().toPlainString());
+        data.put("currency", chargeCurrency);
+        if (apm) {
+            data.put("displayAmount", (charge.shopperDisplayAmount() != null
+                    ? charge.shopperDisplayAmount() : charge.pgAmount()).stripTrailingZeros().toPlainString());
+            data.put("displayCurrency", charge.shopperDisplayCurrency() != null
+                    && !charge.shopperDisplayCurrency().isBlank()
+                    ? charge.shopperDisplayCurrency() : charge.settlementCurrency());
+        }
         data.put("successUrl", returnUrl);
         data.put("cancelUrl", cancelUrl);
         data.put("paymentMethod", methodKey);
@@ -278,7 +347,7 @@ public class TazapayPaymentService {
             data.put("redirectUrl", redirectUrl);
         }
         if (apm && redirectUrl.isBlank()) {
-            return fail("간편결제 리다이렉트 URL을 받지 못했습니다. 온보딩·수단 활성 여부를 확인하세요.",
+            return fail("간편결제를 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.",
                     "TAZAPAY_APM_REDIRECT_MISSING");
         }
 
@@ -288,6 +357,340 @@ public class TazapayPaymentService {
         out.put("data", data);
         log.info("TAZAPAY payin created mid={} order={} ref={} payin={} method={} apm={} hosted={}",
                 compCode, orderNo, pgOrderRef, payinId, methodKey, apm, hosted);
+        return out;
+    }
+
+    /**
+     * ICOPAY 인라인 카드 입력 → 토큰화 후 payin 확정. 구매자 화면에는 카드 입력창만 사용한다.
+     */
+    public Map<String, Object> confirmInlineCard(Long orgUnitId, Map<String, Object> body,
+                                                 HttpServletRequest req, String userAgent) {
+        if (orgUnitId == null) {
+            return fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND");
+        }
+        Optional<OrgUnit> ou = orgUnitRepository.findById(orgUnitId);
+        if (ou.isEmpty()) {
+            return fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND");
+        }
+        Optional<TazapayCredentials> credOpt = resolveCredentials(orgUnitId);
+        if (credOpt.isEmpty() || !credOpt.get().isApiUsable()) {
+            return fail("결제 설정을 확인해 주세요.", "TAZAPAY_CREDENTIALS_MISSING");
+        }
+        TazapayCredentials creds = credOpt.get();
+        String compCode = ou.get().getCode();
+        String orderNo = str(body != null ? body.get("orderNo") : null);
+        if (orderNo.isBlank()) {
+            return fail("orderNo가 필요합니다.", "INVALID_ORDER_NO");
+        }
+        Optional<PgTrnsctn> txnOpt = tazapaySaleRecordService.findByMerchantAndOrder(compCode, orderNo);
+        if (txnOpt.isEmpty()) {
+            return fail("결제 주문을 찾을 수 없습니다.", "NOT_FOUND");
+        }
+        PgTrnsctn txn = txnOpt.get();
+        String st = txn.getStatus() != null ? txn.getStatus().trim() : "";
+        if ("10".equals(st) || "00".equals(st)) {
+            Map<String, Object> done = new LinkedHashMap<>();
+            done.put("success", true);
+            done.put("paid", true);
+            done.put("pgVendor", "ICOPAY");
+            return done;
+        }
+        String payinId = firstNonBlank(str(body.get("payinId")),
+                txn.getChillTransactionId() != null ? txn.getChillTransactionId() : "");
+        String storedPayin = txn.getChillTransactionId() != null ? txn.getChillTransactionId().trim() : "";
+        if (payinId.isBlank() || (!storedPayin.isBlank() && !storedPayin.equals(payinId))) {
+            return fail("결제 주문을 확인할 수 없습니다.", "INVALID_PAYIN_ID");
+        }
+        String clientToken = str(body.get("clientToken"));
+        if (clientToken.isBlank()) {
+            return fail("결제 세션이 없습니다.", "TAZAPAY_SESSION");
+        }
+
+        String pan = PayCardBrandDetector.normalizePan(firstNonBlank(
+                str(body.get("payCardno")), str(body.get("cardNo")), str(body.get("cardNumber"))));
+        String brand = firstNonBlank(str(body.get("payCardBrand")), str(body.get("cardBrand")));
+        String lang = firstNonBlank(str(body.get("lang")), str(body.get("langCode")), "KO");
+        String first = str(body.get("payFirstname"));
+        String last = str(body.get("payLastname"));
+        String holder = firstNonBlank(str(body.get("holderName")), str(body.get("cardHolderName")),
+                (first + " " + last).trim(), str(body.get("buyerName")));
+        if (body != null) {
+            body.put("payCardno", pan);
+            body.put("holderName", holder);
+        }
+        Map<String, Object> cardBlock = payCardPolicyService.saleFailIfCardRejected(
+                orgUnitId, PgVendor.TAZAPAY, body);
+        if (cardBlock != null) {
+            return cardBlock;
+        }
+        if (pan.length() < 12) {
+            return fail("카드번호를 확인해 주세요.", "INVALID_PAN");
+        }
+        int month = parseMonth(str(body.get("payCardmonth")), str(body.get("expiryMonth")));
+        int year = parseYear(str(body.get("payCardyear")), str(body.get("expiryYear")));
+        String cvv = digits(firstNonBlank(str(body.get("payCardcvv")), str(body.get("cvv"))));
+        if (month < 1 || month > 12 || year < 2000) {
+            return fail("유효기간을 확인해 주세요.", "INVALID_EXPIRY");
+        }
+        if (cvv.length() < 3 || cvv.length() > 4) {
+            return fail("CVV를 확인해 주세요.", "INVALID_CVV");
+        }
+        if (holder.isBlank()) {
+            return fail("카드 소유자 이름을 입력해 주세요.", "INVALID_HOLDER");
+        }
+        holder = holder.replaceAll("[^A-Za-z \\-'.]", "").trim();
+        if (holder.isBlank()) {
+            holder = "CARD HOLDER";
+        }
+
+        tazapaySaleRecordService.applyCardMask(compCode, orderNo, pan);
+        PayCardBrand detected = PayCardBrandDetector.detect(pan);
+        String scheme = schemeOf(detected, pan);
+        boolean checkoutSession = payinId.startsWith("chk_");
+        Map<String, Object> tokenRes = apiClient.tokenizeCard(
+                creds, pan, cvv, month, year, holder, scheme, checkoutSession ? clientToken : null);
+        if (!Boolean.TRUE.equals(tokenRes.get("ok")) && "amex".equals(scheme)) {
+            tokenRes = apiClient.tokenizeCard(creds, pan, cvv, month, year, holder, "american_express",
+                    checkoutSession ? clientToken : null);
+        }
+        if (!Boolean.TRUE.equals(tokenRes.get("ok"))) {
+            String msg = str(tokenRes.get("message"));
+            tazapaySaleRecordService.applyFailedOutcome(orderNo, compCode, payinId,
+                    "TAZAPAY_TOKEN_FAIL", msg.isBlank() ? "카드 정보를 확인해 주세요." : msg);
+            return fail(msg.isBlank() ? "카드 정보를 확인해 주세요." : msg, str(tokenRes.get("errorCode")));
+        }
+        String token = str(tokenRes.get("token"));
+        String currency = firstNonBlank(
+                txn.getCurType(), str(body.get("currency")), "USD").toUpperCase(Locale.ROOT);
+        if (checkoutSession) {
+            return confirmCheckoutCard(creds, txn, compCode, orderNo, payinId, clientToken, token,
+                    pan, month, year, holder, scheme, currency);
+        }
+        String successUrl = firstNonBlank(str(body.get("successUrl")), str(body.get("success_url")));
+        String cancelUrl = firstNonBlank(str(body.get("cancelUrl")), str(body.get("cancel_url")));
+        String ua = userAgent != null && !userAgent.isBlank()
+                ? userAgent
+                : (req != null && req.getHeader("User-Agent") != null ? req.getHeader("User-Agent") : "");
+
+        ObjectNode confirm = apiClient.objectMapper().createObjectNode();
+        if (!successUrl.isBlank()) {
+            confirm.put("success_url", successUrl);
+        }
+        if (!cancelUrl.isBlank()) {
+            confirm.put("cancel_url", cancelUrl);
+        }
+        String pspOk = successUrl.isBlank() ? cancelUrl : successUrl;
+        String pspCancel = cancelUrl.isBlank() ? successUrl : cancelUrl;
+        if (!pspOk.isBlank()) {
+            confirm.put("psp_success_url", pspOk);
+        }
+        if (!pspCancel.isBlank()) {
+            confirm.put("psp_cancel_url", pspCancel);
+        }
+        confirm.put("payment_method_type", "card");
+        confirm.put("charge_currency", currency);
+        confirm.put("txn_source", "3.0.0-card");
+        ObjectNode pmd = confirm.putObject("payment_method_details");
+        pmd.put("type", "card");
+        ObjectNode card = pmd.putObject("card");
+        card.put("token", token);
+        card.put("month", month);
+        card.put("year", year);
+        card.put("card_holder_name", holder);
+        card.put("first_6_digits", pan.substring(0, Math.min(6, pan.length())));
+        card.put("first_8_digits", pan.substring(0, Math.min(8, pan.length())));
+        card.put("last_4_digits", pan.substring(Math.max(0, pan.length() - 4)));
+        card.put("card_scheme", scheme);
+        ObjectNode forter = card.putObject("forter_info");
+        forter.put("user_agent", ua);
+
+        Map<String, Object> confirmed = apiClient.confirmCardPayin(creds, payinId, clientToken, confirm);
+        if (!Boolean.TRUE.equals(confirmed.get("ok"))) {
+            String msg = str(confirmed.get("message"));
+            tazapaySaleRecordService.applyFailedOutcome(orderNo, compCode, payinId,
+                    "TAZAPAY_CONFIRM_FAIL", msg.isBlank() ? "결제에 실패했습니다." : msg);
+            return fail(msg.isBlank() ? "결제에 실패했습니다." : msg,
+                    firstNonBlank(str(confirmed.get("errorCode")), "TAZAPAY_CONFIRM"));
+        }
+
+        String redirect = str(confirmed.get("redirectUrl"));
+        Object raw = confirmed.get("raw");
+        if (redirect.isBlank() && raw instanceof JsonNode node) {
+            JsonNode data = node.has("data") ? node.get("data") : node;
+            redirect = textNode(data, "redirect_url", "url");
+            if (redirect.isBlank() && data != null && data.has("latest_payment_attempt_data")) {
+                redirect = textNode(data.get("latest_payment_attempt_data"), "redirect_url", "url");
+            }
+        }
+        if (!redirect.isBlank()) {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("success", true);
+            data.put("pending", true);
+            data.put("redirectUrl", redirect);
+            data.put("orderNo", orderNo);
+            data.put("payinId", payinId);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", true);
+            out.put("pgVendor", "ICOPAY");
+            out.put("data", data);
+            out.put("redirectUrl", redirect);
+            return out;
+        }
+
+        Optional<PgTrnsctn> paid = confirmPaidViaGetPayin(compCode, orderNo);
+        if (paid.isEmpty()) {
+            Map<String, Object> payin = apiClient.getPayin(creds, payinId);
+            Object payinRaw = payin.get("raw");
+            if (payinRaw instanceof JsonNode node && TazapayApiClient.isFailedStatus(node)) {
+                tazapaySaleRecordService.applyFailedOutcome(orderNo, compCode, payinId,
+                        "TAZAPAY_CONFIRM_FAIL", "결제에 실패했습니다.");
+                return fail("결제에 실패했습니다.", "TAZAPAY_CONFIRM_FAIL");
+            }
+            if (raw instanceof JsonNode node && TazapayApiClient.isPaidStatus(node.has("data") ? node.get("data") : node)) {
+                paid = tazapaySaleRecordService.applyPaidOutcome(orderNo, compCode, payinId,
+                        txn.getPayNo() != null ? txn.getPayNo() : "");
+            }
+        }
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("success", true);
+        data.put("paid", paid.isPresent());
+        data.put("pending", paid.isEmpty());
+        data.put("orderNo", orderNo);
+        data.put("payinId", payinId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("success", true);
+        out.put("pgVendor", "ICOPAY");
+        out.put("data", data);
+        return out;
+    }
+
+    private Map<String, Object> confirmCheckoutCard(TazapayCredentials creds, PgTrnsctn txn,
+                                                   String compCode, String orderNo, String checkoutId,
+                                                   String sessionToken, String cardToken, String pan,
+                                                   int month, int year, String holder, String scheme,
+                                                   String currency) {
+        ObjectNode attempt = apiClient.objectMapper().createObjectNode();
+        attempt.put("payin_id", checkoutId);
+        attempt.put("payment_method_type", "card");
+        attempt.put("payment_method_name", "Card");
+        attempt.put("charge_currency", currency);
+        attempt.put("amount", TazapayApiClient.toMinorUnits(txn.getAmtKrw(), currency));
+        String checkoutBase = creds.sandbox()
+                ? "https://checkout-sandbox.tazapay.com"
+                : "https://checkout.tazapay.com";
+        attempt.put("redirect_url", checkoutBase + "/3ds-callback?psp=sandbox");
+        attempt.put("abort_url", checkoutBase + "/3ds-callback?psp=sandbox");
+        ObjectNode meta = attempt.putObject("psp_metadata");
+        meta.put("token", cardToken);
+        meta.put("month", month);
+        meta.put("year", year);
+        meta.put("first_6_digits", pan.substring(0, Math.min(6, pan.length())));
+        meta.put("last_4_digits", pan.substring(Math.max(0, pan.length() - 4)));
+        meta.put("card_holder_name", holder);
+        meta.put("card_scheme", scheme);
+
+        Map<String, Object> attempted = apiClient.attemptCheckoutCard(creds, sessionToken, attempt);
+        if (!Boolean.TRUE.equals(attempted.get("ok"))) {
+            String msg = str(attempted.get("message"));
+            tazapaySaleRecordService.applyFailedOutcome(orderNo, compCode, checkoutId,
+                    "TAZAPAY_CONFIRM_FAIL", msg.isBlank() ? "결제에 실패했습니다." : msg);
+            return fail(msg.isBlank() ? "결제에 실패했습니다." : msg,
+                    firstNonBlank(str(attempted.get("errorCode")), "TAZAPAY_CONFIRM"));
+        }
+        String redirect = checkoutRedirectUrl(attempted.get("raw"));
+        if (!redirect.isBlank()) {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("success", true);
+            data.put("pending", true);
+            data.put("redirectUrl", redirect);
+            data.put("orderNo", orderNo);
+            data.put("payinId", checkoutId);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("success", true);
+            out.put("pgVendor", "ICOPAY");
+            out.put("data", data);
+            return out;
+        }
+        boolean paid = checkoutPaid(creds, checkoutId);
+        if (!paid) {
+            try {
+                Thread.sleep(1500);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+            paid = checkoutPaid(creds, checkoutId);
+        }
+        if (paid) {
+            tazapaySaleRecordService.applyPaidOutcome(orderNo, compCode, checkoutId,
+                    txn.getPayNo() != null ? txn.getPayNo() : "");
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("success", true);
+        data.put("paid", paid);
+        data.put("pending", !paid);
+        data.put("orderNo", orderNo);
+        data.put("payinId", checkoutId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("success", true);
+        out.put("pgVendor", "ICOPAY");
+        out.put("data", data);
+        return out;
+    }
+
+    private static String checkoutRedirectUrl(Object raw) {
+        if (!(raw instanceof JsonNode node)) {
+            return "";
+        }
+        JsonNode data = node.has("data") ? node.get("data") : node;
+        if (data == null) {
+            return "";
+        }
+        String direct = textNode(data, "redirect_url");
+        if (!direct.isBlank()) {
+            return direct;
+        }
+        if (data.has("latest_payment_attempt_data")) {
+            return textNode(data.get("latest_payment_attempt_data"), "redirect_url");
+        }
+        return "";
+    }
+
+    private boolean checkoutPaid(TazapayCredentials creds, String checkoutId) {
+        Map<String, Object> got = apiClient.getCheckout(creds, checkoutId);
+        Object raw = got.get("raw");
+        if (!(raw instanceof JsonNode node)) {
+            return false;
+        }
+        JsonNode data = node.has("data") ? node.get("data") : node;
+        String pay = data != null && data.has("payment_status") ? data.get("payment_status").asText("") : "";
+        return "paid".equalsIgnoreCase(pay) || TazapayApiClient.isPaidStatus(data);
+    }
+
+    public Long resolveOrgIdByCompId(String compId) {
+        if (compId == null || compId.isBlank()) {
+            return null;
+        }
+        return orgUnitRepository.findByCode(compId.trim()).map(OrgUnit::getId).orElse(null);
+    }
+
+    public Map<String, Object> resolveHostedReturn(String rt) {
+        Optional<HostedPayReturnTokenService.ReturnPayload> p =
+                hostedPayReturnTokenService.parseValid(rt, PgVendor.TAZAPAY);
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (p.isEmpty()) {
+            out.put("success", false);
+            out.put("message", "복귀 정보를 확인할 수 없습니다.");
+            out.put("errorCode", "INVALID_RETURN_TOKEN");
+            return out;
+        }
+        HostedPayReturnTokenService.ReturnPayload rp = p.get();
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("compId", rp.compId());
+        data.put("orderNo", rp.orderNo());
+        data.put("merchantApi", rp.merchantApi());
+        out.put("success", true);
+        out.put("data", data);
         return out;
     }
 
@@ -301,6 +704,7 @@ public class TazapayPaymentService {
         if (ou.isEmpty()) {
             return fail("가맹점을 찾을 수 없습니다.", "NOT_FOUND");
         }
+        confirmPaidViaGetPayin(ou.get().getCode(), orderNo);
         Optional<PgTrnsctn> txn = tazapaySaleRecordService.findByMerchantAndOrder(ou.get().getCode(), orderNo);
         if (txn.isEmpty()) {
             data.put("found", false);
@@ -312,6 +716,12 @@ public class TazapayPaymentService {
             data.put("transactionId", t.getTrnId());
             data.put("amount", t.getAmtKrw());
             data.put("currency", t.getCurType());
+            if (t.getDisplayAmt() != null) {
+                data.put("displayAmount", t.getDisplayAmt());
+            }
+            if (t.getDisplayCurType() != null && !t.getDisplayCurType().isBlank()) {
+                data.put("displayCurrency", t.getDisplayCurType());
+            }
             if (t.getChillTransactionId() != null && !t.getChillTransactionId().isBlank()) {
                 data.put("pgTxnId", t.getChillTransactionId().trim());
             }
@@ -342,13 +752,18 @@ public class TazapayPaymentService {
         if (credOpt.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, Object> payin = apiClient.getPayin(credOpt.get(), payinId);
-        if (!Boolean.TRUE.equals(payin.get("ok"))) {
-            return Optional.empty();
+        boolean paid;
+        if (payinId.startsWith("chk_")) {
+            paid = checkoutPaid(credOpt.get(), payinId);
+        } else {
+            Map<String, Object> payin = apiClient.getPayin(credOpt.get(), payinId);
+            if (!Boolean.TRUE.equals(payin.get("ok"))) {
+                return Optional.empty();
+            }
+            Object raw = payin.get("raw");
+            paid = raw instanceof com.fasterxml.jackson.databind.JsonNode
+                    && TazapayApiClient.isPaidStatus((com.fasterxml.jackson.databind.JsonNode) raw);
         }
-        Object raw = payin.get("raw");
-        boolean paid = raw instanceof com.fasterxml.jackson.databind.JsonNode
-                && TazapayApiClient.isPaidStatus((com.fasterxml.jackson.databind.JsonNode) raw);
         if (!paid) {
             return Optional.empty();
         }
@@ -404,6 +819,95 @@ public class TazapayPaymentService {
 
     private static String nz(String s) {
         return s == null ? "" : s.trim();
+    }
+
+    private static int parseMonth(String... vals) {
+        for (String v : vals) {
+            String d = digits(v);
+            if (d.isBlank()) {
+                continue;
+            }
+            try {
+                return Integer.parseInt(d);
+            } catch (NumberFormatException ignored) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    private static int parseYear(String... vals) {
+        for (String v : vals) {
+            String d = digits(v);
+            if (d.isBlank()) {
+                continue;
+            }
+            try {
+                int y = Integer.parseInt(d);
+                if (y < 100) {
+                    y += 2000;
+                }
+                return y;
+            } catch (NumberFormatException ignored) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    private static String digits(String s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= '0' && c <= '9') {
+                b.append(c);
+            }
+        }
+        return b.toString();
+    }
+
+    private static String schemeOf(PayCardBrand brand, String pan) {
+        if (brand == PayCardBrand.VISA) {
+            return "visa";
+        }
+        if (brand == PayCardBrand.MASTERCARD) {
+            return "mastercard";
+        }
+        if (brand == PayCardBrand.AMEX) {
+            return "amex";
+        }
+        if (brand == PayCardBrand.JCB) {
+            return "jcb";
+        }
+        if (brand == PayCardBrand.UNIONPAY) {
+            return "unionpay";
+        }
+        if (brand == PayCardBrand.DINERS) {
+            return "diners";
+        }
+        if (pan != null && (pan.startsWith("6011") || pan.startsWith("65"))) {
+            return "discover";
+        }
+        return brand != null ? brand.name().toLowerCase(Locale.ROOT) : "visa";
+    }
+
+    private static String textNode(JsonNode n, String... keys) {
+        if (n == null || keys == null) {
+            return "";
+        }
+        for (String k : keys) {
+            JsonNode v = n.get(k);
+            if (v != null && !v.isNull() && v.isValueNode()) {
+                String s = v.asText("").trim();
+                if (!s.isBlank()) {
+                    return s;
+                }
+            }
+        }
+        return "";
     }
 
     private static Map<String, Object> fail(String message, String code) {

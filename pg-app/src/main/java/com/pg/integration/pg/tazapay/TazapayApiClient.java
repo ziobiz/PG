@@ -29,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Tazapay REST — {@code POST /v3/payin}, {@code GET /v3/payin/{id}}, {@code POST /v3/checkout},
@@ -41,7 +40,6 @@ public class TazapayApiClient {
 
     private static final Logger log = LoggerFactory.getLogger(TazapayApiClient.class);
     private static final String STATEMENT_DESCRIPTOR = "ICOPAY";
-    private static final Set<String> ZERO_DECIMAL = Set.of("JPY", "KRW", "VND", "CLP", "BIF");
 
     /** APM create+confirm 시 추가 옵션. */
     public static final class PayinOptions {
@@ -155,12 +153,7 @@ public class TazapayApiClient {
         customer.put("country", cc);
         body.set("customer_details", customer);
 
-        String[] allowed = PgOutboundUrlPolicy.allowedIcopayAndNotiBases(IcopayPublicIdentity.API_BASE_URL, webhookUrl);
-        String safe = IcopayPublicIdentity.API_BASE_URL + "/tazapay-pay.html";
-        body.put("success_url", PgOutboundUrlPolicy.enforceOwnDomain(successUrl, safe, allowed));
-        body.put("cancel_url", PgOutboundUrlPolicy.enforceOwnDomain(cancelUrl, safe, allowed));
-        body.put("webhook_url", PgOutboundUrlPolicy.enforceOwnDomain(webhookUrl,
-                PgOutboundUrlPolicy.DEFAULT_NOTI_BASE + "/noti/tazapay", allowed));
+        putOutboundUrls(body, successUrl, cancelUrl, webhookUrl);
 
         if (opt.paymentMethods != null && !opt.paymentMethods.isEmpty()) {
             ArrayNode arr = body.putArray("payment_methods");
@@ -203,6 +196,109 @@ public class TazapayApiClient {
         return getJson(creds, q);
     }
 
+    /**
+     * 카드 토큰화 — {@code POST /v3/pol/token}. PAN은 요청 본문에만 쓰고 로그에 남기지 않는다.
+     */
+    public Map<String, Object> tokenizeCard(TazapayCredentials creds,
+                                            String cardNumber,
+                                            String cvv,
+                                            int expiryMonth,
+                                            int expiryYear,
+                                            String holderName,
+                                            String cardScheme) {
+        if (creds == null) {
+            return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
+        }
+        ObjectNode body = objectMapper.createObjectNode();
+        ObjectNode card = body.putObject("card");
+        card.put("card_number", cardNumber != null ? cardNumber : "");
+        card.put("cvv", cvv != null ? cvv : "");
+        card.put("expiry_month", expiryMonth);
+        card.put("expiry_year", expiryYear);
+        card.put("card_holder_name", holderName != null ? holderName : "");
+        if (cardScheme != null && !cardScheme.isBlank()) {
+            card.put("card_scheme", cardScheme.trim().toLowerCase(Locale.ROOT));
+        }
+        return tokenizeCard(creds, cardNumber, cvv, expiryMonth, expiryYear, holderName, cardScheme, null);
+    }
+
+    public Map<String, Object> tokenizeCard(TazapayCredentials creds,
+                                            String cardNumber,
+                                            String cvv,
+                                            int expiryMonth,
+                                            int expiryYear,
+                                            String holderName,
+                                            String cardScheme,
+                                            String sessionToken) {
+        if (creds == null) {
+            return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
+        }
+        ObjectNode body = objectMapper.createObjectNode();
+        ObjectNode card = body.putObject("card");
+        card.put("card_number", cardNumber != null ? cardNumber : "");
+        card.put("cvv", cvv != null ? cvv : "");
+        card.put("expiry_month", expiryMonth);
+        card.put("expiry_year", expiryYear);
+        card.put("card_holder_name", holderName != null ? holderName : "");
+        if (cardScheme != null && !cardScheme.isBlank()) {
+            card.put("card_scheme", cardScheme.trim().toLowerCase(Locale.ROOT));
+        }
+        return postSessionJson(creds, "/v3/pol/token", body, sessionToken, true,
+                creds.sandbox() ? "https://payinui-sandbox.tazapay.com" : "https://payinui.tazapay.com");
+    }
+
+    /** 호스티드 체크아웃 카드 승인 — {@code POST /v3/payin/attempt}. */
+    public Map<String, Object> attemptCheckoutCard(TazapayCredentials creds, String sessionToken, ObjectNode body) {
+        if (creds == null) {
+            return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
+        }
+        if (sessionToken == null || sessionToken.isBlank()) {
+            return err("TAZAPAY_SESSION", "결제 세션이 없습니다.");
+        }
+        String origin = creds.sandbox() ? "https://checkout-sandbox.tazapay.com" : "https://checkout.tazapay.com";
+        return postSessionJson(creds, "/v3/payin/attempt",
+                body != null ? body : objectMapper.createObjectNode(),
+                sessionToken.trim(), false, origin);
+    }
+
+    public Map<String, Object> getCheckout(TazapayCredentials creds, String checkoutId) {
+        if (creds == null || !creds.isApiUsable()) {
+            return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
+        }
+        String id = checkoutId != null ? checkoutId.trim() : "";
+        if (id.isBlank()) {
+            return err("INVALID_PAYIN_ID", "checkout id가 필요합니다.");
+        }
+        return getJson(creds, "/v3/checkout/" + encPath(id));
+    }
+
+    /**
+     * 카드 토큰으로 payin 확정 — {@code POST /v3/payin/{id}/confirm}.
+     * 세션 토큰은 {@code x-session-token}.
+     */
+    public Map<String, Object> confirmCardPayin(TazapayCredentials creds,
+                                                String payinId,
+                                                String sessionToken,
+                                                ObjectNode confirmBody) {
+        if (creds == null) {
+            return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
+        }
+        String id = payinId != null ? payinId.trim() : "";
+        if (id.isBlank() || !id.matches("[A-Za-z0-9._\\-]{4,80}")) {
+            return err("INVALID_PAYIN_ID", "payin id가 필요합니다.");
+        }
+        if (sessionToken == null || sessionToken.isBlank()) {
+            return err("TAZAPAY_SESSION", "결제 세션이 없습니다.");
+        }
+        return postSessionJson(creds, "/v3/payin/" + encPath(id) + "/confirm",
+                confirmBody != null ? confirmBody : objectMapper.createObjectNode(),
+                sessionToken.trim(), false);
+    }
+
+    public ObjectMapper objectMapper() {
+        return objectMapper;
+    }
+
     public Map<String, Object> getPayin(TazapayCredentials creds, String payinId) {
         if (creds == null || !creds.isApiUsable()) {
             return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
@@ -223,7 +319,7 @@ public class TazapayApiClient {
                                               String cancelUrl,
                                               String webhookUrl) {
         return createCheckout(creds, referenceId, amount, currency, customerEmail,
-                successUrl, cancelUrl, webhookUrl, false);
+                successUrl, cancelUrl, webhookUrl, false, null);
     }
 
     public Map<String, Object> createCheckout(TazapayCredentials creds,
@@ -235,6 +331,36 @@ public class TazapayApiClient {
                                               String cancelUrl,
                                               String webhookUrl,
                                               boolean sendRealBuyerEmail) {
+        return createCheckout(creds, referenceId, amount, currency, customerEmail,
+                successUrl, cancelUrl, webhookUrl, sendRealBuyerEmail, null);
+    }
+
+    public Map<String, Object> createCheckout(TazapayCredentials creds,
+                                              String referenceId,
+                                              BigDecimal amount,
+                                              String currency,
+                                              String customerEmail,
+                                              String successUrl,
+                                              String cancelUrl,
+                                              String webhookUrl,
+                                              boolean sendRealBuyerEmail,
+                                              String customerCountry) {
+        return createCheckout(creds, referenceId, amount, currency, customerEmail,
+                successUrl, cancelUrl, webhookUrl, sendRealBuyerEmail, customerCountry, null);
+    }
+
+    /** APM 폴백 — 선택한 간편결제만 지정한 체크아웃. 반환 {@code url}은 구매자 리다이렉트에 쓴다. */
+    public Map<String, Object> createCheckout(TazapayCredentials creds,
+                                              String referenceId,
+                                              BigDecimal amount,
+                                              String currency,
+                                              String customerEmail,
+                                              String successUrl,
+                                              String cancelUrl,
+                                              String webhookUrl,
+                                              boolean sendRealBuyerEmail,
+                                              String customerCountry,
+                                              java.util.Collection<String> paymentMethods) {
         if (creds == null || !creds.isApiUsable()) {
             return err("TAZAPAY_CREDENTIALS", "Tazapay API 키가 없습니다.");
         }
@@ -256,24 +382,73 @@ public class TazapayApiClient {
         customer.put("email",
                 PgOutboundMerchantPrivacy.safePgCustomerEmail(customerEmail, sendRealBuyerEmail));
         customer.put("name", "Customer");
-        customer.put("country", "US");
+        String cc = customerCountry != null ? customerCountry.trim().toUpperCase(Locale.ROOT) : "";
+        if (cc.length() != 2 || !cc.chars().allMatch(Character::isLetter)) {
+            cc = "HKD".equals(cur) ? "HK" : "US";
+        }
+        customer.put("country", cc);
         body.set("customer_details", customer);
 
-        String[] allowed = PgOutboundUrlPolicy.allowedIcopayAndNotiBases(IcopayPublicIdentity.API_BASE_URL, webhookUrl);
-        String safe = IcopayPublicIdentity.API_BASE_URL + "/tazapay-pay.html";
-        body.put("success_url", PgOutboundUrlPolicy.enforceOwnDomain(successUrl, safe, allowed));
-        body.put("cancel_url", PgOutboundUrlPolicy.enforceOwnDomain(cancelUrl, safe, allowed));
-        body.put("webhook_url", PgOutboundUrlPolicy.enforceOwnDomain(webhookUrl,
-                PgOutboundUrlPolicy.DEFAULT_NOTI_BASE + "/noti/tazapay", allowed));
+        putOutboundUrls(body, successUrl, cancelUrl, webhookUrl);
+
+        if (paymentMethods != null && !paymentMethods.isEmpty()) {
+            com.fasterxml.jackson.databind.node.ArrayNode arr = body.putArray("payment_methods");
+            for (String m : paymentMethods) {
+                if (m != null && !m.isBlank()) {
+                    arr.add(m.trim());
+                }
+            }
+        }
 
         return postJson(creds, "/v3/checkout", body);
+    }
+
+    /** DV(api-dev)·라이브 return URL 유지. api-dev 를 라이브로 덮어쓰지 않음. */
+    private static void putOutboundUrls(ObjectNode body, String successUrl, String cancelUrl, String webhookUrl) {
+        String[] allowed = PgOutboundUrlPolicy.allowedIcopayAndNotiBases(
+                IcopayPublicIdentity.API_BASE_URL, webhookUrl);
+        String safeBase = originOfOwnUrl(successUrl, allowed);
+        if (safeBase == null || safeBase.isBlank()) {
+            safeBase = IcopayPublicIdentity.API_BASE_URL;
+        }
+        String safe = safeBase.replaceAll("/+$", "") + "/tazapay-pay.html";
+        body.put("success_url", PgOutboundUrlPolicy.enforceOwnDomain(successUrl, safe, allowed));
+        body.put("cancel_url", PgOutboundUrlPolicy.enforceOwnDomain(cancelUrl, safe, allowed));
+        String webhookSafe = webhookUrl != null && webhookUrl.contains("test.noti.icopay.net")
+                ? PgOutboundUrlPolicy.DEFAULT_NOTI_TEST_BASE + "/noti/tazapay"
+                : PgOutboundUrlPolicy.DEFAULT_NOTI_BASE + "/noti/tazapay";
+        body.put("webhook_url", PgOutboundUrlPolicy.enforceOwnDomain(webhookUrl, webhookSafe, allowed));
+    }
+
+    private static String originOfOwnUrl(String url, String... allowed) {
+        if (!PgOutboundUrlPolicy.isOwnDomain(url, allowed)) {
+            return null;
+        }
+        try {
+            java.net.URI u = java.net.URI.create(url.trim());
+            if (u.getScheme() == null || u.getHost() == null) {
+                return null;
+            }
+            int port = u.getPort();
+            boolean def = (("http".equalsIgnoreCase(u.getScheme()) && port == 80)
+                    || ("https".equalsIgnoreCase(u.getScheme()) && port == 443)
+                    || port < 0);
+            return u.getScheme() + "://" + u.getHost() + (def ? "" : ":" + port);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static boolean isPaidStatus(JsonNode root) {
         if (root == null) {
             return false;
         }
-        String st = textDeep(root, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
+        JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+        String pay = textDeep(data, "payment_status").toLowerCase(Locale.ROOT);
+        if (pay.contains("paid") || pay.contains("succeed") || pay.contains("success")) {
+            return true;
+        }
+        String st = textDeep(data, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
         return st.contains("succeed") || st.contains("success") || st.contains("paid")
                 || st.contains("complete") || st.equals("captured");
     }
@@ -282,15 +457,109 @@ public class TazapayApiClient {
         if (root == null) {
             return false;
         }
-        String st = textDeep(root, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
+        if (isPaidStatus(root)) {
+            return false;
+        }
+        JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+        String st = textDeep(data, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
         return st.contains("fail") || st.contains("cancel") || st.contains("expire")
                 || st.contains("void") || st.contains("decline");
+    }
+
+    private Map<String, Object> postSessionJson(TazapayCredentials creds, String path, ObjectNode body,
+                                               String sessionToken, boolean tokenCall) {
+        String payinUi = creds != null && !creds.sandbox()
+                ? "https://payinui.tazapay.com"
+                : "https://payinui-sandbox.tazapay.com";
+        return postSessionJson(creds, path, body, sessionToken, tokenCall, payinUi);
+    }
+
+    private Map<String, Object> postSessionJson(TazapayCredentials creds, String path, ObjectNode body,
+                                               String sessionToken, boolean tokenCall, String origin) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
+            String payinUi = origin != null && !origin.isBlank()
+                    ? origin
+                    : (creds.sandbox() ? "https://payinui-sandbox.tazapay.com" : "https://payinui.tazapay.com");
+            headers.set(HttpHeaders.ORIGIN, payinUi);
+            headers.set(HttpHeaders.REFERER, payinUi + "/");
+            if (sessionToken != null && !sessionToken.isBlank()) {
+                headers.set("x-session-token", sessionToken);
+            }
+            ResponseEntity<String> res = restTemplate.exchange(
+                    creds.apiBase() + path,
+                    HttpMethod.POST,
+                    new HttpEntity<>(objectMapper.writeValueAsString(body), headers),
+                    String.class);
+            return tokenCall ? parseTokenSuccess(res.getBody()) : parseSuccess(res.getBody());
+        } catch (HttpStatusCodeException e) {
+            log.warn("Tazapay POST {} HTTP {}: {}", path, e.getStatusCode().value(), clip(e.getResponseBodyAsString()));
+            return errFromBody(e.getResponseBodyAsString());
+        } catch (Exception e) {
+            return err("TAZAPAY_ERROR", "카드 결제 요청에 실패했습니다.");
+        }
+    }
+
+    private Map<String, Object> parseTokenSuccess(String raw) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return err("TAZAPAY_EMPTY", "빈 응답");
+        }
+        try {
+            JsonNode root = objectMapper.readTree(raw);
+            JsonNode data = root.has("data") ? root.get("data") : root;
+            String token = textDeep(data, "token", "card_token", "id");
+            if (token.isBlank() && data != null && data.has("card")) {
+                token = textDeep(data.get("card"), "token", "card_token");
+            }
+            if (token.isBlank()) {
+                return err("TAZAPAY_TOKEN", "카드 토큰을 받지 못했습니다.");
+            }
+            out.put("ok", true);
+            out.put("token", token);
+            return out;
+        } catch (Exception e) {
+            return err("TAZAPAY_PARSE", "응답 파싱 실패");
+        }
+    }
+
+    private Map<String, Object> errFromBody(String raw) {
+        String message = "카드 결제가 거절되었습니다.";
+        String code = "TAZAPAY_HTTP";
+        try {
+            if (raw != null && !raw.isBlank()) {
+                JsonNode root = objectMapper.readTree(raw);
+                JsonNode errors = root.get("errors");
+                if (errors != null && errors.isArray() && errors.size() > 0) {
+                    JsonNode first = errors.get(0);
+                    String m = textDeep(first, "message", "error");
+                    if (!m.isBlank()) {
+                        message = clip(m);
+                    }
+                    String c = textDeep(first, "code", "error_code");
+                    if (!c.isBlank()) {
+                        code = c;
+                    }
+                } else {
+                    String m = textDeep(root, "message", "error");
+                    if (!m.isBlank()) {
+                        message = clip(m);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            /* keep default */
+        }
+        return err(code, message);
     }
 
     private Map<String, Object> postJson(TazapayCredentials creds, String path, ObjectNode body) {
         try {
             HttpHeaders headers = authHeaders(creds);
             headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("Idempotency-Key", idempotencyKey(path, body));
             ResponseEntity<String> res = restTemplate.exchange(
                     creds.apiBase() + path,
                     HttpMethod.POST,
@@ -330,7 +599,7 @@ public class TazapayApiClient {
         try {
             JsonNode root = objectMapper.readTree(raw);
             JsonNode data = root.has("data") ? root.get("data") : root;
-            String clientToken = textDeep(data, "client_token", "clientToken");
+            String clientToken = textDeep(data, "client_token", "clientToken", "token");
             String id = textDeep(data, "id", "payin_id", "payinId");
             String status = textDeep(data, "status", "payment_status");
             String redirect = extractRedirectUrl(data);
@@ -397,17 +666,28 @@ public class TazapayApiClient {
         return h;
     }
 
+    /**
+     * Tazapay {@code amount} 는 통화와 무관하게 소수 2자리 정수이다.
+     * JPY 100 → 10000, HKD 10.00 → 1000. BTC/ETH 만 소수 8자리.
+     */
     public static long toMinorUnits(BigDecimal amount, String currency) {
         if (amount == null) {
             return 0L;
         }
         String cur = currency != null ? currency.trim().toUpperCase(Locale.ROOT) : "USD";
-        int scale = ZERO_DECIMAL.contains(cur) ? 0 : 2;
-        BigDecimal scaled = amount.setScale(scale, RoundingMode.HALF_UP);
-        if (scale == 0) {
-            return scaled.longValue();
+        int places = ("BTC".equals(cur) || "ETH".equals(cur)) ? 8 : 2;
+        RoundingMode mode = places == 2 ? RoundingMode.DOWN : RoundingMode.HALF_UP;
+        return amount.setScale(places, mode).movePointRight(places).longValue();
+    }
+
+    private static String idempotencyKey(String path, ObjectNode body) {
+        String ref = "";
+        if (body != null && body.has("reference_id") && !body.get("reference_id").isNull()) {
+            ref = body.get("reference_id").asText("");
         }
-        return scaled.movePointRight(2).longValue();
+        String seed = (path != null ? path : "") + "|" + ref + "|" + (body != null ? body.toString() : "");
+        String key = Integer.toHexString(seed.hashCode()) + "-" + java.util.UUID.randomUUID();
+        return key.length() > 255 ? key.substring(0, 255) : key;
     }
 
     private static String sanitizePersonName(String name) {
