@@ -57,6 +57,7 @@ public class SettlementVoidRefundFeeCorrectionService {
     private final DistributionFeeSnapshotApplier distributionFeeSnapshotApplier;
     private final MerchantReceivableRepository merchantReceivableRepository;
     private final SplitPayTxnFeeResolver splitPayTxnFeeResolver;
+    private final SettlementLedgerQueryBounds settlementLedgerQueryBounds;
 
     public SettlementVoidRefundFeeCorrectionService(
             SettlementRunRepository settlementRunRepository,
@@ -68,7 +69,8 @@ public class SettlementVoidRefundFeeCorrectionService {
             HqLedgerSysSettingsService hqLedgerSysSettingsService,
             DistributionFeeSnapshotApplier distributionFeeSnapshotApplier,
             MerchantReceivableRepository merchantReceivableRepository,
-            SplitPayTxnFeeResolver splitPayTxnFeeResolver) {
+            SplitPayTxnFeeResolver splitPayTxnFeeResolver,
+            SettlementLedgerQueryBounds settlementLedgerQueryBounds) {
         this.settlementRunRepository = settlementRunRepository;
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.feeListTxnBreakdownCalculator = feeListTxnBreakdownCalculator;
@@ -79,6 +81,7 @@ public class SettlementVoidRefundFeeCorrectionService {
         this.distributionFeeSnapshotApplier = distributionFeeSnapshotApplier;
         this.merchantReceivableRepository = merchantReceivableRepository;
         this.splitPayTxnFeeResolver = splitPayTxnFeeResolver;
+        this.settlementLedgerQueryBounds = settlementLedgerQueryBounds;
     }
 
     public record CorrectionRow(
@@ -132,7 +135,7 @@ public class SettlementVoidRefundFeeCorrectionService {
             }
             scanned++;
             List<PgTrnsctn> txList = pgTrnsctnRepository.findForSettlement(
-                    mid, run.resolvePeriodStartAt(), run.resolvePeriodEndAt());
+                    mid, settlementLedgerQueryBounds.queryStart(run), settlementLedgerQueryBounds.queryEnd(run));
             if (!batchHasAffectedStatus(txList)) {
                 skipped.add(new CorrectionRow(run.getId(), mid, run.getCalcDt(),
                         run.getTotalFee(), run.getTotalFee(), run.getPayAmt(), run.getPayAmt(),

@@ -266,6 +266,7 @@ public final class PgAgencyPayFollowCapability {
         m.put("pfRefundAfterDays", p.getPfRefundAfterDays());
         m.put("pfForceAfterDays", p.getPfForceAfterDays());
         m.put("pfRefundWindowStartMin", p.getPfRefundWindowStartMin());
+        m.put("pfFollowRefZone", p.getPfFollowRefZone() != null ? p.getPfFollowRefZone() : "");
         boolean followGlobal = p.getPfVoidStartMin() == null && p.getPfVoidEndMin() == null
                 && p.getPfRefundAfterDays() == null && p.getPfForceAfterDays() == null
                 && p.getPfRefundWindowStartMin() == null;

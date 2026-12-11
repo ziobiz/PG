@@ -36,6 +36,9 @@
     defaultOpt: {
       KO: '본사설정', EN: 'HQ settings', JP: '本社設定', CH: '总部设置', TH: 'ส่วนตั้งค่า HQ'
     },
+    displayTime: {
+      KO: '표시시간', EN: 'Display time', JP: '表示時間', CH: '显示时间', TH: 'เวลาที่แสดง'
+    },
     title: {
       KO: '현재 목록의 거래일·거래시간 표시만 일시 변경합니다. 본사 전산설정·DB는 바뀌지 않습니다.',
       EN: 'Temporarily changes transaction date/time display for this list only. HQ settings and DB are unchanged.',
@@ -58,6 +61,13 @@
     if (w.PG_PAY_LIST_I18N && typeof w.PG_PAY_LIST_I18N.getLocale === 'function') {
       return w.PG_PAY_LIST_I18N.getLocale();
     }
+    if (w.PG_UI_I18N && typeof w.PG_UI_I18N.getLocale === 'function') {
+      return String(w.PG_UI_I18N.getLocale() || 'KO').toUpperCase();
+    }
+    try {
+      var saved = localStorage.getItem('pg_pay_list_ui_locale');
+      if (saved) return String(saved).toUpperCase();
+    } catch (eLoc) { /* ignore */ }
     return 'KO';
   }
 
@@ -130,19 +140,110 @@
       tzOptionsHtml(stored) + '</select>';
   }
 
+  function faceText(value) {
+    if (!value) return t('displayTime');
+    for (var i = 0; i < TZ_OPTIONS.length; i++) {
+      if (TZ_OPTIONS[i].v === value) return TZ_OPTIONS[i].tag;
+    }
+    return t('displayTime');
+  }
+
   function buildToolbarHtml(tabId) {
     var tid = tabId || '';
     var selId = 'pgViewDisplayTz_' + tid;
     var stored = readStoredTz();
-    var h = '<div class="pg-view-display-tz-wrap d-inline-flex align-items-center gap-1 me-1" title="' + esc(uiT('목록 표시 시간대 안내', 'title')) + '">';
-    h += '<select class="form-select form-select-sm pg-view-display-tz-select" id="' + esc(selId) + '" name="viewDisplayTimezone" style="width:auto;min-width:5.5rem;max-width:9rem" aria-label="' + esc(uiT('본사설정', 'defaultOpt')) + '">';
-    h += '<option value="" data-pg-ui-t="본사설정">' + esc(uiT('본사설정', 'defaultOpt')) + '</option>';
+    var h = '<div class="pg-view-display-tz-wrap d-inline-flex align-items-center gap-1 me-1" title="' + esc(t('title')) + '">';
+    h += '<select class="pg-view-display-tz-select d-none" id="' + esc(selId) + '" name="viewDisplayTimezone" aria-hidden="true" tabindex="-1">';
+    h += '<option value="" data-pg-ui-t="본사설정"' + (!stored ? ' selected' : '') + '>' + esc(uiT('본사설정', 'defaultOpt')) + '</option>';
     TZ_OPTIONS.forEach(function (o) {
       var sel = stored === o.v ? ' selected' : '';
       h += '<option value="' + esc(o.v) + '"' + sel + '>' + esc(o.tag) + '</option>';
     });
-    h += '</select></div>';
+    h += '</select>';
+    h += '<div class="pg-view-tz-dd">';
+    h += '<button type="button" class="form-select form-select-sm pg-view-tz-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="' + esc(t('displayTime')) + '">' + esc(faceText(stored)) + '</button>';
+    h += '<div class="pg-view-tz-dd-menu" hidden role="listbox">';
+    h += '<div class="pg-view-tz-dd-head" data-pg-view-tz-label="displayTime">' + esc(t('displayTime')) + '</div>';
+    h += '<button type="button" class="pg-view-tz-dd-item' + (!stored ? ' is-active' : '') + '" data-tz="" role="option">' + esc(uiT('본사설정', 'defaultOpt')) + '</button>';
+    TZ_OPTIONS.forEach(function (o) {
+      h += '<button type="button" class="pg-view-tz-dd-item' + (stored === o.v ? ' is-active' : '') + '" data-tz="' + esc(o.v) + '" role="option">' + esc(o.tag) + '</button>';
+    });
+    h += '</div></div></div>';
     return h;
+  }
+
+  function closeMenus(except) {
+    document.querySelectorAll('.pg-view-tz-dd-menu').forEach(function (menu) {
+      if (menu === except) return;
+      menu.hidden = true;
+      var btn = menu.parentNode && menu.parentNode.querySelector('.pg-view-tz-dd-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function placeMenu(btn, menu) {
+    var r = btn.getBoundingClientRect();
+    menu.style.position = 'fixed';
+    menu.style.minWidth = Math.max(r.width, 118) + 'px';
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.max(r.width, 118) - 8)) + 'px';
+    menu.style.top = (r.bottom + 2) + 'px';
+    menu.style.right = 'auto';
+  }
+
+  function syncDropdown(wrap) {
+    if (!wrap) return;
+    var sel = wrap.querySelector('.pg-view-display-tz-select');
+    var btn = wrap.querySelector('.pg-view-tz-dd-btn');
+    if (!sel || !btn) return;
+    btn.textContent = faceText(sel.value || '');
+    btn.setAttribute('aria-label', t('displayTime'));
+    wrap.querySelectorAll('.pg-view-tz-dd-item').forEach(function (item) {
+      var v = item.getAttribute('data-tz') || '';
+      item.classList.toggle('is-active', v === (sel.value || ''));
+      if (!v) item.textContent = uiT('본사설정', 'defaultOpt');
+    });
+    var head = wrap.querySelector('[data-pg-view-tz-label="displayTime"]');
+    if (head) head.textContent = t('displayTime');
+  }
+
+  function bindDropdown(pane) {
+    var wrap = pane.querySelector('.pg-view-display-tz-wrap');
+    if (!wrap || wrap._pgViewTzDdBound) return;
+    var sel = wrap.querySelector('.pg-view-display-tz-select');
+    var btn = wrap.querySelector('.pg-view-tz-dd-btn');
+    var menu = wrap.querySelector('.pg-view-tz-dd-menu');
+    if (!sel || !btn || !menu) return;
+    wrap._pgViewTzDdBound = true;
+    syncDropdown(wrap);
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var open = menu.hidden;
+      closeMenus(open ? menu : null);
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) placeMenu(btn, menu);
+    });
+    menu.addEventListener('click', function (e) {
+      var item = e.target && e.target.closest ? e.target.closest('.pg-view-tz-dd-item') : null;
+      if (!item) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var next = item.getAttribute('data-tz') || '';
+      menu.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (sel.value !== next) {
+        sel.value = next;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      syncDropdown(wrap);
+    });
+    if (!document._pgViewTzDdDocBound) {
+      document._pgViewTzDdDocBound = true;
+      document.addEventListener('click', function () { closeMenus(null); });
+      window.addEventListener('resize', function () { closeMenus(null); });
+      window.addEventListener('scroll', function () { closeMenus(null); }, true);
+    }
   }
 
   function buildIntegratedCheckToolbarHtml(tabId) {
@@ -178,7 +279,10 @@
     sel._pgViewTzBound = true;
     var stored = readStoredTz();
     if (stored && !sel.value) sel.value = stored;
+    bindDropdown(pane);
     sel.addEventListener('change', function () {
+      var wrap = sel.closest ? sel.closest('.pg-view-display-tz-wrap') : null;
+      syncDropdown(wrap);
       writeStoredTz(sel.value || '');
       if (typeof onChange === 'function') onChange();
     });
@@ -206,9 +310,15 @@
     var def = sel.querySelector('option[value=""]');
     if (def) def.textContent = uiT('본사설정', 'defaultOpt');
     sel.value = cur;
-    sel.setAttribute('aria-label', uiT('본사설정', 'defaultOpt'));
+    sel.setAttribute('aria-label', t('displayTime'));
+    pane.querySelectorAll('[data-pg-view-tz-label]').forEach(function (lab) {
+      var key = lab.getAttribute('data-pg-view-tz-label');
+      lab.textContent = key && key !== 'displayTime' ? t(key) : t('displayTime');
+    });
     var wrap = pane.querySelector('.pg-view-display-tz-wrap');
-    if (wrap) wrap.setAttribute('title', uiT('목록 표시 시간대 안내', 'title'));
+    if (wrap) wrap.setAttribute('title', t('title'));
+    syncDropdown(wrap);
+    bindDropdown(pane);
     pane.querySelectorAll('[data-pg-ic-tz-label]').forEach(function (lab) {
       var key = lab.getAttribute('data-pg-ic-tz-label');
       if (key) lab.textContent = t(key);
@@ -229,6 +339,15 @@
     collectParam: collectParam,
     bindPane: bindPane,
     refreshI18n: refreshI18n,
+    refreshAll: function () {
+      var seen = [];
+      document.querySelectorAll('.pg-view-display-tz-select').forEach(function (sel) {
+        var pane = (sel.closest && (sel.closest('.tab-pane') || sel.closest('.pg-view-display-tz-wrap'))) || sel.parentNode;
+        if (!pane || seen.indexOf(pane) !== -1) return;
+        seen.push(pane);
+        refreshI18n(pane);
+      });
+    },
     readStoredTz: readStoredTz
   };
 })(window);

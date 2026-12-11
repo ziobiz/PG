@@ -30,6 +30,8 @@ import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.DistributionFeeConfigRepository;
 import com.pg.repository.UserRepository;
 import com.pg.entity.OrgUnitChangeLog;
+import com.pg.entity.MerchantMoveLog;
+import com.pg.repository.MerchantMoveLogRepository;
 import com.pg.service.settlement.SettlementCycleTiming;
 import com.pg.service.settlement.SettlementPeriodResolver;
 import com.pg.util.CommissionFeeChannel;
@@ -102,6 +104,15 @@ public class CompService {
     @Autowired
     @Lazy
     private MerchantOutboundWebhookSignService merchantOutboundWebhookSignService;
+
+    @Autowired
+    private MerchantMoveLogRepository merchantMoveLogRepository;
+
+    @Autowired
+    private MerchantMoveSnapshotService merchantMoveSnapshotService;
+
+    @Autowired
+    private OrgAccessService orgAccessService;
 
     @Autowired
     @Lazy
@@ -244,20 +255,28 @@ public class CompService {
         }
     }
 
-    /** 기준 화폐 검증: 본사 최대 3종(comma구분), 총판 1종만 */
+    /** 기준 화폐 검증: 본사·총판 최대 4종(comma구분), 가맹점 1종 */
     private static void validateBaseCurrency(String compDiv, String baseCurrency) {
         if (baseCurrency == null || baseCurrency.trim().isEmpty()) return;
         String val = baseCurrency.trim();
+        java.util.LinkedHashSet<String> uniq = new java.util.LinkedHashSet<>();
+        for (String part : val.split(",\\s*")) {
+            if (part != null && !part.trim().isEmpty()) {
+                uniq.add(part.trim().toUpperCase());
+            }
+        }
         if ("REGIONAL".equalsIgnoreCase(compDiv)) {
-            String[] parts = val.split(",\\s*");
-            if (parts.length > 3) throw new IllegalArgumentException("본사는 기준 화폐를 최대 3가지까지 지정할 수 있습니다.");
+            if (uniq.size() > 4) throw new IllegalArgumentException("본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.");
         } else if ("MASTER_DIST".equalsIgnoreCase(compDiv)) {
-            if (val.contains(",")) throw new IllegalArgumentException("총판은 1가지 화폐만 지정할 수 있습니다.");
+            if (uniq.isEmpty()) throw new IllegalArgumentException("총판은 상위 본사가 설정한 기준 화폐 중 1가지 이상을 선택하세요.");
+            if (uniq.size() > 4) throw new IllegalArgumentException("총판은 기준 화폐를 최대 4가지까지 선택할 수 있습니다.");
+        } else if ("MERCHANT".equalsIgnoreCase(compDiv) && (val.contains(",") || uniq.size() > 1)) {
+            throw new IllegalArgumentException("가맹점은 기준 화폐를 1가지만 지정할 수 있습니다.");
         }
     }
 
     /**
-     * 총판 기준 화폐는 직계 상위가 본사(REGIONAL)인 경우, 해당 본사가 설정한 기준 화폐(최대 3종) 중 하나만 허용.
+     * 총판 기준 화폐는 직계 상위가 본사(REGIONAL)인 경우, 해당 본사가 설정한 기준 화폐 중에서만 허용.
      */
     private void validateMasterDistBaseCurrencyAgainstRegionalParent(Long parentOrgUnitId, String chosenCurrency) {
         if (parentOrgUnitId == null || chosenCurrency == null || chosenCurrency.isBlank()) return;
@@ -271,26 +290,50 @@ public class CompService {
         if (pc == null || pc.trim().isEmpty()) {
             throw new IllegalArgumentException("상위 본사에 기준 화폐가 설정되어 있지 않습니다. 본사에서 기준 화폐를 먼저 설정한 뒤 총판을 등록·수정하세요.");
         }
-        String chosen = chosenCurrency.trim();
-        boolean ok = false;
+        java.util.Set<String> allowed = new java.util.HashSet<>();
         for (String part : pc.split(",\\s*")) {
-            if (chosen.equalsIgnoreCase(part.trim())) {
-                ok = true;
-                break;
+            if (part != null && !part.trim().isEmpty()) {
+                allowed.add(part.trim().toUpperCase());
             }
         }
-        if (!ok) {
-            throw new IllegalArgumentException("총판 기준 화폐는 상위 본사가 지정한 기준 화폐 중에서만 선택할 수 있습니다.");
+        for (String part : chosenCurrency.split(",\\s*")) {
+            if (part == null || part.trim().isEmpty()) {
+                continue;
+            }
+            if (!allowed.contains(part.trim().toUpperCase())) {
+                throw new IllegalArgumentException("총판 기준 화폐는 상위 본사가 지정한 기준 화폐 중에서만 선택할 수 있습니다.");
+            }
         }
     }
 
     /**
-     * 가맹점 기준 화폐는 가장 가까운 상위 조직(총판/본사)에서 설정한 기준 화폐와 일치해야 한다.
-     * - 상위가 본사(REGIONAL)면 다중 통화 중 1개 허용
-     * - 상위가 총판(MASTER_DIST) 등 단일 통화면 동일 값만 허용
+     * 가맹점 기준 화폐는 가장 가까운 상위 조직(총판/본사)에서 설정한 기준 화폐 중 하나여야 한다.
+     * 가맹점은 항상 1종만 가진다.
      */
     private void validateMerchantBaseCurrencyAgainstParent(Long parentOrgUnitId, String chosenCurrency) {
-        if (parentOrgUnitId == null || chosenCurrency == null || chosenCurrency.isBlank()) return;
+        if (parentOrgUnitId == null) return;
+        if (chosenCurrency == null || chosenCurrency.isBlank()) {
+            Long curBlank = parentOrgUnitId;
+            Set<Long> seenBlank = new HashSet<>();
+            while (curBlank != null && seenBlank.add(curBlank)) {
+                OrgUnit ouBlank = orgUnitRepository.findById(curBlank).orElse(null);
+                if (ouBlank == null) break;
+                String bcBlank = merchantProfileRepository.findByOrgUnitId(curBlank)
+                        .map(MerchantProfile::getBaseCurrency).orElse("");
+                if (bcBlank != null && !bcBlank.trim().isEmpty()) {
+                    int n = 0;
+                    for (String part : bcBlank.split(",\\s*")) {
+                        if (part != null && !part.trim().isEmpty()) n++;
+                    }
+                    if (n > 1) {
+                        throw new IllegalArgumentException("가맹점은 상위 조직이 지정한 기준 화폐 중 1가지를 선택하세요.");
+                    }
+                    return;
+                }
+                curBlank = ouBlank.getParentId();
+            }
+            return;
+        }
         String chosen = chosenCurrency.trim().toUpperCase();
         Long cur = parentOrgUnitId;
         Set<Long> seen = new HashSet<>();
@@ -318,8 +361,109 @@ public class CompService {
 
     /**
      * 가맹점 등록·수정 시 기준통화 미입력이면, 상위 조직 체인에서 처음 나오는 기준통화(콤마 목록의 첫 토큰)를 상속합니다.
-     * 총판(MASTER_DIST) 단일 통화 정책과 맞춥니다.
+     * 상위가 여러 통화이면 첫 통화를 쓰며, 가맹점은 그중 하나를 선택할 수 있습니다.
      */
+    private static String normalizeBaseCurrencyCsv(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        java.util.LinkedHashSet<String> uniq = new java.util.LinkedHashSet<>();
+        for (String part : raw.split(",\\s*")) {
+            if (part != null && !part.trim().isEmpty()) {
+                uniq.add(part.trim().toUpperCase());
+            }
+        }
+        return String.join(",", uniq);
+    }
+
+    private void rejectRemovedBaseCurrenciesStillUsed(Long orgUnitId, String newCsv) {
+        if (orgUnitId == null || newCsv == null || newCsv.isBlank()) {
+            return;
+        }
+        java.util.Set<String> allowed = new java.util.HashSet<>();
+        for (String part : newCsv.split(",\\s*")) {
+            if (part != null && !part.trim().isEmpty()) {
+                allowed.add(part.trim().toUpperCase());
+            }
+        }
+        java.util.ArrayDeque<Long> q = new java.util.ArrayDeque<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        q.add(orgUnitId);
+        while (!q.isEmpty()) {
+            Long id = q.removeFirst();
+            if (!seen.add(id)) {
+                continue;
+            }
+            for (OrgUnit child : orgUnitRepository.findByParentIdOrderByCodeAsc(id)) {
+                if (child.getId() != null) {
+                    q.add(child.getId());
+                }
+                if (child.getOrgLevel() != OrgLevel.MERCHANT && child.getOrgLevel() != OrgLevel.MASTER_DIST) {
+                    continue;
+                }
+                String bc = merchantProfileRepository.findByOrgUnitId(child.getId())
+                        .map(MerchantProfile::getBaseCurrency).orElse("");
+                if (bc == null || bc.isBlank()) {
+                    continue;
+                }
+                for (String part : bc.split(",\\s*")) {
+                    if (part == null || part.trim().isEmpty()) {
+                        continue;
+                    }
+                    String c = part.trim().toUpperCase();
+                    if (!allowed.contains(c)) {
+                        throw new IllegalArgumentException("하위 조직이 사용 중인 기준 화폐는 해제할 수 없습니다: " + c);
+                    }
+                }
+            }
+        }
+    }
+
+    /** 상위 조직부터 올라가며 처음 나오는 기준 화폐 목록. parentKey 는 업체코드 또는 조직 ID. */
+    public java.util.List<String> resolveAncestorBaseCurrencyChoices(String parentKey) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (parentKey == null || parentKey.isBlank()) {
+            return out;
+        }
+        String key = parentKey.trim();
+        Optional<OrgUnit> start = orgUnitRepository.findByCode(key);
+        if (start.isEmpty()) {
+            start = orgUnitRepository.findByCodeIgnoreCase(key);
+        }
+        if (start.isEmpty() && key.matches("\\d+")) {
+            try {
+                start = orgUnitRepository.findById(Long.parseLong(key));
+            } catch (NumberFormatException ignored) {
+                start = Optional.empty();
+            }
+        }
+        if (start.isEmpty()) {
+            return out;
+        }
+        Long cur = start.get().getId();
+        Set<Long> seen = new HashSet<>();
+        while (cur != null && seen.add(cur)) {
+            OrgUnit ou = orgUnitRepository.findById(cur).orElse(null);
+            if (ou == null) {
+                break;
+            }
+            String bc = merchantProfileRepository.findByOrgUnitId(cur).map(MerchantProfile::getBaseCurrency).orElse("");
+            if (bc != null && !bc.trim().isEmpty()) {
+                for (String part : bc.split(",\\s*")) {
+                    if (part != null && !part.trim().isEmpty()) {
+                        String c = part.trim().toUpperCase();
+                        if (!out.contains(c)) {
+                            out.add(c);
+                        }
+                    }
+                }
+                return out;
+            }
+            cur = ou.getParentId();
+        }
+        return out;
+    }
+
     private String resolveInheritedBaseCurrencyForMerchant(Long parentOrgUnitId) {
         if (parentOrgUnitId == null) {
             return null;
@@ -335,8 +479,21 @@ public class CompService {
             String bc = mp.map(MerchantProfile::getBaseCurrency).orElse("");
             if (bc != null && !bc.trim().isEmpty()) {
                 String[] parts = bc.split(",\\s*");
-                if (parts.length > 0 && !parts[0].trim().isEmpty()) {
-                    return parts[0].trim();
+                int n = 0;
+                String first = null;
+                for (String part : parts) {
+                    if (part != null && !part.trim().isEmpty()) {
+                        n++;
+                        if (first == null) {
+                            first = part.trim();
+                        }
+                    }
+                }
+                if (n > 1) {
+                    return null;
+                }
+                if (first != null) {
+                    return first;
                 }
             }
             cur = ou.getParentId();
@@ -1392,6 +1549,8 @@ public class CompService {
                 row.put("depth", levelCode - minOrgLevelCodeInFiltered);
                 if (ou.getOrgLevel() == OrgLevel.MERCHANT) {
                     row.put("merchantTreeFolderTone", resolveMerchantTreeFolderTone(ou, allById));
+                    row.put("merchantMovedYn", "Y".equalsIgnoreCase(ou.getMerchantMovedYn() != null ? ou.getMerchantMovedYn().trim() : "") ? "Y" : "N");
+                    row.put("merchantRestoredYn", "Y".equalsIgnoreCase(ou.getMerchantRestoredYn() != null ? ou.getMerchantRestoredYn().trim() : "") ? "Y" : "N");
                 }
                 String ownUse = merchantProfileRepository.findByOrgUnitId(ou.getId())
                         .map(mp -> OrgUseYnUtil.normalize(mp.getUseYn()))
@@ -1527,6 +1686,422 @@ public class CompService {
             }
         }
         return "OTHER";
+    }
+
+    private boolean canMoveMerchantAcrossMasterDist() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof AppUser user)) {
+            return false;
+        }
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            return true;
+        }
+        OrgUnit viewer = currentViewerOrg(user);
+        if (viewer == null || viewer.getOrgLevel() == null) {
+            return false;
+        }
+        return viewer.getOrgLevel() == OrgLevel.HEADQUARTERS || viewer.getOrgLevel() == OrgLevel.REGIONAL;
+    }
+
+    private OrgUnit currentViewerOrg(AppUser user) {
+        if (user == null) {
+            return null;
+        }
+        String code = user.getOrgUnitCode();
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return orgUnitRepository.findByCodeIgnoreCase(code.trim())
+                .or(() -> orgUnitRepository.findByCode(code.trim()))
+                .orElse(null);
+    }
+
+    private Optional<Long> findNearestAncestorIdByLevel(Long orgUnitId, OrgLevel level) {
+        if (orgUnitId == null || level == null) {
+            return Optional.empty();
+        }
+        Long cur = orgUnitId;
+        Set<Long> seen = new HashSet<>();
+        while (cur != null && seen.add(cur)) {
+            OrgUnit ou = orgUnitRepository.findById(cur).orElse(null);
+            if (ou == null) {
+                break;
+            }
+            if (ou.getOrgLevel() == level) {
+                return Optional.of(ou.getId());
+            }
+            cur = ou.getParentId();
+        }
+        return Optional.empty();
+    }
+
+    private void validateMerchantMoveWithinViewerScope(Long merchantOrgId, Long targetParentId) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof AppUser user)) {
+            throw new IllegalArgumentException("다른 총판으로 가맹점을 이동할 권한이 없습니다.");
+        }
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            return;
+        }
+        OrgUnit viewer = currentViewerOrg(user);
+        if (viewer == null || viewer.getOrgLevel() == null) {
+            throw new IllegalArgumentException("다른 총판으로 가맹점을 이동할 권한이 없습니다.");
+        }
+        if (viewer.getOrgLevel() == OrgLevel.REGIONAL) {
+            Optional<Long> src = findNearestAncestorIdByLevel(merchantOrgId, OrgLevel.REGIONAL);
+            Optional<Long> dst = findNearestAncestorIdByLevel(targetParentId, OrgLevel.REGIONAL);
+            if (!Objects.equals(src.orElse(null), dst.orElse(null)) || !Objects.equals(src.orElse(null), viewer.getId())) {
+                throw new IllegalArgumentException("같은 본사 안의 총판으로만 가맹점을 이동할 수 있습니다.");
+            }
+            return;
+        }
+        if (viewer.getOrgLevel() == OrgLevel.HEADQUARTERS) {
+            Optional<Long> src = findNearestAncestorIdByLevel(merchantOrgId, OrgLevel.HEADQUARTERS);
+            Optional<Long> dst = findNearestAncestorIdByLevel(targetParentId, OrgLevel.HEADQUARTERS);
+            if (!Objects.equals(src.orElse(null), dst.orElse(null))
+                    || (src.isPresent() && !Objects.equals(src.get(), viewer.getId()))) {
+                throw new IllegalArgumentException("같은 총본사 안의 총판으로만 가맹점을 이동할 수 있습니다.");
+            }
+        }
+    }
+
+    private void validateMovedMerchantCycle(Long parentId, String cycle) {
+        if (cycle == null || cycle.isBlank() || "NONE".equalsIgnoreCase(cycle.trim())) {
+            return;
+        }
+        try {
+            masterDistSettlementCycleConfigService.validateMerchantCalcCycle(parentId, cycle);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("이동할 총판에서 현재 정산주기를 사용할 수 없습니다. 정산주기를 대상 총판이 허용하는 주기로 바꾼 뒤 이동하세요.");
+        }
+    }
+
+    private void saveMerchantMoveLog(OrgUnit merchant, Long fromParentId, Long toParentId, String baseCurrency,
+                                     String settingsSnapshot, String preMoveName) {
+        if (merchant == null || merchantMoveLogRepository == null) {
+            return;
+        }
+        MerchantMoveLog log = new MerchantMoveLog();
+        log.setOrgUnitId(merchant.getId());
+        log.setCompId(nz(merchant.getCode()));
+        log.setCompNm(preMoveName != null && !preMoveName.isBlank() ? preMoveName.trim() : nz(merchant.getName()));
+        fillMoveOrg(fromParentId, log, true);
+        fillMoveOrg(toParentId, log, false);
+        String cur = baseCurrency != null && !baseCurrency.isBlank()
+                ? baseCurrency.trim()
+                : merchantProfileRepository.findByOrgUnitId(merchant.getId()).map(MerchantProfile::getBaseCurrency).orElse("");
+        log.setBaseCurrency(cur != null ? cur.trim() : "");
+        log.setMovedBy(orgUnitChangeAuditService.currentActor());
+        log.setSettingsSnapshot(settingsSnapshot);
+        log.setRestoredYn("N");
+        merchantMoveLogRepository.save(log);
+    }
+
+    private void fillMoveOrg(Long parentId, MerchantMoveLog log, boolean from) {
+        OrgUnit parent = parentId != null ? orgUnitRepository.findById(parentId).orElse(null) : null;
+        String code = parent != null ? nz(parent.getCode()) : "";
+        String name = parent != null ? nz(parent.getName()) : "";
+        if (from) {
+            log.setFromParentId(parentId);
+            log.setFromParentCode(code);
+            log.setFromParentName(name);
+        } else {
+            log.setToParentId(parentId);
+            log.setToParentCode(code);
+            log.setToParentName(name);
+        }
+        Optional<Long> distId = parentId != null
+                ? (parent != null && parent.getOrgLevel() == OrgLevel.MASTER_DIST
+                    ? Optional.of(parent.getId())
+                    : findNearestMasterDistAncestorId(parentId))
+                : Optional.empty();
+        OrgUnit dist = distId.isPresent() ? orgUnitRepository.findById(distId.get()).orElse(null) : null;
+        if (from) {
+            log.setFromMasterDistId(distId.orElse(null));
+            log.setFromMasterDistCode(dist != null ? nz(dist.getCode()) : "");
+            log.setFromMasterDistName(dist != null ? nz(dist.getName()) : "");
+        } else {
+            log.setToMasterDistId(distId.orElse(null));
+            log.setToMasterDistCode(dist != null ? nz(dist.getCode()) : "");
+            log.setToMasterDistName(dist != null ? nz(dist.getName()) : "");
+        }
+    }
+
+    /** 업체이동내역 조회 */
+    @Transactional(readOnly = true)
+    public PageResult<Map<String, Object>> merchantMoveHistory(
+            String searchCompId,
+            String searchCompNm,
+            String searchChangedBy,
+            LocalDate searchFromDate,
+            LocalDate searchToDate,
+            int page,
+            int size) {
+        PageResult<Map<String, Object>> pr = new PageResult<>();
+        int sz = Math.max(1, Math.min(size, 5000));
+        int pg = Math.max(1, page);
+        LocalDateTime fromTs = searchFromDate != null ? searchFromDate.atStartOfDay() : null;
+        LocalDateTime toTs = searchToDate != null ? searchToDate.plusDays(1).atStartOfDay() : null;
+        Pageable pageable = PageRequest.of(pg - 1, sz, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<MerchantMoveLog> slice = merchantMoveLogRepository.findAll(
+                merchantMoveLogSpec(searchCompId, searchCompNm, searchChangedBy, fromTs, toTs),
+                pageable);
+        DateTimeFormatter df = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        List<Map<String, Object>> list = new ArrayList<>();
+        long total = slice.getTotalElements();
+        int start = (pg - 1) * sz;
+        int idx = 0;
+        for (MerchantMoveLog e : slice.getContent()) {
+            Map<String, Object> row = new HashMap<>();
+            row.put("rowNo", start + ++idx);
+            row.put("movedAt", e.getCreatedAt() != null ? e.getCreatedAt().format(df) : "");
+            row.put("compId", e.getCompId());
+            row.put("compNm", e.getCompNm());
+            row.put("fromParent", joinCodeName(e.getFromParentCode(), e.getFromParentName()));
+            row.put("toParent", joinCodeName(e.getToParentCode(), e.getToParentName()));
+            row.put("fromMasterDist", joinCodeName(e.getFromMasterDistCode(), e.getFromMasterDistName()));
+            row.put("toMasterDist", joinCodeName(e.getToMasterDistCode(), e.getToMasterDistName()));
+            row.put("baseCurrency", e.getBaseCurrency() != null ? e.getBaseCurrency() : "");
+            row.put("movedBy", e.getMovedBy());
+            row.put("id", e.getId());
+            boolean restored = "Y".equalsIgnoreCase(e.getRestoredYn() != null ? e.getRestoredYn().trim() : "");
+            row.put("restoredYn", restored ? "Y" : "N");
+            row.put("restoreStatus", restored ? "완료" : "이동");
+            row.put("restoredAt", e.getRestoredAt() != null ? e.getRestoredAt().format(df) : "");
+            row.put("restoredBy", e.getRestoredBy() != null ? e.getRestoredBy() : "");
+            MerchantMoveLog latest = latestUnrestoredMove(e.getOrgUnitId());
+            boolean canRestore = !restored
+                    && latest != null
+                    && Objects.equals(latest.getId(), e.getId())
+                    && canMoveMerchantAcrossMasterDist();
+            row.put("canRestore", canRestore);
+            row.put("hasSnapshot", e.getSettingsSnapshot() != null && !e.getSettingsSnapshot().isBlank());
+            list.add(row);
+        }
+        pr.setList(list);
+        pr.setPage(pg);
+        pr.setSize(sz);
+        pr.setTotalElements(total);
+        pr.setTotalPages(Math.max(1, slice.getTotalPages()));
+        return pr;
+    }
+
+    private MerchantMoveLog latestUnrestoredMove(Long orgUnitId) {
+        if (orgUnitId == null || merchantMoveLogRepository == null) {
+            return null;
+        }
+        MerchantMoveLog best = null;
+        for (MerchantMoveLog x : merchantMoveLogRepository.findByOrgUnitId(orgUnitId)) {
+            if ("Y".equalsIgnoreCase(x.getRestoredYn() != null ? x.getRestoredYn().trim() : "")) {
+                continue;
+            }
+            if (best == null || moveIsLater(x, best)) {
+                best = x;
+            }
+        }
+        return best;
+    }
+
+    private static boolean moveIsLater(MerchantMoveLog a, MerchantMoveLog b) {
+        LocalDateTime at = a.getCreatedAt();
+        LocalDateTime bt = b.getCreatedAt();
+        if (at != null && bt != null && !at.equals(bt)) {
+            return at.isAfter(bt);
+        }
+        long aid = a.getId() != null ? a.getId() : 0L;
+        long bid = b.getId() != null ? b.getId() : 0L;
+        return aid > bid;
+    }
+
+    private boolean canSeeMerchantMoveLog(MerchantMoveLog e) {
+        if (e == null) {
+            return false;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof AppUser user)) {
+            return false;
+        }
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            return true;
+        }
+        OrgUnit viewer = currentViewerOrg(user);
+        if (viewer == null || viewer.getOrgLevel() == null) {
+            return false;
+        }
+        if (viewer.getOrgLevel() == OrgLevel.HEADQUARTERS) {
+            return true;
+        }
+        Set<String> visible = orgAccessService != null ? orgAccessService.visibleMerchantCompCodes(auth) : Set.of();
+        if (visible != null && e.getCompId() != null && visible.contains(e.getCompId())) {
+            return true;
+        }
+        Set<Long> subtree = new HashSet<>();
+        subtree.add(viewer.getId());
+        subtree.addAll(collectDescendantIds(viewer.getId()));
+        return containsMoveId(subtree, e.getFromParentId())
+                || containsMoveId(subtree, e.getToParentId())
+                || containsMoveId(subtree, e.getFromMasterDistId())
+                || containsMoveId(subtree, e.getToMasterDistId());
+    }
+
+    private static boolean containsMoveId(Set<Long> ids, Long id) {
+        return id != null && ids.contains(id);
+    }
+
+    /**
+     * 업체 이동 취소. 이동 후 바꾼 설정은 버리고, 이동 직전에 저장한 소속·설정을 되돌립니다.
+     */
+    @Transactional
+    public Map<String, Object> restoreMerchantMove(Long id) {
+        if (id == null) {
+            throw new IllegalArgumentException("복원할 이동 기록을 선택하세요.");
+        }
+        if (!canMoveMerchantAcrossMasterDist()) {
+            throw new IllegalArgumentException("업체 이동을 복원할 권한이 없습니다.");
+        }
+        MerchantMoveLog log = merchantMoveLogRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("이동 기록을 찾을 수 없습니다."));
+        if (!canSeeMerchantMoveLog(log)) {
+            throw new IllegalArgumentException("이동 기록을 찾을 수 없습니다.");
+        }
+        if ("Y".equalsIgnoreCase(log.getRestoredYn() != null ? log.getRestoredYn().trim() : "")) {
+            throw new IllegalArgumentException("이미 복원된 이동입니다.");
+        }
+        MerchantMoveLog latest = latestUnrestoredMove(log.getOrgUnitId());
+        if (latest == null || !Objects.equals(latest.getId(), log.getId())) {
+            throw new IllegalArgumentException("가장 최근 이동부터 복원하세요.");
+        }
+        OrgUnit merchant = orgUnitRepository.findById(log.getOrgUnitId())
+                .orElseThrow(() -> new IllegalArgumentException("업체를 찾을 수 없습니다."));
+        Long backParent = log.getFromParentId();
+        if (backParent != null && orgUnitRepository.findById(backParent).isEmpty()) {
+            throw new IllegalArgumentException("이전 상위 조직이 없어 복원할 수 없습니다.");
+        }
+        boolean hadSnapshot = log.getSettingsSnapshot() != null && !log.getSettingsSnapshot().isBlank();
+        if (hadSnapshot && merchantMoveSnapshotService != null) {
+            merchantMoveSnapshotService.restore(merchant.getId(), merchant.getCode(), log.getSettingsSnapshot());
+        }
+        if (merchantMoveSnapshotService != null) {
+            merchantMoveSnapshotService.restoreParent(merchant.getId(), backParent);
+        }
+        if (!hadSnapshot && merchantMoveSnapshotService != null) {
+            boolean other = false;
+            for (MerchantMoveLog x : merchantMoveLogRepository.findByOrgUnitId(merchant.getId())) {
+                if (Objects.equals(x.getId(), log.getId())) {
+                    continue;
+                }
+                if (!"Y".equalsIgnoreCase(x.getRestoredYn() != null ? x.getRestoredYn().trim() : "")) {
+                    other = true;
+                    break;
+                }
+            }
+            merchantMoveSnapshotService.restoreMovedFlag(merchant.getId(), other ? "Y" : "N");
+        }
+        if (merchantMoveSnapshotService != null) {
+            merchantMoveSnapshotService.markRestored(merchant.getId());
+        }
+        log.setRestoredYn("Y");
+        log.setRestoredAt(LocalDateTime.now(java.time.ZoneId.of("Asia/Bangkok")));
+        log.setRestoredBy(orgUnitChangeAuditService.currentActor());
+        merchantMoveLogRepository.save(log);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", log.getId());
+        out.put("compId", log.getCompId());
+        out.put("settingsRestored", hadSnapshot);
+        out.put("message", hadSnapshot
+                ? "이동을 취소하고 이동 전 소속과 설정으로 복원했습니다."
+                : "이동 전 설정 기록이 없어 소속만 복원했습니다.");
+        return out;
+    }
+
+    private static String joinCodeName(String code, String name) {
+        String c = code != null ? code.trim() : "";
+        String n = name != null ? name.trim() : "";
+        if (c.isEmpty()) {
+            return n;
+        }
+        return n.isEmpty() ? c : c + " " + n;
+    }
+
+    private Specification<MerchantMoveLog> merchantMoveLogSpec(
+            String searchCompId,
+            String searchCompNm,
+            String searchChangedBy,
+            LocalDateTime fromInclusive,
+            LocalDateTime toExclusive) {
+        return (root, query, cb) -> {
+            List<Predicate> parts = new ArrayList<>();
+            if (fromInclusive != null) {
+                parts.add(cb.greaterThanOrEqualTo(root.get("createdAt"), fromInclusive));
+            }
+            if (toExclusive != null) {
+                parts.add(cb.lessThan(root.get("createdAt"), toExclusive));
+            }
+            String cid = searchCompId != null ? searchCompId.trim() : "";
+            if (!cid.isEmpty()) {
+                String lit = likeSafe(cid);
+                parts.add(cb.like(cb.lower(root.get("compId")), "%" + lit.toLowerCase() + "%"));
+            }
+            String cnm = searchCompNm != null ? searchCompNm.trim() : "";
+            if (!cnm.isEmpty()) {
+                String lit = likeSafe(cnm);
+                String pat = "%" + lit.toLowerCase() + "%";
+                parts.add(cb.or(
+                        cb.like(cb.lower(root.get("compNm")), pat),
+                        cb.like(cb.lower(root.get("compId")), pat),
+                        cb.like(cb.lower(root.get("fromMasterDistName")), pat),
+                        cb.like(cb.lower(root.get("toMasterDistName")), pat)));
+            }
+            String chg = searchChangedBy != null ? searchChangedBy.trim() : "";
+            if (!chg.isEmpty()) {
+                String lit = likeSafe(chg);
+                parts.add(cb.like(cb.lower(root.get("movedBy")), "%" + lit.toLowerCase() + "%"));
+            }
+            Predicate scope = merchantMoveHistoryScope(root, cb);
+            if (scope != null) {
+                parts.add(scope);
+            }
+            if (parts.isEmpty()) {
+                return cb.conjunction();
+            }
+            return cb.and(parts.toArray(Predicate[]::new));
+        };
+    }
+
+    private Predicate merchantMoveHistoryScope(jakarta.persistence.criteria.Root<MerchantMoveLog> root,
+                                               jakarta.persistence.criteria.CriteriaBuilder cb) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !(auth.getPrincipal() instanceof AppUser user)) {
+            return cb.disjunction();
+        }
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            return null;
+        }
+        OrgUnit viewer = currentViewerOrg(user);
+        if (viewer == null || viewer.getOrgLevel() == null) {
+            return cb.disjunction();
+        }
+        if (viewer.getOrgLevel() == OrgLevel.HEADQUARTERS) {
+            return null;
+        }
+        Set<String> visible = orgAccessService != null ? orgAccessService.visibleMerchantCompCodes(auth) : Set.of();
+        Set<Long> subtree = new HashSet<>();
+        subtree.add(viewer.getId());
+        subtree.addAll(collectDescendantIds(viewer.getId()));
+        List<Predicate> ors = new ArrayList<>();
+        if (visible != null && !visible.isEmpty()) {
+            ors.add(root.get("compId").in(visible));
+        }
+        if (!subtree.isEmpty()) {
+            ors.add(root.get("fromParentId").in(subtree));
+            ors.add(root.get("toParentId").in(subtree));
+            ors.add(root.get("fromMasterDistId").in(subtree));
+            ors.add(root.get("toMasterDistId").in(subtree));
+        }
+        if (ors.isEmpty()) {
+            return cb.disjunction();
+        }
+        return cb.or(ors.toArray(Predicate[]::new));
     }
 
     /** 업체변경이력 — 필드 단위 로그 조회 */
@@ -2736,6 +3311,11 @@ public class CompService {
         return orgUnitRepository.findByCode(compId != null ? compId : "")
                 .flatMap(ou -> merchantProfileRepository.findByOrgUnitId(ou.getId())
                         .map(mp -> {
+                            String preMoveName = ou.getName();
+                            String preMoveSettings = null;
+                            if (ou.getOrgLevel() == OrgLevel.MERCHANT && merchantMoveSnapshotService != null) {
+                                preMoveSettings = merchantMoveSnapshotService.capture(ou.getId(), ou.getCode());
+                            }
                             MerchantAuditSnapshot snap = MerchantAuditSnapshot.capture(ou, mp, resolveChatbotAdminUsername(mp));
                             /* 수수료 본사정책 따름/정책선택 — 병합 전 값(업체명만 저장해도 템플릿이 배분을 덮지 않도록) */
                             Map<String, Object> prevCommissionRs = parseRegionalSettings(mp.getRegionalSettings());
@@ -2763,6 +3343,8 @@ public class CompService {
                             boolean parentLocked = childLevel == OrgLevel.HEADQUARTERS
                                     || childLevel == OrgLevel.REGIONAL
                                     || childLevel == OrgLevel.MASTER_DIST;
+                            Long previousParentId = ou.getParentId();
+                            boolean recordMerchantMove = false;
                             if (parentId != null) {
                                 if (parentLocked) {
                                     if (!Objects.equals(parentId, ou.getParentId())) {
@@ -2771,15 +3353,54 @@ public class CompService {
                                 } else {
                                     validateParentNotDescendantOfChild(ou.getId(), parentId);
                                     validateParentLevel(parentId, childLevel, ou.getId());
+                                    boolean parentChanged = !Objects.equals(parentId, previousParentId);
+                                    Optional<Long> oldDist = findNearestMasterDistAncestorId(ou.getId());
+                                    Optional<Long> newDist = findNearestMasterDistAncestorId(parentId);
+                                    boolean crossDist = parentChanged
+                                            && childLevel == OrgLevel.MERCHANT
+                                            && !Objects.equals(oldDist.orElse(null), newDist.orElse(null))
+                                            && (oldDist.isPresent() || newDist.isPresent());
                                     Optional<Long> masterOpt = findNearestMasterDistAncestorId(ou.getId());
                                     if (masterOpt.isPresent()) {
                                         Long m = masterOpt.get();
                                         if (!isUnderMasterDistScope(m, parentId)) {
-                                            throw new IllegalArgumentException(
-                                                    "동일 총판 산하에서만 상위를 변경할 수 있습니다. 해당 총판 또는 그 하위 조직만 선택하세요.");
+                                            if (!(crossDist && canMoveMerchantAcrossMasterDist())) {
+                                                throw new IllegalArgumentException(
+                                                        crossDist
+                                                                ? "다른 총판으로 가맹점을 이동할 권한이 없습니다."
+                                                                : "동일 총판 산하에서만 상위를 변경할 수 있습니다. 해당 총판 또는 그 하위 조직만 선택하세요.");
+                                            }
                                         }
+                                    } else if (crossDist && !canMoveMerchantAcrossMasterDist()) {
+                                        throw new IllegalArgumentException("다른 총판으로 가맹점을 이동할 권한이 없습니다.");
+                                    }
+                                    if (crossDist) {
+                                        if (!canMoveMerchantAcrossMasterDist()) {
+                                            throw new IllegalArgumentException("다른 총판으로 가맹점을 이동할 권한이 없습니다.");
+                                        }
+                                        OrgUnit newParent = orgUnitRepository.findById(parentId).orElse(null);
+                                        if (newParent != null && newParent.getOrgLevel() == OrgLevel.MERCHANT) {
+                                            throw new IllegalArgumentException("가맹점을 상위 조직으로 지정할 수 없습니다.");
+                                        }
+                                        String chosenCur = (baseCurrency != null && !baseCurrency.trim().isEmpty())
+                                                ? baseCurrency.trim()
+                                                : merchantProfileRepository.findByOrgUnitId(ou.getId())
+                                                        .map(MerchantProfile::getBaseCurrency)
+                                                        .orElse(null);
+                                        validateMerchantMoveWithinViewerScope(ou.getId(), parentId);
+                                        validateMerchantBaseCurrencyAgainstParent(parentId, chosenCur);
+                                        settlementSettingRepository.findByOrgUnitId(ou.getId()).ifPresent(ss -> {
+                                            validateMovedMerchantCycle(parentId, ss.getCalcCycle());
+                                            validateMovedMerchantCycle(parentId, ss.getPendingCalcCycle());
+                                        });
+                                        recordMerchantMove = true;
                                     }
                                     ou.setParentId(parentId);
+                                    if (recordMerchantMove) {
+                                        ou.setMerchantMovedYn("Y");
+                                        ou.setMerchantRestoredYn("N");
+                                        saveMerchantMoveLog(ou, previousParentId, parentId, baseCurrency, preMoveSettings, preMoveName);
+                                    }
                                 }
                             }
                             if (tabletFeatureUseYn != null && !tabletFeatureUseYn.isBlank()) {
@@ -2938,7 +3559,10 @@ public class CompService {
                                     Long pid = parentId != null ? parentId : ou.getParentId();
                                     validateMasterDistBaseCurrencyAgainstRegionalParent(pid, baseCurrency.trim());
                                 }
-                                mp.setBaseCurrency(baseCurrency.trim());
+                                mp.setBaseCurrency(normalizeBaseCurrencyCsv(baseCurrency));
+                                if (childLevel == OrgLevel.REGIONAL || childLevel == OrgLevel.MASTER_DIST) {
+                                    rejectRemovedBaseCurrenciesStillUsed(ou.getId(), mp.getBaseCurrency());
+                                }
                             } else if (childLevel == OrgLevel.MERCHANT
                                     && (mp.getBaseCurrency() == null || mp.getBaseCurrency().isBlank())) {
                                 Long effPid = parentId != null ? parentId : ou.getParentId();
@@ -3782,6 +4406,24 @@ public class CompService {
         }
         com.pg.merchantdeploy.MerchantApiIntegrationChannelService.validateMerchantChannelCombination(
                 mp.getApiBrokerInlineUseYn(), mp.getApiBrokerRedirectUseYn(), mp.getApiWordpressUseYn());
+    }
+
+    /** 가맹 차단알림 설정. FOLLOW_HQ | Y | N. 값이 없으면 기존 값을 유지한다. */
+    @Transactional
+    public void applyBlockedCustomerNoticeMode(String compId, String modeRaw) {
+        if (compId == null || compId.isBlank() || modeRaw == null || modeRaw.isBlank()) {
+            return;
+        }
+        String mode = modeRaw.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!"Y".equals(mode) && !"N".equals(mode) && !"FOLLOW_HQ".equals(mode)) {
+            mode = "FOLLOW_HQ";
+        }
+        final String savedMode = mode;
+        orgUnitRepository.findByCode(compId.trim()).ifPresent(ou ->
+                merchantProfileRepository.findByOrgUnitId(ou.getId()).ifPresent(mp -> {
+                    mp.setBlockedCustomerNoticeMode(savedMode);
+                    merchantProfileRepository.save(mp);
+                }));
     }
 
     /** 간편결제(QR URL) 플래그만 갱신 — 기존 register/update 시그니처를 건드리지 않음. */
@@ -5539,7 +6181,10 @@ public class CompService {
             if ("MASTER_DIST".equalsIgnoreCase(compDivVal)) {
                 validateMasterDistBaseCurrencyAgainstRegionalParent(effectiveParentId, baseCurrency.trim());
             }
-            mp.setBaseCurrency(baseCurrency.trim());
+            mp.setBaseCurrency(normalizeBaseCurrencyCsv(baseCurrency));
+            if ("REGIONAL".equalsIgnoreCase(compDivVal) || "MASTER_DIST".equalsIgnoreCase(compDivVal)) {
+                rejectRemovedBaseCurrenciesStillUsed(saved.getId(), mp.getBaseCurrency());
+            }
         }
         if ("MERCHANT".equalsIgnoreCase(compDivVal)
                 && (mp.getBaseCurrency() == null || mp.getBaseCurrency().isBlank())) {
@@ -7314,6 +7959,13 @@ public class CompService {
             return "";
         }
         Long sourceOrgId;
+        if (lvl == OrgLevel.MERCHANT) {
+            return merchantProfileRepository.findByOrgUnitId(o.getId())
+                    .map(MerchantProfile::getBaseCurrency)
+                    .filter(bc -> bc != null && !bc.isBlank())
+                    .map(String::trim)
+                    .orElse("-");
+        }
         if (lvl == OrgLevel.MASTER_DIST) {
             sourceOrgId = o.getId();
         } else {

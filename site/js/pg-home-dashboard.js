@@ -264,6 +264,81 @@
     );
   }
 
+  function acquirerDayLabel(dt, i) {
+    var raw = String(dt || '');
+    if (i === 0) {
+      var md = raw.length >= 10 ? raw.substring(5, 10) : raw;
+      return uiT('오늘') + ' / ' + md;
+    }
+    return raw;
+  }
+
+  function acquirerPairCells(success, other) {
+    return '<td class="text-end">' + esc(fmtNum(success)) + '</td><td class="text-end">' + esc(fmtNum(other)) + '</td>';
+  }
+
+  function acquirerOverviewHtml(d) {
+    var ov = d && d.acquirerOverview;
+    if (!ov || typeof ov !== 'object') return '';
+    var dates = Array.isArray(ov.dates) ? ov.dates : [];
+    var rows = (Array.isArray(ov.rows) ? ov.rows : []).filter(function (r) {
+      return Number(r && r.total != null ? r.total : 0) > 0;
+    }).slice().sort(function (a, b) {
+      return (Number(b && b.total != null ? b.total : 0) || 0) - (Number(a && a.total != null ? a.total : 0) || 0);
+    });
+    var headTop = '<th rowspan="2">' + esc(uiT('매입사')) + '</th>' + dates.map(function (dt, i) {
+      return '<th colspan="2" class="text-center">' + esc(acquirerDayLabel(dt, i)) + '</th>';
+    }).join('') + '<th colspan="2" class="text-center">' + esc(uiT('총합계')) + '</th>';
+    var headSub = '';
+    dates.forEach(function () {
+      headSub += '<th class="text-end">' + esc(uiT('성공')) + '</th><th class="text-end">' + esc(uiT('기타')) + '</th>';
+    });
+    headSub += '<th class="text-end">' + esc(uiT('성공')) + '</th><th class="text-end">' + esc(uiT('기타')) + '</th>';
+    var colSpan = 1 + (dates.length * 2) + 2;
+    var body;
+    if (!rows.length) {
+      body = '<tr><td colspan="' + colSpan + '" class="text-muted small">' + esc(uiT('해당 기간 거래가 없습니다.')) + '</td></tr>';
+    } else {
+      var daySuccess = dates.map(function () { return 0; });
+      var dayOther = dates.map(function () { return 0; });
+      var grandSuccess = 0;
+      var grandOther = 0;
+      rows.forEach(function (r) {
+        var sc = Array.isArray(r && r.successCounts) ? r.successCounts : [];
+        var oc = Array.isArray(r && r.otherCounts) ? r.otherCounts : [];
+        dates.forEach(function (_dt, i) {
+          daySuccess[i] += Number(sc[i] != null ? sc[i] : 0) || 0;
+          dayOther[i] += Number(oc[i] != null ? oc[i] : 0) || 0;
+        });
+        grandSuccess += Number(r && r.successTotal != null ? r.successTotal : 0) || 0;
+        grandOther += Number(r && r.otherTotal != null ? r.otherTotal : 0) || 0;
+      });
+      body = '<tr><td>' + esc(uiT('합계')) + '</td>' + dates.map(function (_dt, i) {
+        return acquirerPairCells(daySuccess[i], dayOther[i]);
+      }).join('') + acquirerPairCells(grandSuccess, grandOther) + '</tr>';
+      body += rows.map(function (r) {
+        var sc = Array.isArray(r && r.successCounts) ? r.successCounts : [];
+        var oc = Array.isArray(r && r.otherCounts) ? r.otherCounts : [];
+        var name = r && r.vendorNm ? String(r.vendorNm) : '';
+        if (name === '미지정') name = uiT('미지정');
+        return '<tr><td>' + esc(name) + '</td>' + dates.map(function (_dt, i) {
+          return acquirerPairCells(sc[i] != null ? sc[i] : 0, oc[i] != null ? oc[i] : 0);
+        }).join('') + acquirerPairCells(
+          r && r.successTotal != null ? r.successTotal : 0,
+          r && r.otherTotal != null ? r.otherTotal : 0
+        ) + '</tr>';
+      }).join('');
+    }
+    return (
+      '<div class="card mb-3" id="pgDashAcquirerOverview">' +
+      '<div class="card-header py-2"><strong>' + esc(uiT('매입사거래개요')) + '</strong>' +
+      ' <span class="text-muted small">' + esc(uiT('오늘 기준 최근 7일 거래건수')) + '</span></div>' +
+      '<div class="card-body pt-2"><div class="pg-dash-acquirer-wrap">' +
+      '<table class="table table-sm table-bordered mb-0" id="grid_dash_acquirer_overview"><thead><tr>' + headTop + '</tr><tr>' + headSub + '</tr></thead><tbody>' +
+      body + '</tbody></table></div></div></div>'
+    );
+  }
+
   function salesRowFromPayload(d) {
     var sbc = d && d.salesByCurrency;
     if (sbc && typeof sbc === 'object' && (Array.isArray(sbc.today) || Array.isArray(sbc.last7d) || Array.isArray(sbc.last30d))) {
@@ -536,7 +611,7 @@
     var insHub = d.insights;
     if (insHub && typeof insHub === 'object' && !insHub.loadError) {
       var exHub = insHub.explainers || {};
-      kpiTop = kpiStripHtml(insHub.kpiStrip, exHub) + kpiStripYesterdayHtml(insHub.kpiStripYesterday, exHub);
+      kpiTop = kpiStripHtml(insHub.kpiStrip, exHub) + kpiStripYesterdayHtml(insHub.kpiStripYesterday, exHub) + acquirerOverviewHtml(d);
     }
 
     var headRow =
@@ -924,7 +999,7 @@
     var ins = d.insights;
     if (!ins || typeof ins !== 'object') return '';
     var ex = ins.explainers || {};
-    return kpiStripHtml(ins.kpiStrip, ex) + kpiStripYesterdayHtml(ins.kpiStripYesterday, ex);
+    return kpiStripHtml(ins.kpiStrip, ex) + kpiStripYesterdayHtml(ins.kpiStripYesterday, ex) + acquirerOverviewHtml(d);
   }
 
   function mainNoticeHtml(mainNotice) {
@@ -1033,6 +1108,10 @@
     var mainNoticeBlock = mainNoticeHtml(d.mainNotice);
 
     var salesRow = salesRowFromPayload(d);
+    var kpiPlaced = hasHqHubPayload(d)
+      ? !!(d.insights && typeof d.insights === 'object' && !d.insights.loadError)
+      : !!(d.insights && typeof d.insights === 'object');
+    var acquirerRow = kpiPlaced ? '' : acquirerOverviewHtml(d);
 
     var srv = '';
     if (d.serverUsageSummary) {
@@ -1060,10 +1139,10 @@
     var ins;
     if (hubDash) {
       ins = insightsSection(d);
-      mount.innerHTML = head + hint + mainNoticeBlock + hq + biz + ins + ql + salesRow + srv + cal + foot;
+      mount.innerHTML = head + hint + mainNoticeBlock + hq + biz + ins + ql + salesRow + acquirerRow + srv + cal + foot;
     } else {
       ins = insightsSection(d, { skipKpi: true });
-      mount.innerHTML = head + hint + mainNoticeBlock + hq + insightsKpiBlocksHtml(d) + biz + ins + ql + salesRow + srv + cal + foot;
+      mount.innerHTML = head + hint + mainNoticeBlock + hq + insightsKpiBlocksHtml(d) + biz + ins + ql + salesRow + acquirerRow + srv + cal + foot;
     }
     bindQuick(mount);
     bindBusinessDayCalendar(mount);

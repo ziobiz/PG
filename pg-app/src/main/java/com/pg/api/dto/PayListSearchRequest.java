@@ -40,6 +40,10 @@ public class PayListSearchRequest {
     private boolean skipMeta;
     /** true — 페이지당 최대 15_000건까지 조회(모두다운로드) */
     private boolean listExport;
+    /** true — 엑셀 연속 페이지에서 COUNT(*) 생략 */
+    private boolean skipCount;
+    /** true — 엑셀 생성 시 화면 후속조치 버튼 계산을 생략한다. */
+    private boolean skipPayFollow;
     /** 관리자 UI 언어(KO/EN/JP/CH/TH) — 처리사유 번역용. API 파라미터가 아닌 컨트롤러에서 설정 */
     private String adminUiLocale;
     /** 목록 일시적 표시 시간대(IANA). 비우면 전산설정 표준 시간대 */
@@ -212,6 +216,10 @@ public class PayListSearchRequest {
     public void setSkipMeta(boolean skipMeta) { this.skipMeta = skipMeta; }
     public boolean isListExport() { return listExport; }
     public void setListExport(boolean listExport) { this.listExport = listExport; }
+    public boolean isSkipCount() { return skipCount; }
+    public void setSkipCount(boolean skipCount) { this.skipCount = skipCount; }
+    public boolean isSkipPayFollow() { return skipPayFollow; }
+    public void setSkipPayFollow(boolean skipPayFollow) { this.skipPayFollow = skipPayFollow; }
     public String getAdminUiLocale() { return adminUiLocale; }
     public void setAdminUiLocale(String adminUiLocale) { this.adminUiLocale = adminUiLocale; }
     public String getViewDisplayTimezone() { return viewDisplayTimezone; }
@@ -256,9 +264,8 @@ public class PayListSearchRequest {
         r.size = src.size;
         r.skipMeta = src.skipMeta;
         r.listExport = src.listExport;
-        r.adminUiLocale = src.adminUiLocale;
-        r.viewDisplayTimezone = src.viewDisplayTimezone;
-        r.searchOrgLevel = src.searchOrgLevel;
+        r.skipCount = src.skipCount;
+        r.skipPayFollow = src.skipPayFollow;
         r.searchOrgUnitCode = src.searchOrgUnitCode;
         r.searchCurrencyFilter = src.searchCurrencyFilter;
         r.searchFeeChannel = src.searchFeeChannel;

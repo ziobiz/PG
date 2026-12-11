@@ -719,6 +719,16 @@ public class HqRiskCardPolicyService {
         PresaleRiskFilterEffective hq = resolvePresaleHqOnly();
         String pMode = normalizePresaleMode(mp.getCardRiskPresaleMode());
         m.put("cardRiskPresaleMode", pMode);
+        String noticeMode = mp.getBlockedCustomerNoticeMode();
+        if (noticeMode == null || noticeMode.isBlank()) {
+            noticeMode = "FOLLOW_HQ";
+        } else {
+            noticeMode = noticeMode.trim().toUpperCase();
+            if (!"Y".equals(noticeMode) && !"N".equals(noticeMode) && !"FOLLOW_HQ".equals(noticeMode)) {
+                noticeMode = "FOLLOW_HQ";
+            }
+        }
+        m.put("blockedCustomerNoticeMode", noticeMode);
         m.put("cardRiskPresaleBuyerMismatchYn", ynOr(mp.getCardRiskPresaleBuyerMismatchYn(), hq.filterBuyerContactMismatchYn()));
         m.put("cardRiskPresaleHolderNameYn", ynOr(mp.getCardRiskPresaleHolderNameYn(), hq.filterHolderNameYn()));
         m.put("cardRiskPresalePhoneInvalidYn", ynOr(mp.getCardRiskPresalePhoneInvalidYn(), hq.filterPhoneInvalidYn()));

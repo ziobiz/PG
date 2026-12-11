@@ -993,7 +993,8 @@
         'compId', 'compDiv', 'compNm', 'loginId',
         'webPaymentUseYn', 'chatbotPaymentUseYn', 'apiJpaySubscriptionUseYn',
         'urlPayCheckoutFieldPresetId',
-        'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayShippingAddressUseYn'
+        'urlPayBuyerEmailUseYn', 'urlPayBuyerCountryUseYn', 'urlPayBuyerPhoneUseYn', 'urlPayShippingAddressUseYn',
+        'blockedCustomerNoticeMode'
       ];
       var seen = {};
       priority.forEach(function (k) {
@@ -1077,6 +1078,17 @@
       });
     },
 
+    payListExport: function (payload) {
+      return this.fetchBinary('/api/calc/payListExport', {
+        method: 'POST',
+        headers: acceptLanguageHeaders({
+          'Content-Type': 'application/json',
+          Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }),
+        body: JSON.stringify(payload || {})
+      });
+    },
+
     compExcelRegister: function (file) {
       var base = getBaseUrl();
       var token = getToken();
@@ -1096,6 +1108,13 @@
           if (r.success === false && r.success !== undefined) throw new Error(serverMsgT(r.message, '엑셀 등록 실패'));
           return r;
         });
+      });
+    },
+
+    compCurrencyChoices: function (parentKey) {
+      return get('/api/comp/currencyChoices', { parentKey: parentKey }).then(function (r) {
+        if (r.success === false && r.success !== undefined) throw new Error(serverMsgT(r.message, '조회 실패'));
+        return r.data;
       });
     },
 
@@ -1215,6 +1234,12 @@
 
     compChangeHistory: function (params) {
       return get('/api/comp/changeHistory', params).then(function (r) { return r.data; });
+    },
+    merchantMoveHistory: function (params) {
+      return get('/api/comp/merchantMoveHistory', params).then(function (r) { return r.data; });
+    },
+    merchantMoveRestore: function (id) {
+      return post('/api/comp/merchantMoveRestore?id=' + encodeURIComponent(String(id == null ? '' : id)), {});
     },
     compRotateOutboundWebhookSign: function (compId, outboundWebhookSignYn) {
       var base = getBaseUrl();
@@ -2411,6 +2436,39 @@
     },
     opsInactiveCardUpdate: function (body) {
       return post('/api/ops/inactiveCard/update', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerAccess: function () {
+      return get('/api/ops/blockedCustomer/access').then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerList: function (params) {
+      return get('/api/ops/blockedCustomer/list', params).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerPending: function (params) {
+      return get('/api/ops/blockedCustomer/pending', params).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerPendingRegister: function (body) {
+      return post('/api/ops/blockedCustomer/pending/register', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerPendingHold: function (body) {
+      return post('/api/ops/blockedCustomer/pending/hold', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerRegister: function (body) {
+      return post('/api/ops/blockedCustomer/register', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerRelease: function (body) {
+      return post('/api/ops/blockedCustomer/release', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerReleaseBulk: function (body) {
+      return post('/api/ops/blockedCustomer/releaseBulk', body).then(function (r) { return r.data; });
+    },
+    opsBlockedCustomerUpdate: function (body) {
+      return post('/api/ops/blockedCustomer/update', body).then(function (r) { return r.data; });
+    },
+    hqBlockedCustomerPolicy: function () {
+      return get('/api/hq/blockedCustomerPolicy').then(function (r) { return r.data; });
+    },
+    hqBlockedCustomerPolicySave: function (body) {
+      return post('/api/hq/blockedCustomerPolicy/save', body || {}).then(function (r) { return r.data; });
     },
     opsRiskFilterSearch: function (params) {
       return get('/api/ops/riskFilter/search', params).then(function (r) { return r.data; });

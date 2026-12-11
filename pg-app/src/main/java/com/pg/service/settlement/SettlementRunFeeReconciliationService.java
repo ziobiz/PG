@@ -35,6 +35,7 @@ public class SettlementRunFeeReconciliationService {
     private final OrgUnitRepository orgUnitRepository;
     private final SettlementSettingRepository settlementSettingRepository;
     private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
+    private final SettlementLedgerQueryBounds settlementLedgerQueryBounds;
 
     public SettlementRunFeeReconciliationService(
             PgTrnsctnRepository pgTrnsctnRepository,
@@ -42,13 +43,15 @@ public class SettlementRunFeeReconciliationService {
             SettlementCalcService settlementCalcService,
             OrgUnitRepository orgUnitRepository,
             SettlementSettingRepository settlementSettingRepository,
-            HqLedgerSysSettingsService hqLedgerSysSettingsService) {
+            HqLedgerSysSettingsService hqLedgerSysSettingsService,
+            SettlementLedgerQueryBounds settlementLedgerQueryBounds) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.feeListTxnBreakdownCalculator = feeListTxnBreakdownCalculator;
         this.settlementCalcService = settlementCalcService;
         this.orgUnitRepository = orgUnitRepository;
         this.settlementSettingRepository = settlementSettingRepository;
         this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
+        this.settlementLedgerQueryBounds = settlementLedgerQueryBounds;
     }
 
     public Map<String, Object> reconcile(SettlementRun run) {
@@ -81,7 +84,7 @@ public class SettlementRunFeeReconciliationService {
         Map<String, Long> monthCbCountCache = new LinkedHashMap<>();
         Map<Long, List<ChargebackFeeTier>> tiersByPolicyId = new LinkedHashMap<>();
 
-        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(mid, run.resolvePeriodStartAt(), run.resolvePeriodEndAt());
+        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(mid, settlementLedgerQueryBounds.queryStart(run), settlementLedgerQueryBounds.queryEnd(run));
 
         boolean legacyRun = run.getSettlementBatchFeeAmt() == null && run.getRemittanceFeeAmt() == null;
         BigDecimal sumLines;

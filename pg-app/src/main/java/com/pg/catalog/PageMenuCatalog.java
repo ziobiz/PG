@@ -56,6 +56,7 @@ public final class PageMenuCatalog {
         add(list, "/comp/compMngTree", "M0209", "업체관리", "업체관리");
         add(list, "/commission/commisionList", "M0210", "수수료관리", "업체관리");
         add(list, "/comp/compInfoHistList", "M0214", "업체변경이력", "업체관리");
+        add(list, "/comp/merchantMoveHistList", "M0216", "업체이동내역", "업체관리");
         /* 결제관리 */
         add(list, "/calc/chillPayTrList", "M0319", "통합내역", "결제관리");
         add(list, "/calc/dailyIntegrated", "M0326", "일별통합", "결제관리");
@@ -110,6 +111,7 @@ public final class PageMenuCatalog {
         add(list, "/user/userMng", "M0502", "사용자관리", "사용자관리");
         /* 운영관리 — 사이드바 순서 */
         add(list, "/ops/inactiveCard", "M0606", "카드관리", "운영관리");
+        add(list, "/ops/blockedCustomer", "M0618", "차단관리", "운영관리");
         add(list, "/risk/list", "M0701", "리스크 현황", "운영관리");
         add(list, "/ops/notiProvision", "M0608", "노티관리", "운영관리");
         add(list, "/ops/distributionTxnList", "M0609", "유통망내역", "운영관리");

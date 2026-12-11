@@ -2856,7 +2856,7 @@ public class ChillPayService {
         if (tx != null) {
             m.put("trnDate", ViewDisplayTimezoneResolver.formatIsoDate(
                     ViewDisplayTimezoneResolver.trnDateInZone(tx, primary, viewOverride)));
-            m.put("trnTime", dualOpt.map(d -> TrnTimeDualZoneDisplay.formatWithSpecTimeOnly(tx, d))
+            m.put("trnTime", dualOpt.map(d -> TrnTimeDualZoneDisplay.formatWithSpecTimeOnly(tx, d, primary))
                     .orElseGet(() -> formatLedgerDualLineTimeOnly(tx, primary)));
         } else {
             m.put("trnDate", "");

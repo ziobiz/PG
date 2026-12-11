@@ -216,6 +216,28 @@ public class SettlementCalcService {
         return commissionPolicyRepository.findByScope("DEFAULT").orElse(null);
     }
 
+    private List<PgTrnsctn> findSettlementTxnsForMerchantWindow(String merchantId, LocalDateTime fromLocal, LocalDateTime toLocal) {
+        String mid = merchantId != null ? merchantId.trim() : "";
+        return trnsctnRepository.findForSettlement(
+                mid.isEmpty() ? merchantId : mid,
+                masterDistSettlementCronZoneService.toLedgerWallClockForMerchant(mid, fromLocal),
+                masterDistSettlementCronZoneService.toLedgerWallClockForMerchant(mid, toLocal));
+    }
+
+    private List<PgTrnsctn> findSettlementTxnsForWindow(String merchantId, LocalDateTime fromLocal, LocalDateTime toLocal) {
+        if (merchantId != null && !merchantId.isBlank()) {
+            return findSettlementTxnsForMerchantWindow(merchantId, fromLocal, toLocal);
+        }
+        List<PgTrnsctn> all = new ArrayList<>();
+        for (OrgUnit ou : orgUnitRepository.findByOrgLevelOrderByCodeAsc(OrgLevel.MERCHANT)) {
+            if (ou.getCode() == null || ou.getCode().isBlank()) {
+                continue;
+            }
+            all.addAll(findSettlementTxnsForMerchantWindow(ou.getCode(), fromLocal, toLocal));
+        }
+        return all;
+    }
+
     /**
      * 정산 실행: 기간 내 거래 합산 → 수수료 차감 → 롤링 보류 → 지급액 계산 및 저장
      * (자동 배치·레거시 호출용 — 수동 화면 버튼은 {@link #execute(LocalDate, LocalDate, String, boolean)} {@code true} 사용)
@@ -235,7 +257,7 @@ public class SettlementCalcService {
     public List<SettlementRun> execute(LocalDate fromDate, LocalDate toDate, String merchantId, boolean manualExecuteRules) {
         LocalDateTime from = fromDate.atStartOfDay();
         LocalDateTime to = toDate.atTime(LocalTime.MAX);
-        List<PgTrnsctn> list = trnsctnRepository.findForSettlement(merchantId, from, to);
+        List<PgTrnsctn> list = findSettlementTxnsForWindow(merchantId, from, to);
         List<SettlementRun> results = new ArrayList<>();
         LocalDate calcDt = toDate;
         if (!manualExecuteRules) {
@@ -428,7 +450,7 @@ public class SettlementCalcService {
             if (w != null) {
                 LocalDateTime qFrom = w.fromDate().atStartOfDay();
                 LocalDateTime qTo = w.toDate().atTime(LocalTime.MAX);
-                List<PgTrnsctn> txList = trnsctnRepository.findForSettlement(mid, qFrom, qTo);
+                List<PgTrnsctn> txList = findSettlementTxnsForMerchantWindow(mid, qFrom, qTo);
                 rows.add(new ManualExecuteRow(mid, txList, w.fromDate(), w.toDate()));
                 continue;
             }
@@ -443,7 +465,8 @@ public class SettlementCalcService {
                         && !SettlementCycleTiming.isManualIntradayGridSlotElapsed(merchantNow, calcDt, merchantToday, c0)) {
                     continue;
                 }
-                List<PgTrnsctn> txs = txsInSearchRangeByMid.getOrDefault(mid.trim(), List.of());
+                List<PgTrnsctn> txs = findSettlementTxnsForMerchantWindow(
+                        mid, fromDate.atStartOfDay(), toDate.atTime(LocalTime.MAX));
                 if (txs.isEmpty()) {
                     continue;
                 }
@@ -705,7 +728,9 @@ public class SettlementCalcService {
         }
         LocalDateTime qFrom = slot.startInclusive();
         LocalDateTime qTo = slot.endExclusive().minusNanos(1);
-        List<PgTrnsctn> list = trnsctnRepository.findForSettlement(mid, qFrom, qTo).stream()
+        List<PgTrnsctn> list = trnsctnRepository.findForSettlement(mid,
+                masterDistSettlementCronZoneService.toLedgerWallClockForMerchant(mid, qFrom),
+                masterDistSettlementCronZoneService.toLedgerWallClockForMerchant(mid, qTo)).stream()
                 .filter(this::includeTxnInSubDailyAggregate)
                 .collect(Collectors.toList());
         boolean releaseRolling = settlementRunRepository.findByCalcDtAndMerchantId(gridAnchorCalcDt, mid).isEmpty();
@@ -824,7 +849,7 @@ public class SettlementCalcService {
         settlementRunRepository.deleteByMerchantIdAndCalcDt(mid, today);
         LocalDateTime from = today.atStartOfDay();
         LocalDateTime to = LocalDateTime.now(z);
-        List<PgTrnsctn> list = trnsctnRepository.findForSettlement(mid, from, to);
+        List<PgTrnsctn> list = findSettlementTxnsForMerchantWindow(mid, from, to);
         List<SettlementRun> results = new ArrayList<>();
         SettlementRun run = calcOne(mid, today, list, Optional.of(chargeMonthlyUsage), false, true, Optional.empty());
         if (run != null) {

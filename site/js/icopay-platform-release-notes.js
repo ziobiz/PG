@@ -6,13 +6,237 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '8.95';
+  var CURRENT_LIVE = '9.09';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.09', kind: 'minor', date: '2026-12-12',
+      items: {
+        KO: ['매입사거래개요를 어제의 운영 KPI 바로 아래로 옮겼습니다', '날짜마다 성공과 기타 건수를 나누어 보여 주고, 오른쪽에는 총합계의 성공과 기타를 표시합니다', '맨 위 행은 합계이며, 오늘은 오늘과 월-일로 표시합니다'],
+        EN: ['The acquirer transaction overview now sits directly below yesterday’s operating KPI', 'Each date shows success and other counts, and the right side shows success and other for the grand total', 'The first row is the total, and today is shown as today plus month and day'],
+        JP: ['買収会社取引概要を昨日の運用KPIの直下へ移しました', '日付ごとに成功とその他の件数を分けて表示し、右側に総合計の成功とその他を表示します', '先頭行は合計で、今日は今日と月日で表示します'],
+        CH: ['收单交易概要已移到昨日运营 KPI 正下方', '每个日期分别显示成功和其他笔数，右侧显示总计的成功和其他', '第一行是合计，今天显示为今天加月日'],
+        TH: ['ย้ายภาพรวมรายการผู้รับชำระไปไว้ใต้ KPI การดำเนินงานของเมื่อวาน', 'แต่ละวันแสดงจำนวนสำเร็จและอื่น ๆ แยกกัน และด้านขวาแสดงจำนวนสำเร็จและอื่น ๆ ของยอดรวม', 'แถวแรกคือยอดรวม และวันนี้แสดงเป็นวันนี้พร้อมเดือนและวัน']
+      }
+    },
+    {
+      version: '9.08', kind: 'minor', date: '2026-12-12',
+      items: {
+        KO: ['매입사거래개요는 오늘을 맨 앞에 두고 최근 7일 거래건수를 보여 줍니다', '날짜별 맨 위에는 총합이 있고, 거래가 있는 매입사만 거래가 많은 순서로 표시합니다', '표에는 칸 구분선이 있고, 카드 아래 가로 스크롤은 표시하지 않습니다'],
+        EN: ['The acquirer transaction overview shows the latest 7 days, with today first', 'Each date starts with a total, and only acquirers with transactions appear, ordered by the highest count', 'The table has cell borders, and the card does not show a horizontal scrollbar'],
+        JP: ['買収会社取引概要は今日を先頭に、直近7日の取引件数を表示します', '日付ごとの先頭に合計があり、取引がある買収会社だけを件数の多い順に表示します', '表にはマスの区切り線があり、カード下の横スクロールは表示しません'],
+        CH: ['收单交易概要以今天为第一列，显示最近 7 天的交易笔数', '每个日期上方显示总计，仅显示有交易的收单方，并按笔数从多到少排列', '表格有单元格分隔线，卡片下方不显示横向滚动条'],
+        TH: ['ภาพรวมรายการผู้รับชำระแสดงจำนวนรายการ 7 วันล่าสุด โดยเริ่มที่วันนี้', 'แต่ละวันมียอดรวมไว้ด้านบน และแสดงเฉพาะผู้รับชำระที่มีรายการ เรียงจากจำนวนมากไปน้อย', 'ตารางมีเส้นแบ่งช่อง และไม่แสดงแถบเลื่อนแนวนอนใต้การ์ด']
+      }
+    },
+    {
+      version: '9.07', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['차단 대기 고객의 마지막 결제 안내를 짧게 바꾸고, 결제창에서 선택한 언어로 표시합니다', '차단관리 설정에서 마지막 결제 안내 사용 여부를 고를 수 있습니다. 기본은 미사용입니다', '가맹점의 리스트 및 차단 사전필터트리거에서 차단알림 설정을 본사설정 따름, 미사용, 사용으로 고를 수 있습니다', '결제내역은 처음 열 때 당일만 조회하고, 한 번에 300건을 표시합니다', '메인 화면에 계약대행사별 최근 3일 거래건수를 보여 주는 매입사거래개요를 추가했습니다', '메인 거래 집계는 결제내역과 같은 운영일 경계로 맞췄습니다'],
+        EN: ['The final-payment notice for a waiting customer is shorter and follows the language selected on the payment window', 'Block management settings can turn the final-payment notice on or off. The default is unused', 'Each merchant can set the block notice to follow headquarters, unused, or used on the list and block presale-filter trigger', 'Payment history opens on today only and shows 300 rows at a time', 'The home screen adds an acquirer transaction overview with the last 3 days of counts by contract acquirer', 'Home transaction totals now use the same operational day boundary as payment history'],
+        JP: ['ブロック待機顧客の最終決済案内を短くし、決済画面で選んだ言語で表示します', 'ブロック管理設定で最終決済案内の使用有無を選べます。初期値は未使用です', '加盟店のリストおよびブロック事前フィルタトリガーで、ブロック通知を本社設定に従う・未使用・使用から選べます', '決済履歴は初回表示で当日のみを照会し、一度に300件を表示します', 'メイン画面に契約代行会社別の直近3日の取引件数を示す買収会社取引概要を追加しました', 'メインの取引集計は決済履歴と同じ運用日の境界に合わせました'],
+        CH: ['拦截待登记客户的最终支付提示已缩短，并按支付窗口所选语言显示', '拦截管理设置可选择是否启用最终支付提示，默认为未使用', '商户的名单及拦截预过滤触发可将拦截提示设为遵循总部设置、未使用或使用', '支付明细首次打开时只查询当天，并一次显示 300 条', '主页新增按合同收单方汇总最近 3 天交易笔数的收单交易概要', '主页交易汇总改为与支付明细相同的运营日边界'],
+        TH: ['ข้อความการชำระครั้งสุดท้ายของลูกค้าที่รอการบล็อกสั้นลง และแสดงตามภาษาที่เลือกในหน้าชำระเงิน', 'ตั้งค่าจัดการการบล็อกเลือกได้ว่าจะใช้ข้อความการชำระครั้งสุดท้ายหรือไม่ ค่าเริ่มต้นคือไม่ใช้', 'ทริกเกอร์ตัวกรองล่วงหน้ารายการและการบล็อกของร้านตั้งการแจ้งบล็อกเป็นตามสำนักงานใหญ่ ไม่ใช้ หรือใช้ได้', 'ประวัติการชำระเงินเปิดครั้งแรกจะค้นเฉพาะวันนี้ และแสดงครั้งละ 300 รายการ', 'หน้าหลักเพิ่มภาพรวมรายการผู้รับชำระที่สรุปจำนวนรายการ 3 วันล่าสุดตามผู้รับชำระตามสัญญา', 'ยอดรายการหน้าหลักใช้ขอบเขตวันทำการเดียวกับประวัติการชำระเงิน']
+      },
+      howTo: {
+        KO: [{ title: '차단알림', steps: ['본사정책 → 수수료·리스크 → 리스크의 차단관리 설정에서 차단알림 설정을 사용 또는 미사용으로 저장합니다', '업체관리 → 업체관리의 리스트 및 차단 사전필터트리거에서 차단알림 설정을 고른 뒤 저장합니다'] }],
+        EN: [{ title: 'Block notice', steps: ['Open HQ policy → Fees and risk → Risk, then save the block notice setting on Block management settings', 'Open Company management → Company management, choose the block notice setting on the list and block presale-filter trigger, then save'] }],
+        JP: [{ title: 'ブロック通知', steps: ['本社ポリシー → 手数料・リスク → リスクのブロック管理設定でブロック通知設定を使用または未使用として保存します', '業者管理 → 業者管理のリストおよびブロック事前フィルタトリガーでブロック通知設定を選び、保存します'] }],
+        CH: [{ title: '拦截提示', steps: ['打开总部政策 → 手续费·风险 → 风险，在拦截管理设置中将拦截提示保存为使用或未使用', '打开企业管理 → 企业管理，在名单及拦截预过滤触发中选择拦截提示设置后保存'] }],
+        TH: [{ title: 'การแจ้งบล็อก', steps: ['เปิดนโยบายสำนักงานใหญ่ → ค่าธรรมเนียมและความเสี่ยง → ความเสี่ยง แล้วบันทึกการแจ้งบล็อกในการตั้งค่าจัดการการบล็อกเป็นใช้หรือไม่ใช้', 'เปิดจัดการบริษัท → จัดการบริษัท เลือกการแจ้งบล็อกในทริกเกอร์ตัวกรองล่วงหน้ารายการและการบล็อก แล้วบันทึก'] }]
+      }
+    },
+    {
+      version: '9.06', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['리스크설정 카드 하단에 리스크설정 저장을 추가했습니다', '차단관리는 바로 등록하지 않고 차단 대기자에 먼저 올리며, 관리자 등록 또는 보류 후 재발생 시 등록합니다', '차단 대기 고객이 결제하면 최종 결제 안내를 먼저 보여 주고, 다시 결제를 누르면 기존 결제가 진행됩니다'],
+        EN: ['A Save risk settings button is added at the bottom of the risk settings card', 'Block management now places matching customers on the waiting list first. Registration happens when an administrator registers them, or automatically if the same customer occurs again after hold', 'A waiting customer sees a final-payment notice first, and the existing payment continues when Pay is pressed again'],
+        JP: ['リスク設定カードの下部にリスク設定の保存を追加しました', 'ブロック管理はすぐに登録せず、先にブロック待機者へ入れます。管理者の登録、または保留後の再発生で登録します', 'ブロック待機の顧客が決済すると最終決済の案内を先に表示し、再度決済を押すと既存の決済が進みます'],
+        CH: ['在风险设置卡片底部增加了保存风险设置', '拦截管理不再立即登记，而是先进入拦截待登记。管理员登记，或暂缓后同一客户再次出现时登记', '拦截待登记客户支付时先显示最终支付提示，再次点击支付后继续原有支付'],
+        TH: ['เพิ่มปุ่มบันทึกการตั้งค่าความเสี่ยงไว้ด้านล่างการ์ดตั้งค่าความเสี่ยง', 'จัดการการบล็อกจะไม่ลงทะเบียนทันที แต่ใส่รายชื่อรอก่อน การลงทะเบียนเกิดเมื่อผู้ดูแลลงทะเบียน หรือเมื่อลูกค้าคนเดิมอีกครั้งหลังพักไว้', 'ลูกค้าที่รอการบล็อกจะเห็นข้อความการชำระเงินครั้งสุดท้ายก่อน และเมื่อกดชำระเงินอีกครั้ง การชำระเงินเดิมจะดำเนินต่อ']
+      },
+      howTo: {
+        KO: [{ title: '차단 대기자', steps: ['운영관리 → 차단관리에서 위쪽 차단 대기자를 확인합니다', '등록을 누르면 아래 목록으로 이동하고, 보류를 누르면 대기 목록에 남습니다'] }],
+        EN: [{ title: 'Block waiting list', steps: ['Open Operations → Block management and review the waiting list above', 'Register moves the customer to the list below. Hold keeps the customer on the waiting list'] }],
+        JP: [{ title: 'ブロック待機者', steps: ['運用管理 → ブロック管理で上のブロック待機者を確認します', '登録を押すと下の一覧へ移り、保留を押すと待機一覧に残ります'] }],
+        CH: [{ title: '拦截待登记', steps: ['打开运营管理 → 拦截管理并查看上方的拦截待登记', '点击登记会移到下方列表，点击暂缓会留在等待列表'] }],
+        TH: [{ title: 'รายชื่อรอการบล็อก', steps: ['เปิดการปฏิบัติการ → จัดการการบล็อก แล้วดูรายชื่อรอด้านบน', 'กดลงทะเบียนเพื่อย้ายไปรายการด้านล่าง และกดพักไว้เพื่อคงอยู่ในรายการรอ'] }]
+      }
+    },
+    {
+      version: '9.05', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['운영관리 카드관리 아래 메뉴 이름을 차단관리로 바꿨습니다'],
+        EN: ['The menu under Card management in Operations is now named Block management'],
+        JP: ['運用管理のカード管理の下のメニュー名をブロック管理に変更しました'],
+        CH: ['运营管理卡片管理下方的菜单名称改为拦截管理'],
+        TH: ['เปลี่ยนชื่อเมนูใต้การจัดการบัตรในการปฏิบัติการเป็นจัดการการบล็อก']
+      },
+      howTo: {
+        KO: [{ title: '차단관리', steps: ['운영관리 → 차단관리에서 등록 목록을 확인합니다'] }],
+        EN: [{ title: 'Block management', steps: ['Open Operations → Block management and review the registered list'] }],
+        JP: [{ title: 'ブロック管理', steps: ['運用管理 → ブロック管理で登録一覧を確認します'] }],
+        CH: [{ title: '拦截管理', steps: ['打开运营管理 → 拦截管理并查看登记列表'] }],
+        TH: [{ title: 'จัดการการบล็อก', steps: ['เปิดการปฏิบัติการ → จัดการการบล็อก แล้วตรวจรายการที่ลงทะเบียน'] }]
+      }
+    },
+    {
+      version: '9.04', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['KSNET 실패 사유를 결제창 진행과 거래조회 결과로 나누어 표시합니다', '운영관리 카드관리 아래에 차단고객을 추가하고, 이름과 이메일이 같으며 카드번호가 없는 반복 실패 고객을 등록합니다', '본사정책 수수료·리스크 리스크에 차단 고객 설정 카드를 추가했습니다'],
+        EN: ['KSNET failure reasons now show the payment-window step and the transaction inquiry result', 'Blocked customers is added under Card management, and repeated failures with the same name and email and no card number are registered', 'A Blocked customer settings card is added to HQ policy Fees and risk, Risk'],
+        JP: ['KSNETの失敗理由を決済画面の進行と取引照会結果に分けて表示します', '運用管理のカード管理の下にブロック顧客を追加し、氏名とメールが同じでカード番号がない繰り返し失敗の顧客を登録します', '本社ポリシーの手数料・リスクの画面にブロック顧客設定カードを追加しました'],
+        CH: ['KSNET 失败原因按支付窗口进度和交易查询结果分别显示', '在运营管理的卡片管理下方增加拦截客户，并登记姓名和邮箱相同且没有卡号的重复失败客户', '在总部政策手续费与风险的风险页增加拦截客户设置卡片'],
+        TH: ['เหตุผลความล้มเหลวของ KSNET แสดงตามขั้นตอนหน้าต่างชำระเงินและผลตรวจสอบรายการ', 'เพิ่มลูกค้าที่ถูกบล็อกไว้ใต้การจัดการบัตร และลงทะเบียนลูกค้าที่ชื่อและอีเมลเดียวกันและไม่มีหมายเลขบัตรเมื่อล้มเหลวซ้ำ', 'เพิ่มการ์ดตั้งค่าลูกค้าที่ถูกบล็อกในนโยบายสำนักงานใหญ่ ค่าธรรมเนียมและความเสี่ยง หน้าความเสี่ยง']
+      },
+      howTo: {
+        KO: [{ title: '차단고객', steps: ['운영관리 → 차단고객에서 등록 목록을 확인합니다', '본사정책 → 수수료·리스크 → 리스크에서 차단 고객 설정을 저장합니다'] }],
+        EN: [{ title: 'Blocked customers', steps: ['Open Operations → Blocked customers and review the registered list', 'Save Blocked customer settings in HQ policy → Fees & risk → Risk'] }],
+        JP: [{ title: 'ブロック顧客', steps: ['運用管理 → ブロック顧客で登録一覧を確認します', '本社ポリシー → 手数料・リスク → リスクでブロック顧客設定を保存します'] }],
+        CH: [{ title: '拦截客户', steps: ['打开运营管理 → 拦截客户并查看登记列表', '在总部政策 → 手续费与风险 → 风险中保存拦截客户设置'] }],
+        TH: [{ title: 'ลูกค้าที่ถูกบล็อก', steps: ['เปิดการปฏิบัติการ → ลูกค้าที่ถูกบล็อก แล้วตรวจรายการที่ลงทะเบียน', 'บันทึกการตั้งค่าลูกค้าที่ถูกบล็อกที่นโยบายสำนักงานใหญ่ → ค่าธรรมเนียมและความเสี่ยง → ความเสี่ยง'] }]
+      }
+    },
+    {
+      version: '9.03', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['결제내역의 엑셀다운로드와 모두다운로드는 검색 조건만 서버로 보내 파일을 만듭니다', '한달치처럼 건수가 많은 다운로드는 브라우저가 전체 행을 다시 만들지 않고, 화면 버튼 계산도 생략해 가볍게 받습니다'],
+        EN: ['Excel download and Download all on payment history send only the search conditions, and the server builds the file', 'Large downloads such as one month no longer rebuild every row in the browser, and skip on-screen action checks so the file arrives lightly'],
+        JP: ['決済履歴のExcel取得とすべて取得は検索条件だけをサーバーへ送り、ファイルを作ります', '1か月分のように件数が多い取得では、ブラウザが全行を作り直さず、画面ボタンの計算も省略して軽く受け取ります'],
+        CH: ['支付记录的 Excel 下载和全部下载只把搜索条件发给服务器并生成文件', '一个月等大量下载时，浏览器不再重建全部行，并省略画面按钮计算，下载更轻'],
+        TH: ['ดาวน์โหลด Excel และดาวน์โหลดทั้งหมดของประวัติการชำระเงินส่งเฉพาะเงื่อนไขค้นหาไปยังเซิร์ฟเวอร์เพื่อสร้างไฟล์', 'การดาวน์โหลดจำนวนมาก เช่น หนึ่งเดือน จะไม่สร้างทุกแถวใหม่ในเบราว์เซอร์ และข้ามการคำนวณปุ่มบนหน้าจอ จึงดาวน์โหลดได้เบาลง']
+      },
+      howTo: {
+        KO: [{ title: '결제내역 엑셀', steps: ['결제관리 → 결제내역에서 기간을 정하고 [검색]을 누릅니다', '현재 페이지는 [엑셀다운로드], 검색 조건 전체는 [모두다운로드]로 받습니다'] }],
+        EN: [{ title: 'Payment history Excel', steps: ['Open Payment management → Payment history, set the period, and click [Search]', 'Use [Excel download] for the current page, and [Download all] for every row of the search'] }],
+        JP: [{ title: '決済履歴のExcel', steps: ['決済管理 → 決済履歴で期間を指定し、[検索]を押します', '現在のページは[Excel取得]、検索条件の全体は[すべて取得]で受け取ります'] }],
+        CH: [{ title: '支付记录 Excel', steps: ['打开支付管理 → 支付记录，设定期间后点击[搜索]', '当前页用[Excel下载]，搜索条件的全部记录用[全部下载]'] }],
+        TH: [{ title: 'Excel ประวัติการชำระเงิน', steps: ['เปิดการจัดการชำระเงิน → ประวัติการชำระเงิน กำหนดช่วงเวลา แล้วกด [ค้นหา]', 'หน้าปัจจุบันใช้ [ดาวน์โหลด Excel] และรายการทั้งหมดตามเงื่อนไขค้นหาใช้ [ดาวน์โหลดทั้งหมด]'] }]
+      }
+    },
+    {
+      version: '9.02', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['업체이동내역의 상태는 이동 또는 완료로 표시하고, 복원 열은 복원요청 또는 복원완료로 표시합니다', '업체관리에서 이동한 가맹점 아이콘은 파란색 파스텔, 복원한 가맹점 아이콘은 빨강색 파스텔로 표시합니다'],
+        EN: ['Company move history shows status as Moved or Complete, and the restore column as Request restore or Restore complete', 'In company management, a moved merchant icon is pastel blue and a restored merchant icon is pastel red'],
+        JP: ['事業者移動履歴の状態は移動または完了と表示し、復元列は復元依頼または復元完了と表示します', '加盟店管理では、移動した加盟店のアイコンを青のパステル、復元した加盟店のアイコンを赤のパステルで表示します'],
+        CH: ['企业移动记录的状态显示为已移动或完成，恢复列显示为请求恢复或恢复完成', '商户管理中，已移动商户图标为蓝色粉彩，已恢复商户图标为红色粉彩'],
+        TH: ['ประวัติการย้ายบริษัทแสดงสถานะเป็นย้ายแล้วหรือเสร็จสิ้น และคอลัมน์กู้คืนเป็นขอกู้คืนหรือกู้คืนเสร็จแล้ว', 'ในการจัดการร้านค้า ไอคอนร้านค้าที่ย้ายเป็นสีฟ้าพาสเทล และไอคอนร้านค้าที่กู้คืนเป็นสีแดงพาสเทล']
+      },
+      howTo: {
+        KO: [{ title: '이동·복원 표시', steps: ['업체관리 → 업체이동내역에서 상태는 이동 또는 완료, 복원 열은 복원요청 또는 복원완료인지 확인합니다', '업체관리 → 업체관리에서 이동한 가맹점 아이콘은 파란색 파스텔, 복원한 가맹점 아이콘은 빨강색 파스텔입니다'] }],
+        EN: [{ title: 'Move and restore marks', steps: ['Open Company management → Company move history and check that status is Moved or Complete, and the restore column is Request restore or Restore complete', 'In Company management → Company management, a moved merchant icon is pastel blue and a restored merchant icon is pastel red'] }],
+        JP: [{ title: '移動・復元の表示', steps: ['加盟店管理 → 事業者移動履歴で、状態は移動または完了、復元列は復元依頼または復元完了かを確認します', '加盟店管理 → 加盟店管理で、移動した加盟店のアイコンは青のパステル、復元した加盟店のアイコンは赤のパステルです'] }],
+        CH: [{ title: '移动和恢复标记', steps: ['打开商户管理 → 企业移动记录，确认状态为已移动或完成，恢复列为请求恢复或恢复完成', '在商户管理 → 商户管理中，已移动商户图标为蓝色粉彩，已恢复商户图标为红色粉彩'] }],
+        TH: [{ title: 'เครื่องหมายการย้ายและกู้คืน', steps: ['เปิดการจัดการร้านค้า → ประวัติการย้ายบริษัท แล้วดูว่าสถานะเป็นย้ายแล้วหรือเสร็จสิ้น และคอลัมน์กู้คืนเป็นขอกู้คืนหรือกู้คืนเสร็จแล้ว', 'ในการจัดการร้านค้า → การจัดการร้านค้า ไอคอนร้านค้าที่ย้ายเป็นสีฟ้าพาสเทล และไอคอนร้านค้าที่กู้คืนเป็นสีแดงพาสเทล'] }]
+      }
+    },
+    {
+      version: '9.01', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['이동 기록 화면 이름을 업체이동내역으로 바꿉니다', '업체이동내역에서 이동을 취소하면 이동 전 소속과 설정으로 되돌립니다', '이동 후 바꾼 설정은 복원할 때 버리고, 이동 전에 저장된 설정을 다시 적용합니다'],
+        EN: ['The move history screen is named Company move history', 'Cancelling a move on Company move history returns the affiliation and settings from before the move', 'Settings changed after the move are discarded on restore, and the settings saved before the move are applied again'],
+        JP: ['移動記録画面の名前を事業者移動履歴に変更します', '事業者移動履歴で移動を取り消すと、移動前の所属と設定に戻します', '移動後に変更した設定は復元時に捨て、移動前に保存した設定を再び適用します'],
+        CH: ['移动记录页面名称改为企业移动记录', '在企业移动记录中取消移动时，恢复移动前的所属和设置', '恢复时忽略移动后更改的设置，并重新应用移动前保存的设置'],
+        TH: ['เปลี่ยนชื่อหน้าบันทึกการย้ายเป็นประวัติการย้ายบริษัท', 'เมื่อยกเลิกการย้ายในประวัติการย้ายบริษัท จะคืนสังกัดและการตั้งค่าก่อนย้าย', 'การตั้งค่าที่เปลี่ยนหลังย้ายจะถูกทิ้งเมื่อกู้คืน และใช้การตั้งค่าที่บันทึกไว้ก่อนย้ายอีกครั้ง']
+      },
+      howTo: {
+        KO: [{ title: '업체 이동 복원', steps: ['업체관리 → 업체이동내역에서 이동 기록을 조회합니다', '가장 최근 이동 행의 복원을 누릅니다', '복원 후 업체는 이동 전 상위 조직으로 돌아가고, 이동 후 바꾼 설정은 이동 전 값으로 돌아갑니다'] }],
+        EN: [{ title: 'Restore a company move', steps: ['Open Company management → Company move history and search the move records', 'Click Restore on the most recent move row', 'After restore, the company returns to the parent from before the move, and settings changed after the move return to the pre-move values'] }],
+        JP: [{ title: '事業者移動の復元', steps: ['加盟店管理 → 事業者移動履歴で移動記録を照会します', '最新の移動行の復元を押します', '復元後、事業者は移動前の上位組織に戻り、移動後に変更した設定は移動前の値に戻ります'] }],
+        CH: [{ title: '恢复企业移动', steps: ['在商户管理 → 企业移动记录中查询移动记录', '点击最近一次移动行的恢复', '恢复后，企业回到移动前的上级组织，移动后更改的设置回到移动前的值'] }],
+        TH: [{ title: 'กู้คืนการย้ายบริษัท', steps: ['เปิดการจัดการร้านค้า → ประวัติการย้ายบริษัท แล้วค้นหาบันทึกการย้าย', 'กดกู้คืนที่แถวการย้ายล่าสุด', 'หลังกู้คืน บริษัทจะกลับไปองค์กรแม่ก่อนย้าย และการตั้งค่าที่เปลี่ยนหลังย้ายจะกลับเป็นค่าก่อนย้าย'] }]
+      }
+    },
+    {
+      version: '9.00', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['결제내역에서 표시시간을 고르면 1줄 거래시간은 그대로 두고, 2줄만 선택한 나라 시간으로 바꿉니다', '업체 상세를 이어서 열 때 가맹점 기준 화폐 목록이 이전 상위 조직의 통화로 바뀌지 않게 합니다'],
+        EN: ['Choosing a display time on payment history keeps the first transaction-time line and changes only the second line to the selected country time', 'Opening company details in sequence keeps the merchant currency list tied to the current parent'],
+        JP: ['決済履歴で表示時間を選ぶと、1行目の取引時刻はそのままで、2行目だけ選んだ国の時刻に変わります', '事業者詳細を続けて開いても、加盟店の基準通貨一覧は現在の上位組織に合わせます'],
+        CH: ['在支付记录中选择显示时间时，第一行交易时间保持不变，仅第二行改为所选国家时间', '连续打开公司详情时，商户基准货币列表保持对应当前上级组织'],
+        TH: ['เมื่อเลือกเวลาที่แสดงในประวัติการชำระ บรรทัดแรกของเวลาธุรกรรมยังคงเดิม และเปลี่ยนเฉพาะบรรทัดที่สองเป็นเวลาของประเทศที่เลือก', 'เมื่อเปิดรายละเอียดบริษัทต่อเนื่อง รายการสกุลเงินหลักของร้านค้าจะยังตรงกับองค์กรแม่ปัจจุบัน']
+      },
+      howTo: {
+        KO: [{ title: '확인 위치', steps: ['결제관리 → 결제내역에서 표시시간을 KR로 고른 뒤 검색합니다', '1줄은 기존 거래시간이고, 2줄은 KR 시간입니다', '업체관리 → 업체관리에서 총판을 연 다음 가맹점을 열면 기준 화폐는 그 가맹점 상위가 허용한 통화만 보입니다'] }],
+        EN: [{ title: 'Where to check', steps: ['In Payment management → Payment history, choose KR as the display time and search', 'The first line stays the original transaction time, and the second line shows KR time', 'In Company management → Company management, open a distributor and then a merchant; base currency shows only currencies allowed by that merchant parent'] }],
+        JP: [{ title: '確認場所', steps: ['決済管理 → 決済履歴で表示時間を KR にして検索します', '1行目は従来の取引時刻で、2行目は KR 時刻です', '加盟店管理 → 加盟店管理で総販を開いたあと加盟店を開くと、基準通貨はその加盟店の上位が許可した通貨だけ表示されます'] }],
+        CH: [{ title: '查看位置', steps: ['在支付管理 → 支付记录中将显示时间选为 KR 后搜索', '第一行保持原交易时间，第二行显示 KR 时间', '在商户管理 → 商户管理中先打开总经销再打开商户时，基准货币只显示该商户上级允许的货币'] }],
+        TH: [{ title: 'ตำแหน่งที่ตรวจ', steps: ['ในการจัดการชำระเงิน → ประวัติการชำระ เลือกเวลาที่แสดงเป็น KR แล้วค้นหา', 'บรรทัดแรกเป็นเวลาธุรกรรมเดิม และบรรทัดที่สองเป็นเวลา KR', 'ในการจัดการร้านค้า → การจัดการร้านค้า เปิดตัวแทนหลักแล้วเปิดร้านค้า สกุลเงินหลักจะแสดงเฉพาะที่องค์กรแม่ของร้านค้านั้นอนุญาต'] }]
+      }
+    },
+    {
+      version: '8.99', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['목록의 표시시간 선택란은 맨 위에 표시시간을 두고, 그 아래에 본사설정과 나라 시간을 둡니다', '표시시간과 본사설정은 화면 언어를 바꾸면 함께 바뀝니다'],
+        EN: ['The display-time list shows Display time at the top, with HQ settings and country times below', 'Display time and HQ settings change when the screen language changes'],
+        JP: ['一覧の表示時間は先頭に表示時間を置き、その下に本社設定と国の時刻を置きます', '表示時間と本社設定は画面言語を変えると一緒に変わります'],
+        CH: ['列表的显示时间在顶部显示“显示时间”，下方为总部设置和国家时间', '更改画面语言时，显示时间和总部设置会一起切换'],
+        TH: ['รายการเวลาที่แสดงจะแสดงเวลาที่แสดงไว้ด้านบน และมีการตั้งค่าสำนักงานใหญ่กับเวลาประเทศอยู่ด้านล่าง', 'เวลาที่แสดงและการตั้งค่าสำนักงานใหญ่จะเปลี่ยนตามภาษาของหน้าจอ']
+      },
+      howTo: {
+        KO: [{ title: '확인 위치', steps: ['결제관리 → 결제내역 상단 오른쪽 새로고침 옆 선택란을 엽니다', '맨 위는 표시시간이고, 그 아래 본사설정이 기본입니다', '상단 JP·KR·EN·CH·TH로 언어를 바꾸면 표시시간과 본사설정 문구가 바뀝니다'] }],
+        EN: [{ title: 'Where to check', steps: ['Open Payment management → Payment history and open the list next to Refresh at the top right', 'Display time is at the top, and HQ settings below it is the default', 'Change language with JP, KR, EN, CH, or TH to update Display time and HQ settings'] }],
+        JP: [{ title: '確認場所', steps: ['決済管理 → 決済履歴の右上、更新の横の選択欄を開きます', '先頭は表示時間で、その下の本社設定が初期値です', '上部の JP・KR・EN・CH・TH で言語を変えると、表示時間と本社設定の文言が変わります'] }],
+        CH: [{ title: '查看位置', steps: ['打开支付管理 → 支付记录，打开右上角刷新旁边的选择框', '顶部是显示时间，其下的总部设置为默认值', '用顶部 JP、KR、EN、CH、TH 切换语言后，显示时间和总部设置会更新'] }],
+        TH: [{ title: 'ตำแหน่งที่ตรวจ', steps: ['เปิดการจัดการชำระเงิน → ประวัติการชำระ แล้วเปิดรายการข้างปุ่มรีเฟรชด้านขวาบน', 'ด้านบนคือเวลาที่แสดง และค่าเริ่มต้นคือการตั้งค่าสำนักงานใหญ่ด้านล่าง', 'เปลี่ยนภาษาด้วย JP, KR, EN, CH หรือ TH เพื่ออัปเดตเวลาที่แสดงและการตั้งค่าสำนักงานใหญ่'] }]
+      }
+    },
+    {
+      version: '8.98', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['가맹점을 다른 총판으로 옮기면 거래내역은 같은 가맹점 코드에 남습니다', '이동한 가맹점은 업체관리에서 업체코드 앞 아이콘이 청록색으로 표시됩니다', '이동 기록은 업체관리의 업체이동내역에 남습니다'],
+        EN: ['Moving a merchant to another distributor keeps transaction history on the same merchant code', 'A moved merchant shows a teal icon before the company code in company management', 'Move records are kept in Company move history under company management'],
+        JP: ['加盟店を別の総販へ移すと、取引履歴は同じ加盟店コードに残ります', '移動した加盟店は加盟店管理で事業者コード前のアイコンが青緑で表示されます', '移動記録は加盟店管理の事業者移動履歴に残ります'],
+        CH: ['将商户移到其他总经销后，交易记录仍留在同一商户代码下', '已移动的商户在商户管理中，公司代码前的图标显示为青绿色', '移动记录保存在商户管理的企业移动记录中'],
+        TH: ['เมื่อย้ายร้านค้าไปตัวแทนหลักอื่น ประวัติธุรกรรมยังอยู่กับรหัสร้านเดิม', 'ร้านค้าที่ย้ายแล้วจะแสดงไอคอนสีเขียวอมฟ้าหน้าหัสร้านในการจัดการร้านค้า', 'บันทึกการย้ายจะอยู่ในประวัติการย้ายบริษัทของการจัดการร้านค้า']
+      },
+      howTo: {
+        KO: [{ title: '가맹점 이동', steps: ['업체관리 → 업체관리에서 가맹점을 열고 상위 조직을 다른 총판 또는 그 하위 조직으로 바꾼 뒤 저장합니다', '이동한 가맹점은 업체코드 앞 아이콘이 청록색입니다', '업체관리 → 업체이동내역에서 이전 총판, 이동 총판, 이동자를 확인합니다'] }],
+        EN: [{ title: 'Move a merchant', steps: ['Open the merchant in Company management, change the parent to another distributor or its child organization, then save', 'A moved merchant shows a teal icon before the company code', 'Open Company move history to see the previous distributor, new distributor, and who moved it'] }],
+        JP: [{ title: '加盟店の移動', steps: ['加盟店管理で加盟店を開き、上位を別の総販またはその下位組織に変えて保存します', '移動した加盟店は事業者コード前のアイコンが青緑です', '事業者移動履歴で移動前の総販、移動先の総販、移動者を確認します'] }],
+        CH: [{ title: '移动商户', steps: ['在商户管理中打开商户，将上级改为其他总经销或其下级组织后保存', '已移动的商户在公司代码前显示青绿色图标', '在企业移动记录中查看原总经销、目标总经销和移动人'] }],
+        TH: [{ title: 'ย้ายร้านค้า', steps: ['เปิดร้านค้าในการจัดการร้านค้า เปลี่ยนต้นสังกัดเป็นตัวแทนหลักอื่นหรือองค์กรภายใต้ตัวแทนนั้น แล้วบันทึก', 'ร้านค้าที่ย้ายแล้วจะมีไอคอนสีเขียวอมฟ้าหน้าหัสร้าน', 'ดูตัวแทนหลักเดิม ตัวแทนหลักปลายทาง และผู้ย้ายได้ที่ประวัติการย้ายบริษัท'] }]
+      }
+    },
+    {
+      version: '8.97', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['결제내역 등 목록의 시간 보기 이름을 표시시간으로 바꿉니다. 기본 선택은 본사설정이며, 조회 표시만 바꿉니다'],
+        EN: ['The time view on payment history and similar lists is named Display time. The default choice stays HQ settings and only changes the list display'],
+        JP: ['決済履歴などの一覧にある時間表示の名前を表示時間に変更します。初期選択は本社設定のままで、一覧の表示だけを変えます'],
+        CH: ['支付记录等列表的时间查看名称改为显示时间。默认选项仍为总部设置，只改变列表显示'],
+        TH: ['เปลี่ยนชื่อการดูเวลาในประวัติการชำระและรายการที่คล้ายกันเป็นเวลาที่แสดง ตัวเลือกเริ่มต้นยังเป็นการตั้งค่าสำนักงานใหญ่ และเปลี่ยนเฉพาะการแสดงผลของรายการ']
+      },
+      howTo: {
+        KO: [{ title: '확인 위치', steps: ['결제관리 → 결제내역 상단 오른쪽 새로고침 옆에서 표시시간을 확인합니다', '기본값 본사설정을 유지하거나 나라 시간을 골라 목록 표시만 바꿉니다'] }],
+        EN: [{ title: 'Where to check', steps: ['Open Payment management → Payment history and check Display time next to Refresh at the top right', 'Keep the default HQ settings, or choose a country time to change only the list display'] }],
+        JP: [{ title: '確認場所', steps: ['決済管理 → 決済履歴の右上、更新の横で表示時間を確認します', '初期値の本社設定のままにするか、国の時刻を選んで一覧表示だけを変えます'] }],
+        CH: [{ title: '查看位置', steps: ['打开支付管理 → 支付记录，在右上角刷新旁边查看显示时间', '保持默认的总部设置，或选择国家时间，仅改变列表显示'] }],
+        TH: [{ title: 'ตำแหน่งที่ตรวจ', steps: ['เปิดการจัดการชำระเงิน → ประวัติการชำระ แล้วดูเวลาที่แสดงข้างปุ่มรีเฟรชด้านขวาบน', 'คงค่าเริ่มต้นการตั้งค่าสำนักงานใหญ่ หรือเลือกเวลาประเทศเพื่อเปลี่ยนเฉพาะการแสดงผลของรายการ'] }]
+      }
+    },
+    {
+      version: '8.96', kind: 'minor', date: '2026-12-11',
+      items: {
+        KO: ['후속조치 시간 경계에서 원가 대행사별로 기준 국가를 지정합니다', '본사 기준 화폐는 최대 4개이며, 총판은 본사 통화 중에서 필요한 통화를 고르고 가맹점은 그중 하나를 선택합니다', '총판 거래시간을 저장하면 해당 총판의 결제내역과 가맹 정산 일정이 그 나라 시간으로 표시됩니다'],
+        EN: ['Each cost agency can set its own country for follow-up time limits', 'The head office can use up to 4 base currencies, a distributor selects needed currencies from that list, and a merchant selects one of them', 'Saving a distributor transaction time shows that distributor payment history and merchant settlement schedule in that country time'],
+        JP: ['後続処理の時間境界で、原価代行会社ごとに基準国を指定します', '本社の基準通貨は最大4つで、総販は本社通貨から必要な通貨を選び、加盟店はそのうち1つを選びます', '総販の取引時間を保存すると、その総販の決済履歴と加盟店精算予定がその国の時刻で表示されます'],
+        CH: ['后续处理时间边界可为各成本机构指定基准国家', '总部基准货币最多 4 种，总经销从总部货币中选择所需货币，商户从中选择一种', '保存总经销交易时间后，该总经销的支付记录和商户结算日程按该国时间显示'],
+        TH: ['ขอบเขตเวลาดำเนินการต่อสามารถกำหนดประเทศอ้างอิงแยกตามหน่วยงานต้นทุน', 'สกุลเงินหลักของสำนักงานใหญ่ใช้ได้สูงสุด 4 สกุล ตัวแทนหลักเลือกสกุลที่ต้องการจากรายการนั้น และร้านค้าเลือกได้หนึ่งสกุล', 'เมื่อบันทึกเวลาทำรายการของตัวแทนหลัก ประวัติการชำระและกำหนดการชำระบัญชีของร้านค้าจะแสดงตามเวลาประเทศนั้น']
+      },
+      howTo: {
+        KO: [{ title: '확인 위치', steps: ['본사정책 → 플랫폼 → 전산·동기화에서 원가 대행사별 기준 국가를 저장합니다', '업체관리 → 업체관리에서 본사 통화 4개, 총판 통화, 가맹점 통화를 저장합니다', '본사정책 → 정산·영업일 → 정산관리설정에서 총판 거래시간을 저장합니다'] }],
+        EN: [{ title: 'Where to check', steps: ['Save the country for each cost agency under Head office policy → Platform → System and sync', 'Save up to 4 head office currencies, distributor currencies, and the merchant currency under Company management → Company management', 'Save the distributor transaction time under Head office policy → Settlement and business day → Settlement management settings'] }],
+        JP: [{ title: '確認場所', steps: ['本社ポリシー → プラットフォーム → 電算・同期で原価代行会社ごとの基準国を保存します', '業者管理 → 業者管理で本社通貨4つ、総販通貨、加盟店通貨を保存します', '本社ポリシー → 精算・営業日 → 精算管理設定で総販の取引時間を保存します'] }],
+        CH: [{ title: '查看位置', steps: ['在总部政策 → 平台 → 电算与同步中保存各成本机构的基准国家', '在企业管理 → 企业管理中保存总部最多 4 种货币、总经销货币和商户货币', '在总部政策 → 结算与营业日 → 结算管理设置中保存总经销交易时间'] }],
+        TH: [{ title: 'ตำแหน่งที่ตรวจ', steps: ['บันทึกประเทศของแต่ละหน่วยงานต้นทุนที่ นโยบายสำนักงานใหญ่ → แพลตฟอร์ม → ระบบและซิงค์', 'บันทึกสกุลเงินสำนักงานใหญ่สูงสุด 4 สกุล สกุลของตัวแทนหลัก และสกุลของร้านค้าที่ จัดการบริษัท → จัดการบริษัท', 'บันทึกเวลาทำรายการของตัวแทนหลักที่ นโยบายสำนักงานใหญ่ → ชำระบัญชีและวันทำการ → ตั้งค่าจัดการชำระบัญชี'] }]
+      }
+    },
     {
       version: '8.95', kind: 'minor', date: '2026-12-10',
       items: {

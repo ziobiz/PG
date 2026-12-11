@@ -194,6 +194,10 @@ public class PgAgencyCostPolicy {
     @Column(name = "pf_refund_window_start_min")
     private Integer pfRefundWindowStartMin;
 
+    /** 후속조치 기준 Zone. NULL/빈값이면 본사 시간 선택 국가 */
+    @Column(name = "pf_follow_ref_zone", length = 64)
+    private String pfFollowRefZone;
+
     @Column(name = "extra_fee_1_name", length = 64)
     private String extraFee1Name;
     @Column(name = "extra_fee_1_mode", length = 8)
@@ -393,6 +397,8 @@ public class PgAgencyCostPolicy {
     public void setPfForceAfterDays(Integer pfForceAfterDays) { this.pfForceAfterDays = pfForceAfterDays; }
     public Integer getPfRefundWindowStartMin() { return pfRefundWindowStartMin; }
     public void setPfRefundWindowStartMin(Integer pfRefundWindowStartMin) { this.pfRefundWindowStartMin = pfRefundWindowStartMin; }
+    public String getPfFollowRefZone() { return pfFollowRefZone; }
+    public void setPfFollowRefZone(String pfFollowRefZone) { this.pfFollowRefZone = pfFollowRefZone; }
     public String getExtraFee1Name() { return extraFee1Name; }
     public void setExtraFee1Name(String extraFee1Name) { this.extraFee1Name = extraFee1Name; }
     public String getExtraFee1Mode() { return extraFee1Mode; }

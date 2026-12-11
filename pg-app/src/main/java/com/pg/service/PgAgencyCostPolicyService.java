@@ -327,6 +327,7 @@ public class PgAgencyCostPolicyService {
         m.put("pfRefundAfterDays", "");
         m.put("pfForceAfterDays", "");
         m.put("pfRefundWindowStartMin", "");
+        m.put("pfFollowRefZone", "");
         putExtraFeeScalarsOnMap(m, null);
         m.put("settleBasis", "TRANSACTION");
         m.put("settleScheduleType", "T");
@@ -424,6 +425,18 @@ public class PgAgencyCostPolicyService {
         if (body.containsKey("pfRefundWindowStartMin")) {
             p.setPfRefundWindowStartMin(parseOptionalInteger(body.get("pfRefundWindowStartMin")));
         }
+        if (body.containsKey("pfFollowRefZone")) {
+            String zone = str(body, "pfFollowRefZone");
+            zone = zone == null ? "" : zone.trim();
+            if (!zone.isEmpty()) {
+                try {
+                    java.time.ZoneId.of(zone);
+                } catch (Exception ex) {
+                    throw new IllegalArgumentException("후속조치 기준 국가가 올바르지 않습니다.");
+                }
+            }
+            p.setPfFollowRefZone(zone.isEmpty() ? null : zone);
+        }
     }
 
     private Map<String, Object> toDetailMap(PgAgencyCostPolicy p) {
@@ -507,6 +520,7 @@ public class PgAgencyCostPolicyService {
         m.put("pfRefundAfterDays", nullableNumber(p.getPfRefundAfterDays()));
         m.put("pfForceAfterDays", nullableNumber(p.getPfForceAfterDays()));
         m.put("pfRefundWindowStartMin", nullableNumber(p.getPfRefundWindowStartMin()));
+        m.put("pfFollowRefZone", p.getPfFollowRefZone() != null ? p.getPfFollowRefZone() : "");
         putExtraFeeScalarsOnMap(m, p);
         m.put("settleBasis", p.getSettleBasis() != null ? p.getSettleBasis() : "TRANSACTION");
         m.put("settleScheduleType", p.getSettleScheduleType() != null ? p.getSettleScheduleType() : "T");

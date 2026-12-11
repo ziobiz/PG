@@ -797,6 +797,9 @@ public class OrgPagePermissionService {
             if (p == null && OrgLevel.MERCHANT.name().equals(orgLevel) && "/ops/remittance".equals(url)) {
                 p = P_NONE;
             }
+            if (p == null && OrgLevel.MERCHANT.name().equals(orgLevel) && "/comp/merchantMoveHistList".equals(url)) {
+                p = P_NONE;
+            }
             if (p == null && OrgLevel.MERCHANT.name().equals(orgLevel) && "/hq/remitAccountMng".equals(url)) {
                 p = P_NONE;
             }

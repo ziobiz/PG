@@ -795,6 +795,7 @@
             }
             approveOnServer(body.orderNo, body.compId, payKey, deviceType);
           }
+          postJson('/api/pay/ksnet/progress', { orderNo: body.orderNo, compId: body.compId || '', stage: 'WINDOW_OPENED' }).catch(function () {});
           window.KSPAY.requestPay(d.requestParams || {}, onResult);
           payGuardUnlock(btn);
         });

@@ -63,6 +63,7 @@ public class SettlementReportService {
     private final FeeListTxnBreakdownCalculator feeListTxnBreakdownCalculator;
     private final SettlementRunTargetPeriodLabelService settlementRunTargetPeriodLabelService;
     private final SettlementRunDateDisplayService settlementRunDateDisplayService;
+    private final com.pg.service.settlement.SettlementLedgerQueryBounds settlementLedgerQueryBounds;
 
     public SettlementReportService(OrgUnitRepository orgUnitRepository,
                                    PgTrnsctnRepository pgTrnsctnRepository,
@@ -75,7 +76,8 @@ public class SettlementReportService {
                                    MerchantProfileRepository merchantProfileRepository,
                                    FeeListTxnBreakdownCalculator feeListTxnBreakdownCalculator,
                                    SettlementRunTargetPeriodLabelService settlementRunTargetPeriodLabelService,
-                                   SettlementRunDateDisplayService settlementRunDateDisplayService) {
+                                   SettlementRunDateDisplayService settlementRunDateDisplayService,
+                                   com.pg.service.settlement.SettlementLedgerQueryBounds settlementLedgerQueryBounds) {
         this.orgUnitRepository = orgUnitRepository;
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.settlementCalcService = settlementCalcService;
@@ -88,6 +90,7 @@ public class SettlementReportService {
         this.feeListTxnBreakdownCalculator = feeListTxnBreakdownCalculator;
         this.settlementRunTargetPeriodLabelService = settlementRunTargetPeriodLabelService;
         this.settlementRunDateDisplayService = settlementRunDateDisplayService;
+        this.settlementLedgerQueryBounds = settlementLedgerQueryBounds;
     }
 
     private FeeListRoundingPolicy settlementLedgerRoundPolicy() {
@@ -145,7 +148,7 @@ public class SettlementReportService {
         }
         LocalDateTime fromDt = r.resolvePeriodStartAt();
         LocalDateTime toDt = r.resolvePeriodEndAt();
-        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(compId.trim(), fromDt, toDt);
+        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(compId.trim(), settlementLedgerQueryBounds.queryStart(r), settlementLedgerQueryBounds.queryEnd(r));
         FeeCurrencyRoundResolver feeResolver = feeCurrencyRoundResolver();
         Map<String, Long> monthCbCountCache = new HashMap<>();
         Map<Long, List<ChargebackFeeTier>> tiersByPolicyId = new HashMap<>();

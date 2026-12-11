@@ -35,15 +35,18 @@ public class SettlementRunTargetPeriodLabelService {
     private final OrgUnitRepository orgUnitRepository;
     private final SettlementSettingRepository settlementSettingRepository;
     private final PgTrnsctnRepository pgTrnsctnRepository;
+    private final com.pg.service.MasterDistSettlementCronZoneService masterDistSettlementCronZoneService;
 
     public SettlementRunTargetPeriodLabelService(HqLedgerSysSettingsRepository hqLedgerSysSettingsRepository,
                                                  OrgUnitRepository orgUnitRepository,
                                                  SettlementSettingRepository settlementSettingRepository,
-                                                 PgTrnsctnRepository pgTrnsctnRepository) {
+                                                 PgTrnsctnRepository pgTrnsctnRepository,
+                                                 com.pg.service.MasterDistSettlementCronZoneService masterDistSettlementCronZoneService) {
         this.hqLedgerSysSettingsRepository = hqLedgerSysSettingsRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.settlementSettingRepository = settlementSettingRepository;
         this.pgTrnsctnRepository = pgTrnsctnRepository;
+        this.masterDistSettlementCronZoneService = masterDistSettlementCronZoneService;
     }
 
     private ZoneId resolveLedgerDisplayZoneId() {
@@ -57,6 +60,38 @@ public class SettlementRunTargetPeriodLabelService {
     }
 
     private String formatSettlementTargetRangeDual(LocalDateTime startDt, LocalDateTime endDt) {
+        return formatSettlementTargetRangeDual(null, startDt, endDt, false);
+    }
+
+    private String formatSettlementTargetRangeDual(SettlementRun r, LocalDateTime startDt, LocalDateTime endDt, boolean storedAsLedgerWall) {
+        if (r != null && r.getMerchantId() != null && !r.getMerchantId().isBlank()) {
+            Optional<com.pg.entity.OrgUnit> ou = orgUnitRepository.findByCode(r.getMerchantId().trim());
+            if (ou.isEmpty()) {
+                ou = orgUnitRepository.findByCodeIgnoreCase(r.getMerchantId().trim());
+            }
+            if (ou.isPresent()) {
+                var md = masterDistSettlementCronZoneService.resolveTxnDualLineSpecForOrgUnitId(ou.get().getId());
+                if (md.isPresent()) {
+                    ZoneId dist = masterDistSettlementCronZoneService.resolveSettlementCronZoneForMerchantCode(r.getMerchantId());
+                    ZoneId standard = resolveLedgerDisplayZoneId();
+                    String tagDist = com.pg.util.LedgerZoneDisplayTag.zoneIdToShortTag(dist);
+                    String tagStd = com.pg.util.LedgerZoneDisplayTag.zoneIdToShortTag(standard);
+                    if (storedAsLedgerWall) {
+                        LocalDateTime s1 = startDt.atZone(standard).withZoneSameInstant(dist).toLocalDateTime();
+                        LocalDateTime e1 = endDt.atZone(standard).withZoneSameInstant(dist).toLocalDateTime();
+                        return tagDist + " " + s1.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                                + " ~ " + e1.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                                + "\n" + tagStd + " " + startDt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                                + " ~ " + endDt.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                    }
+                    LocalDateTime s2 = startDt.atZone(dist).withZoneSameInstant(standard).toLocalDateTime();
+                    LocalDateTime e2 = endDt.atZone(dist).withZoneSameInstant(standard).toLocalDateTime();
+                    java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+                    return tagDist + " " + startDt.format(fmt) + " ~ " + endDt.format(fmt)
+                            + "\n" + tagStd + " " + s2.format(fmt) + " ~ " + e2.format(fmt);
+                }
+            }
+        }
         TxnDualLineSpec spec = HqLedgerSysSettingsService.resolveTxnDualLineSpecFromSettings(
                 hqLedgerSysSettingsRepository.findFirstByOrderByIdAsc().orElse(null));
         return TrnTimeDualZoneDisplay.formatDualLineDateTimeRange(startDt, endDt, resolveLedgerDisplayZoneId(), spec);

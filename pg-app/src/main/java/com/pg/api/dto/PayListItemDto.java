@@ -85,16 +85,17 @@ public class PayListItemDto {
         } else {
             payDtStr = txnClock != null
                     ? (dual != null
-                    ? TrnTimeDualZoneDisplay.formatWithSpecDateTime(txnClock, dual)
+                    ? TrnTimeDualZoneDisplay.formatWithSpecDateTime(txnClock, dual, standard)
                     : TrnTimeDualZoneDisplay.formatDualLineDateTime(txnClock, interpret))
                     : "";
             if (txnClock != null) {
                 /* 거래일 컬럼 = 운영 달력(당일·전일과 동일). 시각 2줄은 기존 dual(1=운영·2=표준) */
                 Instant clockInstant = txnClock.atZone(standard).toInstant();
-                ZoneId dateZone = viewOverride.orElse(operational);
+                ZoneId dateZone = viewOverride.orElse(
+                        dual != null && dual.displayZone1() != null ? dual.displayZone1() : operational);
                 row.put("trnDate", clockInstant.atZone(dateZone).toLocalDate().toString());
                 row.put("trnTime", dual != null
-                        ? TrnTimeDualZoneDisplay.formatWithSpecTimeOnly(txnClock, dual)
+                        ? TrnTimeDualZoneDisplay.formatWithSpecTimeOnly(txnClock, dual, standard)
                         : TrnTimeDualZoneDisplay.formatDualLineTimeOnly(txnClock, interpret));
             } else {
                 row.put("trnDate", "");

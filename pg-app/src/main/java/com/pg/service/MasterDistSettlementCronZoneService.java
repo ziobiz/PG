@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -207,6 +208,20 @@ public class MasterDistSettlementCronZoneService {
         return Optional.empty();
     }
 
+    private static final ZoneId LEDGER_WALL_ZONE = ZoneId.of("Asia/Bangkok");
+
+    /** 총판 운영 국가 벽시계를 원장 표준시각(태국) 벽시계로 바꿉니다. */
+    public LocalDateTime toLedgerWallClockForMerchant(String merchantCode, LocalDateTime distributorLocal) {
+        if (distributorLocal == null) {
+            return null;
+        }
+        ZoneId from = resolveSettlementCronZoneForMerchantCode(merchantCode);
+        if (from == null || from.equals(LEDGER_WALL_ZONE)) {
+            return distributorLocal;
+        }
+        return distributorLocal.atZone(from).withZoneSameInstant(LEDGER_WALL_ZONE).toLocalDateTime();
+    }
+
     public ZoneId resolveSettlementCronZoneForMerchantCode(String merchantCode) {
         if (!StringUtils.hasText(merchantCode)) {
             return DEFAULT_SETTLEMENT_CRON_ZONE;
@@ -227,6 +242,10 @@ public class MasterDistSettlementCronZoneService {
         Optional<MasterDistSettlementCycleConfig> cfg = configRepository.findByOrgUnitId(md.get());
         if (cfg.isEmpty()) {
             return DEFAULT_SETTLEMENT_CRON_ZONE;
+        }
+        String preset = cfg.get().getTxnTimeDisplayPreset();
+        if (StringUtils.hasText(preset)) {
+            return presetCodeToZoneId(preset);
         }
         String zid = cfg.get().getSettlementCronZoneId();
         if (!StringUtils.hasText(zid)) {

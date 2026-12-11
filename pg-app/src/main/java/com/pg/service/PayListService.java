@@ -259,8 +259,8 @@ public class PayListService {
         if (req == null) {
             req = new PayListSearchRequest();
         }
-        applyDefaultPayListSearchDates(req);
-        PayListOperationalDayBounds.Bounds dayBounds = resolvePayListSearchBounds(req);
+        applyDefaultPayListSearchDates(req, authentication);
+        PayListOperationalDayBounds.Bounds dayBounds = resolvePayListSearchBounds(req, authentication);
         LocalDateTime from = dayBounds.fromStdInclusive();
         LocalDateTime to = dayBounds.toStdInclusive();
         int page = Math.max(1, req.getPage());
@@ -284,6 +284,9 @@ public class PayListService {
         } else if (page == 1 && pageContent.size() < size) {
             totalElements = pageContent.size();
             totalPages = 1;
+        } else if (req.isSkipCount()) {
+            totalElements = (long) offset + pageContent.size() + (hasNext ? 1 : 0);
+            totalPages = hasNext ? page + 1 : Math.max(1, page);
         } else {
             totalElements = trnsctnRepository.count(spec);
             totalPages = size <= 0 ? 1 : (int) Math.max(1, (totalElements + size - 1) / size);
@@ -317,26 +320,31 @@ public class PayListService {
             enrichPayListSettlementExpectedDate(row, t, ctx, holidayCache);
             String pgCd = resolvePgCdForPayListRow(ctx, t);
             hqNotifyMappingService.applyDisplayTransform(displayCache, pgCd, row);
-            boolean payFollowJpay = PayFollowPolicyService.isJpayManualFollowTransaction(t);
-            row.put("payFollowJpay", payFollowJpay);
-            row.put("payFollowRefundApiOnly", PayFollowPolicyService.isRefundApiFollowTransaction(t));
-            /* PAYSO 강제환불·JPAY 수동 = 빨간 pill + 수동 반영 확인 */
-            row.put("payFollowManualReflectForce",
-                    com.pg.util.PgAgencyPayFollowCapability.isManualReflectAction(
-                            t.getVan(), com.pg.service.PayListActionService.PayFollowAction.FORCE_REFUND));
-            row.put("payFollowHidden", false);
-            row.put("payFollowRow", payFollowPolicyService.payFollowRowEnabled(payListViewer, t));
-            row.put("payFollowVis", payFollowPolicyService.payFollowVisibility(t));
-            String followPg = t.getVan() != null ? t.getVan().trim() : "";
-            row.put("payFollowPgCd", followPg.isEmpty() ? pgCd : followPg);
-            /* 멀티 PG 가맹: 행마다 「이 거래를 처리한 대행사」후속조치만 노출·활성 */
-            row.put("payFollowPerTxnPg", true);
+            if (!req.isSkipPayFollow()) {
+                boolean payFollowJpay = PayFollowPolicyService.isJpayManualFollowTransaction(t);
+                row.put("payFollowJpay", payFollowJpay);
+                row.put("payFollowRefundApiOnly", PayFollowPolicyService.isRefundApiFollowTransaction(t));
+                /* PAYSO 강제환불·JPAY 수동 = 빨간 pill + 수동 반영 확인 */
+                row.put("payFollowManualReflectForce",
+                        com.pg.util.PgAgencyPayFollowCapability.isManualReflectAction(
+                                t.getVan(), com.pg.service.PayListActionService.PayFollowAction.FORCE_REFUND));
+                row.put("payFollowHidden", false);
+                row.put("payFollowRow", payFollowPolicyService.payFollowRowEnabled(payListViewer, t));
+                row.put("payFollowVis", payFollowPolicyService.payFollowVisibility(t));
+                String followPg = t.getVan() != null ? t.getVan().trim() : "";
+                row.put("payFollowPgCd", followPg.isEmpty() ? pgCd : followPg);
+                /* 멀티 PG 가맹: 행마다 「이 거래를 처리한 대행사」후속조치만 노출·활성 */
+                row.put("payFollowPerTxnPg", true);
+            }
             row.put("rowNo", rowNoStart + rowIdx);
             rowIdx++;
             list.add(row);
         }
         outcomeReasonTranslateService.applyToPayListRows(list, req.getAdminUiLocale());
         applyPayerOverviewLabels(list, req.getAdminUiLocale());
+        if (req.isSkipPayFollow() && entityManager != null) {
+            entityManager.clear();
+        }
         PageResult<Map<String, Object>> pr = new PageResult<>();
         pr.setList(list);
         pr.setPage(page);
@@ -479,24 +487,57 @@ public class PayListService {
      * 달력 기준 = 전산설정 <strong>운영 시간대</strong> (PC·JVM 로컬 금지).
      */
     private void applyDefaultPayListSearchDates(PayListSearchRequest req) {
+        applyDefaultPayListSearchDates(req, org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private void applyDefaultPayListSearchDates(PayListSearchRequest req, Authentication authentication) {
         if (req.getSearchFromDate() != null || req.getSearchToDate() != null) {
             return;
         }
-        LocalDate today = PayListOperationalDayBounds.todayOperational(
-                hqLedgerSysSettingsService.resolveOperationalDisplayZoneId());
+        LocalDate today = PayListOperationalDayBounds.todayOperational(resolvePayListSearchZone(authentication));
         req.setSearchFromDate(today.minusDays(1));
         req.setSearchToDate(today);
     }
 
     /**
      * 검색일(YYYY-MM-DD) = 운영 달력 → {@code paid_at}(표준 naive) 조회 구간.
+     * 총판 이하 로그인에서 총판 거래시간이 있으면 그 나라 달력을 씁니다.
      */
     private PayListOperationalDayBounds.Bounds resolvePayListSearchBounds(PayListSearchRequest req) {
+        return resolvePayListSearchBounds(req,
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    private PayListOperationalDayBounds.Bounds resolvePayListSearchBounds(PayListSearchRequest req, Authentication authentication) {
         return PayListOperationalDayBounds.toStandardWallInclusive(
                 req != null ? req.getSearchFromDate() : null,
                 req != null ? req.getSearchToDate() : null,
-                hqLedgerSysSettingsService.resolveOperationalDisplayZoneId(),
+                resolvePayListSearchZone(authentication),
                 hqLedgerSysSettingsService.resolveLedgerDisplayZoneId());
+    }
+
+    private ZoneId resolvePayListSearchZone(Authentication authentication) {
+        ZoneId operational = hqLedgerSysSettingsService.resolveOperationalDisplayZoneId();
+        AppUser user = authentication != null && authentication.getPrincipal() instanceof AppUser u ? u : null;
+        if (user == null || user.getOrgUnitCode() == null || user.getOrgUnitCode().isBlank()) {
+            return operational;
+        }
+        Optional<OrgUnit> ou = orgUnitRepository.findByCode(user.getOrgUnitCode().trim());
+        if (ou.isEmpty()) {
+            ou = orgUnitRepository.findByCodeIgnoreCase(user.getOrgUnitCode().trim());
+        }
+        if (ou.isEmpty()) {
+            return operational;
+        }
+        OrgLevel lvl = ou.get().getOrgLevel();
+        if (lvl == OrgLevel.HEADQUARTERS || lvl == OrgLevel.REGIONAL) {
+            return operational;
+        }
+        var md = masterDistSettlementCronZoneService.resolveTxnDualLineSpecForOrgUnitId(ou.get().getId());
+        if (md.isPresent() && md.get().displayZone1() != null) {
+            return md.get().displayZone1();
+        }
+        return operational;
     }
 
     /** 결제·수수료 목록 등에서 가맹점 코드 집합에 대해 컨텍스트를 한 번에 구성한다. */
@@ -580,6 +621,15 @@ public class PayListService {
             String[] hier = hierarchyNames(merchant, byId);
             String[] hbc = hierarchyBaseCurrencies(merchant, byId, profileByOrgId);
             TxnDualLineSpec hqDual = hqLedgerSysSettingsService.resolveLedgerTxnDualLineSpec();
+            if (merchant != null) {
+                var mdDual = masterDistSettlementCronZoneService.resolveTxnDualLineSpecForOrgUnitId(merchant.getId());
+                if (mdDual.isPresent()) {
+                    TxnDualLineSpec d = mdDual.get();
+                    ZoneId standard = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
+                    String tagStd = com.pg.util.LedgerZoneDisplayTag.zoneIdToShortTag(standard);
+                    hqDual = new TxnDualLineSpec(d.tag1(), d.displayZone1(), tagStd, standard);
+                }
+            }
             ctxByCode.put(code, new PayListRowContext(compNm, profile, binding, dist, pol, ss,
                     hier[0], hier[1], hier[2],
                     hbc[0], hbc[1], hbc[2], false, hqDual));
@@ -2190,7 +2240,7 @@ public class PayListService {
                                                       Authentication authentication) {
         PayListSearchRequest reqIn = PayListSearchRequest.shallowCopy(template != null ? template : new PayListSearchRequest());
         ZoneId ledgerTz = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
-        ZoneId opTz = hqLedgerSysSettingsService.resolveOperationalDisplayZoneId();
+        ZoneId opTz = resolvePayListSearchZone(authentication);
         LocalDate today = PayListOperationalDayBounds.todayOperational(opTz);
         LocalDate rangeFrom = reqIn.getSearchFromDate();
         LocalDate rangeTo = reqIn.getSearchToDate();
@@ -2613,7 +2663,7 @@ public class PayListService {
             throw new IllegalArgumentException("조회 기간은 " + DAILY_PAY_SUMMARY_MAX_DAYS + "일 이내로 지정해 주세요.");
         }
         ZoneId ledgerTz = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
-        ZoneId opTz = hqLedgerSysSettingsService.resolveOperationalDisplayZoneId();
+        ZoneId opTz = resolvePayListSearchZone(authentication);
         /* 일자 버킷 기본 = 운영 시간대(당일·전일과 동일). 비교정렬 오버라이드 시 그 Zone */
         ZoneId bucketZone = com.pg.util.ViewDisplayTimezoneResolver.currentCompareAlign().orElse(opTz);
         boolean shiftBucket = !bucketZone.equals(ledgerTz);

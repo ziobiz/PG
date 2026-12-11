@@ -119,6 +119,10 @@ public class PgAgency {
     @Column(name = "pf_refund_window_start_min")
     private Integer pfRefundWindowStartMin;
 
+    /** 후속조치 기준 Zone. NULL/빈값이면 본사 시간 선택 국가 */
+    @Column(name = "pf_follow_ref_zone", length = 64)
+    private String pfFollowRefZone;
+
     /** PG별 MID / Merchant Code */
     @Column(name = "merchant_mid", length = 100)
     private String merchantMid;
@@ -275,6 +279,8 @@ public class PgAgency {
     public void setPfForceAfterDays(Integer pfForceAfterDays) { this.pfForceAfterDays = pfForceAfterDays; }
     public Integer getPfRefundWindowStartMin() { return pfRefundWindowStartMin; }
     public void setPfRefundWindowStartMin(Integer pfRefundWindowStartMin) { this.pfRefundWindowStartMin = pfRefundWindowStartMin; }
+    public String getPfFollowRefZone() { return pfFollowRefZone; }
+    public void setPfFollowRefZone(String pfFollowRefZone) { this.pfFollowRefZone = pfFollowRefZone; }
     public String getMerchantMid() { return merchantMid; }
     public void setMerchantMid(String merchantMid) { this.merchantMid = merchantMid; }
     public String getApiKey() { return apiKey; }

@@ -367,6 +367,9 @@
     'searchActiveYn|Y': optMap({ EN: 'Registered card', JP: '登録カード', CH: '登记卡', TH: 'บัตรที่ลงทะเบียน' }),
     'searchActiveYn|N': optMap({ EN: 'Released card', JP: '解除カード', CH: '解除卡', TH: 'บัตรที่ยกเลิก' }),
     'searchActiveYn|ALL': optMap(),
+    'searchBlockedActiveYn|Y': optMap({ EN: 'Registered customers', JP: '登録顧客', CH: '已登记客户', TH: 'ลูกค้าที่ลงทะเบียน' }),
+    'searchBlockedActiveYn|N': optMap({ EN: 'Released customers', JP: '解除顧客', CH: '已解除客户', TH: 'ลูกค้าที่ยกเลิก' }),
+    'searchBlockedActiveYn|ALL': optMap(),
     'searchMailStatus|': optMap(),
     'searchMailStatus|SUCCESS': optMap({ EN: 'Success', JP: '成功', CH: '成功', TH: 'สำเร็จ' }),
     'searchMailStatus|FAIL': optMap({ EN: 'Fail', JP: '失敗', CH: '失败', TH: 'ล้มเหลว' }),
@@ -3329,6 +3332,11 @@
        반드시 실행되도록 각각 try/catch로 격리한다. (한 화면의 i18n 오류가 전체 번역을 막지 않게) */
     try { refreshOpenPayListTheads(loc); } catch (eTheads) { try { console.warn('[PG] refreshOpenPayListTheads', eTheads); } catch (e0) {} }
     try { refreshOpenPayListPaneChrome(loc); } catch (eChrome) { try { console.warn('[PG] refreshOpenPayListPaneChrome', eChrome); } catch (e0c) {} }
+    try {
+      if (w.PG_VIEW_DISPLAY_TZ && typeof w.PG_VIEW_DISPLAY_TZ.refreshAll === 'function') {
+        w.PG_VIEW_DISPLAY_TZ.refreshAll();
+      }
+    } catch (eViewTz) { /* ignore */ }
     try { refreshOpenPayMngDomI18n(loc); } catch (eMngDom) { try { console.warn('[PG] refreshOpenPayMngDomI18n', eMngDom); } catch (e0m) {} }
     if (!opts.silent) {
       try {

@@ -419,6 +419,8 @@ public class PayFollowPolicyService {
             return env;
         }
         boolean linked = a.getCostPolicyId() != null && cp != null;
+        String agencyZone = linked ? cp.getPfFollowRefZone() : a.getPfFollowRefZone();
+        boolean hasAgencyZone = agencyZone != null && !agencyZone.isBlank();
         boolean any = linked
                 ? cp.getPfVoidStartMin() != null || cp.getPfVoidEndMin() != null
                     || cp.getPfRefundAfterDays() != null || cp.getPfForceAfterDays() != null
@@ -426,7 +428,7 @@ public class PayFollowPolicyService {
                 : a.getPfVoidStartMin() != null || a.getPfVoidEndMin() != null
                     || a.getPfRefundAfterDays() != null || a.getPfForceAfterDays() != null
                     || a.getPfRefundWindowStartMin() != null;
-        if (!any) {
+        if (!any && !hasAgencyZone) {
             return env;
         }
         HqNotifyEnvConfig o = new HqNotifyEnvConfig();
@@ -437,7 +439,7 @@ public class PayFollowPolicyService {
         o.setManualVoidYn(env.getManualVoidYn());
         o.setManualRefundYn(env.getManualRefundYn());
         o.setEpSameDayRefundYn(env.getEpSameDayRefundYn());
-        o.setPayFollowRefZone(env.getPayFollowRefZone());
+        o.setPayFollowRefZone(hasAgencyZone ? agencyZone.trim() : env.getPayFollowRefZone());
         o.setAutoVoidStartMin(firstNonNull(linked ? cp.getPfVoidStartMin() : a.getPfVoidStartMin(),
                 env.getAutoVoidStartMin()));
         o.setAutoVoidEndMin(firstNonNull(linked ? cp.getPfVoidEndMin() : a.getPfVoidEndMin(),
@@ -470,7 +472,9 @@ public class PayFollowPolicyService {
         if (la == null) {
             return null;
         }
-        return la.atZone(ref);
+        ZoneId ledger = ZoneId.of("Asia/Bangkok");
+        ZoneId target = ref != null ? ref : ledger;
+        return la.atZone(ledger).withZoneSameInstant(target);
     }
 
     private static boolean forceRefundPeriodPositive(HqNotifyEnvConfig env) {

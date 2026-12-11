@@ -2,7 +2,9 @@ package com.pg.controller.api;
 
 import com.pg.api.ApiResponse;
 import com.pg.api.dto.PageResult;
+import com.pg.api.dto.PayListExcelExportRequest;
 import com.pg.api.dto.PayListSearchRequest;
+import com.pg.service.PayListExcelExportService;
 import com.pg.entity.AppUser;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgUnit;
@@ -28,6 +30,8 @@ import com.pg.util.PayListStatusBarBuckets;
 import com.pg.util.TrnTimeDualZoneDisplay;
 import com.pg.util.ViewDisplayTimezoneResolver;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -66,6 +70,7 @@ public class ApiCalcController {
     private final ElementPayClientApiService elementPayClientApiService;
     private final PaysoIntegratedListService paysoIntegratedListService;
     private final KsnetIntegratedListService ksnetIntegratedListService;
+    private final PayListExcelExportService payListExcelExportService;
 
     public ApiCalcController(PayListService payListService, PayListActionService payListActionService,
                              ChillPayService chillPayService, HqNotifyMappingService hqNotifyMappingService,
@@ -78,7 +83,8 @@ public class ApiCalcController {
                              OutcomeReasonTranslateService outcomeReasonTranslateService,
                              ElementPayClientApiService elementPayClientApiService,
                              PaysoIntegratedListService paysoIntegratedListService,
-                             KsnetIntegratedListService ksnetIntegratedListService) {
+                             KsnetIntegratedListService ksnetIntegratedListService,
+                             PayListExcelExportService payListExcelExportService) {
         this.payListService = payListService;
         this.payListActionService = payListActionService;
         this.chillPayService = chillPayService;
@@ -94,6 +100,7 @@ public class ApiCalcController {
         this.elementPayClientApiService = elementPayClientApiService;
         this.paysoIntegratedListService = paysoIntegratedListService;
         this.ksnetIntegratedListService = ksnetIntegratedListService;
+        this.payListExcelExportService = payListExcelExportService;
     }
 
     private static PageResult<Map<String, Object>> emptyChillPayPage(int page, int size) {
@@ -186,6 +193,30 @@ public class ApiCalcController {
      * 노티매핑설정의 columnCatalogs·pageCatalogAssignments 를 반영한 결제내역 계열 그리드 레이아웃.
      * 탭 제목(catalogDisplayTitle)·열 순서/노출·2단 헤더(headerGroups)에 사용합니다.
      */
+    /**
+     * 결제내역 엑셀. 검색 조건과 표시 열만 받고, 서버가 페이지 단위로 조회해 파일을 만든다.
+     */
+    @PostMapping(value = "/payListExport", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public ResponseEntity<byte[]> payListExport(
+            @RequestBody PayListExcelExportRequest body,
+            @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
+            Authentication authentication) {
+        try {
+            byte[] bytes = payListExcelExportService.export(
+                    body, LoginNoticePublicService.pickLangBucket(acceptLanguage), authentication);
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"pay-list.xlsx\"")
+                    .contentType(MediaType.parseMediaType(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(bytes);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
     @GetMapping("/payListScreenLayout")
     public ResponseEntity<ApiResponse<Map<String, Object>>> payListScreenLayout(
             @RequestParam("pageUrl") String pageUrl) {

@@ -42,6 +42,7 @@ public class PayCardFailCooldownService {
     private final PayCardPolicyService payCardPolicyService;
     private final PgTrnsctnRepository pgTrnsctnRepository;
     private final OrgUnitRepository orgUnitRepository;
+    private BlockedCustomerService blockedCustomerService;
 
     public PayCardFailCooldownService(HqRiskCardPolicyService hqRiskCardPolicyService,
                                       PayCardFailCooldownRepository cooldownRepository,

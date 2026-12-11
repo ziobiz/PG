@@ -278,4 +278,11 @@ public interface PgTrnsctnRepository extends JpaRepository<PgTrnsctn, String>, J
     long countRecentByPayerIp(@Param("merchantId") String merchantId,
                               @Param("ip") String ip,
                               @Param("since") LocalDateTime since);
+
+    List<PgTrnsctn> findByCustomerIdIgnoreCase(String customerId);
+
+    org.springframework.data.domain.Page<PgTrnsctn> findByStatus(String status, org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT t FROM PgTrnsctn t WHERE t.outcomeReasonCode = :code OR t.outcomeReason LIKE concat('%', :needle, '%')")
+    List<PgTrnsctn> findByOutcomeReasonCodeOrReasonContaining(@Param("code") String code, @Param("needle") String needle);
 }

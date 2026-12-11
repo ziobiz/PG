@@ -150,6 +150,10 @@ public class PgTrnsctn {
     @Column(name = "outcome_reason_at")
     private LocalDateTime outcomeReasonAt;
 
+    /** KSNET 결제창 진행 단계. PREPARED | WINDOW_OPENED | AUTH_RESULT | APPROVE_REQUESTED */
+    @Column(name = "ksnet_checkout_stage", length = 32)
+    private String ksnetCheckoutStage;
+
     /** 결제 고객 IP (V203) */
     @Column(name = "payer_client_ip", length = 64)
     private String payerClientIp;
@@ -267,6 +271,8 @@ public class PgTrnsctn {
     public void setOutcomeReasonSource(String outcomeReasonSource) { this.outcomeReasonSource = outcomeReasonSource; }
     public LocalDateTime getOutcomeReasonAt() { return outcomeReasonAt; }
     public void setOutcomeReasonAt(LocalDateTime outcomeReasonAt) { this.outcomeReasonAt = outcomeReasonAt; }
+    public String getKsnetCheckoutStage() { return ksnetCheckoutStage; }
+    public void setKsnetCheckoutStage(String ksnetCheckoutStage) { this.ksnetCheckoutStage = ksnetCheckoutStage; }
 
     public String getPayerClientIp() { return payerClientIp; }
     public void setPayerClientIp(String payerClientIp) { this.payerClientIp = payerClientIp; }

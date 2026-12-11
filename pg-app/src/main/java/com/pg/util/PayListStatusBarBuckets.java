@@ -51,14 +51,15 @@ public final class PayListStatusBarBuckets {
 
     /**
      * 다통화(버킷별 JPY | USD …) 표시 여부.
-     * 총본사·본사만 통화별로 나란히 표시. 총판·지사 이하는 조직 기준 통화 한 줄만 집계.
+     * 총본사·본사·총판은 통화별로 나란히 표시. 지사 이하는 가맹 기준 통화 한 줄만 집계.
      */
     public static boolean isMultiCurrencyViewer(OrgLevel level) {
         if (level == null) {
             return true;
         }
         return level == OrgLevel.HEADQUARTERS
-                || level == OrgLevel.REGIONAL;
+                || level == OrgLevel.REGIONAL
+                || level == OrgLevel.MASTER_DIST;
     }
 
     /** 통화 코드 목록 정렬(JPY·USD 순 등) — 집계 JSON·UI 공통 */

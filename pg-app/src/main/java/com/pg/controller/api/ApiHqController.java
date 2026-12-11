@@ -626,6 +626,8 @@ public class ApiHqController {
         m.put("pfRefundAfterDays", refundDays);
         m.put("pfForceAfterDays", forceDays);
         m.put("pfRefundWindowStartMin", refundStart);
+        String followZone = linked ? costPolicy.getPfFollowRefZone() : agency.getPfFollowRefZone();
+        m.put("pfFollowRefZone", followZone != null ? followZone : "");
         m.put("pfFollowGlobal", voidStart == null && voidEnd == null && refundDays == null
                 && forceDays == null && refundStart == null);
     }
@@ -866,6 +868,18 @@ public class ApiHqController {
         }
         if (body.containsKey("pfRefundWindowStartMin")) {
             entity.setPfRefundWindowStartMin(hqParseNullableInt(body.get("pfRefundWindowStartMin")));
+        }
+        if (body.containsKey("pfFollowRefZone")) {
+            String zone = hqStr(body, "pfFollowRefZone");
+            zone = zone == null ? "" : zone.trim();
+            if (!zone.isEmpty()) {
+                try {
+                    java.time.ZoneId.of(zone);
+                } catch (Exception ex) {
+                    throw new IllegalArgumentException("후속조치 기준 국가가 올바르지 않습니다.");
+                }
+            }
+            entity.setPfFollowRefZone(zone.isEmpty() ? null : zone);
         }
         String cd = entity.getPgCd();
         if (!PgAgencyPayFollowCapability.familyApiAllows(cd, com.pg.service.PayListActionService.PayFollowAction.AUTO_VOID)) {

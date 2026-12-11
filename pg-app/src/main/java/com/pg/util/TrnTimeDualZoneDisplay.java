@@ -78,18 +78,31 @@ public final class TrnTimeDualZoneDisplay {
 
     /** {@link TxnDualLineSpec} 2줄 — naive 벽시계는 항상 {@code displayZone2}(표준 시간대)로 해석. */
     public static String formatWithSpecTimeOnly(LocalDateTime naiveWallClock, TxnDualLineSpec spec) {
+        return formatWithSpecTimeOnly(naiveWallClock, spec, spec != null ? spec.displayZone2() : LEGACY_DEFAULT_STANDARD);
+    }
+
+    /**
+     * 표시시간 변경 시 2줄 Zone만 바뀌므로, naive 벽시계 해석은 원장 표준 시간대로 유지합니다.
+     */
+    public static String formatWithSpecTimeOnly(LocalDateTime naiveWallClock, TxnDualLineSpec spec, ZoneId interpretZone) {
         if (spec == null) {
-            return formatDualLineTimeOnly(naiveWallClock, LEGACY_DEFAULT_STANDARD);
+            return formatDualLineTimeOnly(naiveWallClock, interpretZone != null ? interpretZone : LEGACY_DEFAULT_STANDARD);
         }
-        return formatConfigurableDualLineTimeOnly(naiveWallClock, spec.displayZone2(),
+        ZoneId interpret = interpretZone != null ? interpretZone : spec.displayZone2();
+        return formatConfigurableDualLineTimeOnly(naiveWallClock, interpret,
                 spec.tag1(), spec.displayZone1(), spec.tag2(), spec.displayZone2());
     }
 
     public static String formatWithSpecDateTime(LocalDateTime naiveWallClock, TxnDualLineSpec spec) {
+        return formatWithSpecDateTime(naiveWallClock, spec, spec != null ? spec.displayZone2() : LEGACY_DEFAULT_STANDARD);
+    }
+
+    public static String formatWithSpecDateTime(LocalDateTime naiveWallClock, TxnDualLineSpec spec, ZoneId interpretZone) {
         if (spec == null) {
-            return formatDualLineDateTime(naiveWallClock, LEGACY_DEFAULT_STANDARD);
+            return formatDualLineDateTime(naiveWallClock, interpretZone != null ? interpretZone : LEGACY_DEFAULT_STANDARD);
         }
-        return formatConfigurableDualLineDateTime(naiveWallClock, spec.displayZone2(),
+        ZoneId interpret = interpretZone != null ? interpretZone : spec.displayZone2();
+        return formatConfigurableDualLineDateTime(naiveWallClock, interpret,
                 spec.tag1(), spec.displayZone1(), spec.tag2(), spec.displayZone2());
     }
 

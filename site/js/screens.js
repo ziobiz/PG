@@ -1225,7 +1225,7 @@
 
   function hqRiskCardPolicyMerchantFilterTableHtml() {
     return '<p class="small text-muted mb-2" data-pg-ui-t="hqRiskMerchantFilterNotice">' +
-      escUi(L('가맹점별 사전 리스크 필터링입니다. 트리거(위험 정책) 미사용과 별개이며, 기본은 본사설정을 따릅니다. 미사용으로 두면 해당 가맹만 사전필터를 끕니다. 별도설정이면 행에서 조건을 수정합니다. 업체정보 「리스크 사전필터트리거」또는 본 표에서 별도설정·저장하면 본사 리스크 필터링 기본값보다 우선 적용됩니다(동일 저장값).')) +
+      escUi(L('가맹점별 사전 리스크 필터링입니다. 트리거(위험 정책) 미사용과 별개이며, 기본은 본사설정을 따릅니다. 미사용으로 두면 해당 가맹만 사전필터를 끕니다. 별도설정이면 행에서 조건을 수정합니다. 업체정보 「리스트 및 차단 사전필터트리거」또는 본 표에서 별도설정·저장하면 본사 리스크 필터링 기본값보다 우선 적용됩니다(동일 저장값).')) +
       '</p>' +
       '<div class="table-responsive border rounded hq-risk-merchant-filter-wrap">' +
       '<table class="table table-sm table-hover align-middle mb-0" id="grid_hqRiskMerchantFilterList">' +
@@ -1311,7 +1311,7 @@
       id: 'cardRiskTriggerCard',
       merchantOnly: true,
       cardExtraClass: 'card-risk-trigger-card',
-      notice: '동일 카드 FAIL·취소·무효·미결제 등 비성공이 누적되면 결제대행사 호출 전 일시 차단(1~4차 대기)합니다. CVV·카드번호 형식 오류는 집계하지 않으며 성공 결제 시 횟수가 초기화됩니다. 성공은 자동등록 트리거 원인이 되지 않습니다. 자동 등록 트리거 N차: 추적기간 안에서 비성공 N회가 완료되는 즉시 비활성카드(마스킹)에 등록되며 (N+1)번째 결제 시도부터 차단됩니다. 기간정책 — 미사용: 기간 제한 없이 서비스 기간 내내 누적(성공 시 초기화), 본사정책 따름: 본사 추적기간을 사용, 별도정책: 가맹점 추적기간(일·월·년)·설정기간을 본사보다 우선 적용. 위험 정책 본사정책 따름 시 [본사설정 → 리스크설정]을 사용하며, 별도정책은 본사보다 우선합니다(본 화면 또는 본사 「가맹점 리스크 현황」에서 저장한 값이 동일하게 우선). 미사용 시 해당 가맹의 위험관리를 끕니다. 사전 리스크 필터링은 아래 「리스크 사전필터트리거」에서 별도 설정합니다.',
+      notice: '동일 카드 FAIL·취소·무효·미결제 등 비성공이 누적되면 결제대행사 호출 전 일시 차단(1~4차 대기)합니다. CVV·카드번호 형식 오류는 집계하지 않으며 성공 결제 시 횟수가 초기화됩니다. 성공은 자동등록 트리거 원인이 되지 않습니다. 자동 등록 트리거 N차: 추적기간 안에서 비성공 N회가 완료되는 즉시 비활성카드(마스킹)에 등록되며 (N+1)번째 결제 시도부터 차단됩니다. 기간정책 — 미사용: 기간 제한 없이 서비스 기간 내내 누적(성공 시 초기화), 본사정책 따름: 본사 추적기간을 사용, 별도정책: 가맹점 추적기간(일·월·년)·설정기간을 본사보다 우선 적용. 위험 정책 본사정책 따름 시 [본사설정 → 리스크설정]을 사용하며, 별도정책은 본사보다 우선합니다(본 화면 또는 본사 「가맹점 리스크 현황」에서 저장한 값이 동일하게 우선). 미사용 시 해당 가맹의 위험관리를 끕니다. 사전 리스크 필터링은 아래 「리스트 및 차단 사전필터트리거」에서 별도 설정합니다.',
       rows: [
         [{ label: '위험 정책', type: 'select', name: 'cardRiskPolicyMode', col: 3,
           options: [
@@ -1332,21 +1332,27 @@
     };
   }
 
-  /** 가맹 등록·정보 — 리스크 사전필터트리거(PG 송부 전 차단, 본사 리스크 필터링과 동일 항목) */
+  /** 가맹 등록·정보 — 리스트 및 차단 사전필터트리거(PG 송부 전 차단, 본사 리스크 필터링과 동일 항목) */
   function merchantCardRiskPresaleSection() {
     var ynOpts = [{ v: 'Y', t: '사용' }, { v: 'N', t: '미사용' }];
     return {
-      title: '리스크 사전필터트리거',
+      title: '리스트 및 차단 사전필터트리거',
       id: 'cardRiskPresaleCard',
       merchantOnly: true,
       cardExtraClass: 'card-risk-presale-card',
-      notice: 'PG 송부 전 사전 차단입니다. 본사정책 따름이면 [본사설정 → 수수료·리스크 → 리스크 → 리스크 필터링]을 사용합니다. 별도정책이면 아래 조건을 가맹점 우선으로 적용합니다(본 화면 또는 본사 「가맹점 리스크 필터링」에서 저장한 값이 동일하게 우선). 미사용이면 해당 가맹만 사전필터를 끕니다. 위 「리스크 위험관리트리거」(쿨다운·자동 비활성)와는 별개입니다. 본사 사전필터 마스터가 미사용이면 별도정책이어도 사전필터는 동작하지 않습니다.',
+      notice: 'PG 송부 전 사전 차단입니다. 본사정책 따름이면 [본사정책 → 수수료·리스크 → 리스크 → 리스크 필터링]을 사용합니다. 별도정책이면 아래 조건을 가맹점 우선으로 적용합니다(본 화면 또는 본사 「가맹점 리스크 필터링」에서 저장한 값이 동일하게 우선). 미사용이면 해당 가맹만 사전필터를 끕니다. 위 「리스크 위험관리트리거」(쿨다운·자동 비활성)와는 별개입니다. 본사 사전필터 마스터가 미사용이면 별도정책이어도 사전필터는 동작하지 않습니다. 차단알림 설정은 차단 대기 고객의 마지막 결제 안내입니다. 본사설정 따름이면 본사 차단관리 설정을 따르며, 본사 기본은 미사용입니다.',
       rows: [
         [{ label: '사전필터 정책', type: 'select', name: 'cardRiskPresaleMode', col: 3,
           options: [
             { v: 'FOLLOW_HQ', t: '본사정책 따름' },
             { v: 'DISABLED', t: '미사용' },
             { v: 'CUSTOM', t: '별도정책' }
+          ] },
+         { label: '차단알림 설정', type: 'select', name: 'blockedCustomerNoticeMode', col: 3,
+          options: [
+            { v: 'FOLLOW_HQ', t: '본사설정 따름' },
+            { v: 'N', t: '미사용' },
+            { v: 'Y', t: '사용' }
           ] }],
         [{ label: '구매자 연락처 불일치', type: 'select', name: 'cardRiskPresaleBuyerMismatchYn', options: ynOpts, col: 3, cardPresaleCustomOnly: true },
          { label: '의심 holder명', type: 'select', name: 'cardRiskPresaleHolderNameYn', options: ynOpts, col: 3, cardPresaleCustomOnly: true }],
@@ -2529,12 +2535,13 @@
       '<th class="pf-mx-mode-col text-center" data-pg-ui-t="강제">' + escA(L('강제')) + '</th>' +
       '<th class="pf-mx-mode-col text-center" data-pg-ui-t="당일환불">' + escA(L('당일환불')) + '</th>' +
       '<th class="text-center text-nowrap pf-mx-col-default" data-pg-ui-t="기본값">' + escA(L('기본값')) + '</th>' +
+      '<th class="text-nowrap" data-pg-ui-t="기준 국가">' + escA(L('기준 국가')) + '</th>' +
       '<th class="text-center pf-mx-time-col" data-pg-ui-t="무효 시작">' + escA(L('무효 시작')) + '</th>' +
       '<th class="text-center pf-mx-time-col" data-pg-ui-t="무효 마감">' + escA(L('무효 마감')) + '</th>' +
       '<th class="text-center pf-mx-days-col" data-pg-ui-t="환불 일수(N)">' + escA(L('환불 일수(N)')) + '</th>' +
       '<th class="text-center pf-mx-days-col" data-pg-ui-t="강제 일수(M)">' + escA(L('강제 일수(M)')) + '</th>' +
       '<th></th></tr></thead>' +
-      '<tbody id="hqLedgerPayFollowAgencyTbody"><tr><td colspan="16" class="text-center text-muted py-2" data-pg-ui-t="불러오는 중…">' +
+      '<tbody id="hqLedgerPayFollowAgencyTbody"><tr><td colspan="17" class="text-center text-muted py-2" data-pg-ui-t="불러오는 중…">' +
       escA(L('불러오는 중…')) + '</td></tr></tbody></table></div></div>';
   }
 
@@ -2995,7 +3002,7 @@
     + '<div class="text-muted" id="hqStAutoBatchHint"></div></div>'
     + '</div></div>'
     + '<div class="card mb-3" id="hqMdBizCronCard">' + pgUiCardHeaderT('총판별 기준 영업일 및 정산 크론 기준') + '<div class="card-body">'
-    + pgUiParagraph('현재영업일 열은 총판 업체등록 시 저장된 영업일·휴일(프로필명·기준국가 등)을 보여 주며, 비어 있으면 상위 본사(REGIONAL) 설정을 참고해 표시할 수 있습니다. 거래시간(1줄)은 결제·통합내역 그리드의 첫 번째 시각 줄입니다. 정산 크론(2줄)은 격자·마감·D0 및 두 번째 시각 줄에 쓰는 Zone입니다. 셀렉트만 바꿔서는 저장되지 않습니다. 행의 저장을 눌러 주세요.', 'small text-muted mb-2')
+    + pgUiParagraph('현재영업일 열은 총판 업체등록 시 저장된 영업일·휴일(프로필명·기준국가 등)을 보여 주며, 비어 있으면 상위 본사(REGIONAL) 설정을 참고해 표시할 수 있습니다. 거래시간(1줄)은 해당 총판 결제·통합내역의 첫 번째 시각 줄이며, 저장하면 그 총판 가맹의 정산 일정도 같은 나라 시간으로 맞춥니다. 거래시간 둘째 줄은 표준 시간대(태국)입니다. 셀렉트만 바꿔서는 저장되지 않습니다. 행의 저장을 눌러 주세요.', 'small text-muted mb-2')
     + '<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="hqMdBizCronRefreshBtn" data-pg-ui-t="목록 새로고침">' + escUi(L('목록 새로고침')) + '</button><span class="small text-muted" data-pg-ui-t="저장 후 서버 값을 다시 보려면 새로고침을 누르세요.">' + escUi(L('저장 후 서버 값을 다시 보려면 새로고침을 누르세요.')) + '</span></div>'
     + '<div class="table-responsive table-no-col-resize-wrap"><table class="table table-sm table-bordered align-middle mb-0 table-no-col-resize"><thead class="table-light"><tr><th data-pg-ui-t="총판">총판</th><th class="text-nowrap" data-pg-ui-t="현재영업일">현재영업일</th><th style="min-width:9rem" data-pg-ui-t="거래시간(1줄)">거래시간(1줄)</th><th style="min-width:14rem" data-pg-ui-t="정산 크론(2줄)">정산 크론(2줄)</th><th class="text-end text-nowrap" style="width:5.5rem" data-pg-ui-t="저장">저장</th></tr></thead><tbody id="hqMdBizCronTbody"><tr><td colspan="5" class="text-muted text-center">' + escUi(L('불러오는 중…')) + '</td></tr></tbody></table></div>'
     + '<p class="small text-muted mb-0 mt-2" id="hqMdBizCronHint"></p>'
@@ -3513,6 +3520,36 @@
     '<div class="ops-ic-reg-reason-field"><label class="form-label small mb-0" data-pg-ui-t="사유">사유</label>' +
     '<input type="text" class="form-control form-control-sm" id="opsIcRegReason" maxlength="500"></div>' +
     '<button type="button" class="btn btn-primary btn-sm" id="opsIcRegBtn" data-pg-ui-t="등록">등록</button></div></div></div>';
+
+  var OPS_BLOCKED_CUSTOMER_REGISTER_HTML = '<div class="card mb-3 border-primary-subtle" id="opsBlockedCustomerRegCard">' +
+    '<div class="card-body py-3">' +
+    '<div class="fw-semibold mb-2" data-pg-ui-t="차단관리 등록">차단관리 등록</div>' +
+    '<p class="small text-muted mb-2" data-pg-ui-t="이름과 이메일이 같고 카드번호가 없는 실패가 기준 횟수에 이르면 차단 대기자에 올립니다. 관리자가 등록하면 차단관리에 반영되고, 등록하지 않으면 보류로 남습니다. 보류 이후 같은 고객이 다시 발생하면 자동으로 등록됩니다. 같은 이름과 이메일에 서로 다른 카드번호가 있으면 등록하지 않습니다. 카드번호가 있으면 카드관리 등록을 우선합니다.">' +
+    escUi(L('이름과 이메일이 같고 카드번호가 없는 실패가 기준 횟수에 이르면 차단 대기자에 올립니다. 관리자가 등록하면 차단관리에 반영되고, 등록하지 않으면 보류로 남습니다. 보류 이후 같은 고객이 다시 발생하면 자동으로 등록됩니다. 같은 이름과 이메일에 서로 다른 카드번호가 있으면 등록하지 않습니다. 카드번호가 있으면 카드관리 등록을 우선합니다.')) + '</p>' +
+    '<div class="d-flex flex-wrap gap-2 align-items-end">' +
+    '<div style="min-width:8rem"><label class="form-label small mb-0" data-pg-ui-t="업체코드">업체코드</label>' +
+    '<input type="text" class="form-control form-control-sm" id="opsBcRegCompId" maxlength="32" autocomplete="off"></div>' +
+    '<div style="min-width:10rem"><label class="form-label small mb-0" data-pg-ui-t="업체명">업체명</label>' +
+    '<input type="text" class="form-control form-control-sm" id="opsBcRegCompNm" maxlength="200" autocomplete="off"></div>' +
+    '<div style="min-width:11rem"><label class="form-label small mb-0" data-pg-ui-t="고객성명">고객성명</label>' +
+    '<input type="text" class="form-control form-control-sm" id="opsBcRegName" maxlength="200" autocomplete="off"></div>' +
+    '<div style="min-width:14rem"><label class="form-label small mb-0" data-pg-ui-t="고객이메일">고객이메일</label>' +
+    '<input type="text" class="form-control form-control-sm" id="opsBcRegEmail" maxlength="200" autocomplete="off"></div>' +
+    '<div style="min-width:12rem"><label class="form-label small mb-0" data-pg-ui-t="사유">사유</label>' +
+    '<input type="text" class="form-control form-control-sm" id="opsBcRegReason" maxlength="500"></div>' +
+    '<button type="button" class="btn btn-primary btn-sm" id="opsBcRegBtn" data-pg-ui-t="등록">등록</button></div></div></div>' +
+    '<div class="card mb-3" id="opsBlockedCustomerPendingCard">' +
+    '<div class="card-header py-2" data-pg-ui-t="차단 대기자">차단 대기자</div>' +
+    '<div class="card-body py-2">' +
+    '<p class="small text-muted mb-2" data-pg-ui-t="기준에 이른 고객은 먼저 대기 목록에 올라갑니다. 등록하면 아래 차단관리 목록으로 이동하고, 보류하면 대기 목록에 남습니다. 보류 이후 같은 고객이 다시 발생하면 자동으로 등록됩니다.">' +
+    escUi(L('기준에 이른 고객은 먼저 대기 목록에 올라갑니다. 등록하면 아래 차단관리 목록으로 이동하고, 보류하면 대기 목록에 남습니다. 보류 이후 같은 고객이 다시 발생하면 자동으로 등록됩니다.')) + '</p>' +
+    '<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0" id="opsBlockedCustomerPendingTable">' +
+    '<thead><tr>' +
+    '<th data-pg-ui-t="번호">번호</th><th data-pg-ui-t="등록일시">등록일시</th><th data-pg-ui-t="업체명">업체명</th><th data-pg-ui-t="업체코드">업체코드</th>' +
+    '<th data-pg-ui-t="고객성명">고객성명</th><th data-pg-ui-t="고객이메일">고객이메일</th><th data-pg-ui-t="실패횟수">실패횟수</th>' +
+    '<th data-pg-ui-t="상태">상태</th><th data-pg-ui-t="사유">사유</th><th data-pg-ui-t="등록">등록</th><th data-pg-ui-t="보류">보류</th>' +
+    '</tr></thead><tbody id="opsBlockedCustomerPendingBody"><tr><td colspan="11" class="text-center text-muted" data-pg-ui-t="차단 대기자가 없습니다.">차단 대기자가 없습니다.</td></tr></tbody>' +
+    '</table></div></div></div>';
 
   var OPS_INACTIVE_CARD_EDIT_MODAL_HTML = '<div class="modal fade" id="opsIcEditModal" tabindex="-1" aria-hidden="true">' +
     '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
@@ -4099,7 +4136,33 @@
              { label: '설정기간', type: 'number', name: 'trackPeriodValue', col: 2,
                placeholder: '1', min: 1, max: 9999, blockExtraClass: 'hq-risk-track-period-value-block' }],
             riskCardPolicyTierPairFormRow(1, 2),
-            riskCardPolicyTierPairFormRow(3, 4)
+            riskCardPolicyTierPairFormRow(3, 4),
+            [{ type: 'customHtml', col: 12, html: '<button type="button" class="btn btn-primary btn-sm" id="hqRiskCardPolicyCardSaveBtn" data-pg-ui-t="리스크설정 저장">리스크설정 저장</button>' }]
+          ]
+        },
+        {
+          title: '차단관리 설정',
+          notice: '이름과 이메일이 같고 카드번호가 없는 실패가 기준 횟수에 이르면 차단 대기자에 올립니다. 관리자가 등록하면 차단관리에 반영되고, 등록하지 않으면 보류로 남습니다. 보류 이후 같은 고객이 다시 발생하면 자동으로 등록됩니다. 같은 이름과 이메일에 서로 다른 카드번호가 있으면 등록하지 않습니다. 카드번호가 있으면 카드관리 등록을 우선합니다.',
+          rows: [
+            [{ label: '차단관리 사용', type: 'select', name: 'blockedCustomerEnabledYn', col: 2,
+              options: [{ v: 'Y', t: '사용' }, { v: 'N', t: '미사용' }] },
+             { label: '자동 등록 트리거', type: 'select', name: 'blockedCustomerAutoRegisterTier', col: 2,
+              options: riskCardPolicyAutoTierOptions() }],
+            [{ label: '추적기간', type: 'select', name: 'blockedCustomerTrackPeriodMode', col: 2,
+              options: riskCardPolicyTrackPeriodModeOptions() },
+             { label: '설정기간', type: 'number', name: 'blockedCustomerTrackPeriodValue', col: 2,
+               placeholder: '1', min: 1, max: 9999 }],
+            [{ label: '1차 시간', type: 'select', name: 'blockedCustomerTier1Hours', options: riskCardPolicyHourOptions(), col: 1 },
+             { label: '1차 분', type: 'select', name: 'blockedCustomerTier1Min', options: riskCardPolicyMinOptions(), col: 1 },
+             { label: '2차 시간', type: 'select', name: 'blockedCustomerTier2Hours', options: riskCardPolicyHourOptions(), col: 1 },
+             { label: '2차 분', type: 'select', name: 'blockedCustomerTier2Min', options: riskCardPolicyMinOptions(), col: 1 }],
+            [{ label: '3차 시간', type: 'select', name: 'blockedCustomerTier3Hours', options: riskCardPolicyHourOptions(), col: 1 },
+             { label: '3차 분', type: 'select', name: 'blockedCustomerTier3Min', options: riskCardPolicyMinOptions(), col: 1 },
+             { label: '4차 시간', type: 'select', name: 'blockedCustomerTier4Hours', options: riskCardPolicyHourOptions(), col: 1 },
+             { label: '4차 분', type: 'select', name: 'blockedCustomerTier4Min', options: riskCardPolicyMinOptions(), col: 1 }],
+            [{ label: '차단알림 설정', type: 'select', name: 'blockedCustomerNoticeYn', col: 2,
+              options: [{ v: 'N', t: '미사용' }, { v: 'Y', t: '사용' }] }],
+            [{ type: 'customHtml', col: 12, html: '<button type="button" class="btn btn-primary btn-sm" id="hqBlockedCustomerPolicySaveBtn" data-pg-ui-t="차단관리 설정 저장">차단관리 설정 저장</button>' }]
           ]
         },
         {
@@ -4144,7 +4207,7 @@
         },
         {
           title: '가맹점 리스크 필터링',
-          notice: '가맹점 리스크 현황 바로 아래 — 사전 리스크 필터링(PG 송부 전 차단)을 가맹점별로 표시·편집합니다. 업체정보의 「리스크 사전필터트리거」와 동일 항목입니다. 기본은 본사정책 따름입니다. 트리거 미사용 가맹도 여기가 본사설정이면 본사 사전필터가 그대로 적용됩니다. 미사용으로 두면 해당 가맹만 사전필터가 꺼집니다. 별도정책이면 행에서 조건을 수정 후 저장하세요. 업체정보 또는 본 표에서 별도설정·저장하면 본사 리스크 필터링 기본값보다 우선 적용됩니다(동일 저장값). 본사 사전필터 마스터가 미사용이면 별도정책이어도 사전필터는 동작하지 않습니다.',
+          notice: '가맹점 리스크 현황 바로 아래 — 사전 리스크 필터링(PG 송부 전 차단)을 가맹점별로 표시·편집합니다. 업체정보의 「리스트 및 차단 사전필터트리거」와 동일 항목입니다. 기본은 본사정책 따름입니다. 트리거 미사용 가맹도 여기가 본사설정이면 본사 사전필터가 그대로 적용됩니다. 미사용으로 두면 해당 가맹만 사전필터가 꺼집니다. 별도정책이면 행에서 조건을 수정 후 저장하세요. 업체정보 또는 본 표에서 별도설정·저장하면 본사 리스크 필터링 기본값보다 우선 적용됩니다(동일 저장값). 본사 사전필터 마스터가 미사용이면 별도정책이어도 사전필터는 동작하지 않습니다.',
           rows: [[{ type: 'customHtml', col: 12, html: hqRiskCardPolicyMerchantFilterTableHtml }]]
         },
         {
@@ -6183,7 +6246,7 @@
           { type: 'compMngSearchActions', label: '하위업체포함', checkboxName: 'searchIncludeSub', searchLabel: '검색' }
         ]
       ],
-      noticeList: ['기본 조회는 업체사용상태가 사용인 업체만 표시합니다. 미사용·영구정지·전체는 셀렉트에서 선택하세요. 미사용(N)은 로그인은 가능하나 신규 결제·정산이 중단됩니다. 영구정지(S)는 연동 사용자 계정이 정지되며 로그인할 수 없습니다. 상위를 미사용/영구정지로 두면 하위 프로필도 함께 연쇄 처리됩니다.', '엑셀등록: [SAMPLE]으로 서식 있는 xlsx(헤더 색·표선·가운데 정렬)을 받아 예시 행을 수정·추가한 뒤 [엑셀등록]에 업로드하세요.', '결제대행사는 본사설정/연동배포/결제대행사 설정에서 사용인 항목만 신규 선택됩니다. 이미 묶인 대행사가 미사용으로 바뀌면 업체등록 선택란이 회색으로 남고, 목록의 업체코드·아이콘이 경고색으로 표시됩니다. Hello VIEW SETTING의 「대행」열은 기본 비활성이며 켜면 결제대행사를 볼 수 있습니다.'],
+      noticeList: ['기본 조회는 업체사용상태가 사용인 업체만 표시합니다. 미사용·영구정지·전체는 셀렉트에서 선택하세요. 미사용(N)은 로그인은 가능하나 신규 결제·정산이 중단됩니다. 영구정지(S)는 연동 사용자 계정이 정지되며 로그인할 수 없습니다. 상위를 미사용/영구정지로 두면 하위 프로필도 함께 연쇄 처리됩니다.', '엑셀등록: [SAMPLE]으로 서식 있는 xlsx(헤더 색·표선·가운데 정렬)을 받아 예시 행을 수정·추가한 뒤 [엑셀등록]에 업로드하세요.', '결제대행사는 본사설정/연동배포/결제대행사 설정에서 사용인 항목만 신규 선택됩니다. 이미 묶인 대행사가 미사용으로 바뀌면 업체등록 선택란이 회색으로 남고, 목록의 업체코드·아이콘이 경고색으로 표시됩니다. Hello VIEW SETTING의 「대행」열은 기본 비활성이며 켜면 결제대행사를 볼 수 있습니다.', '다른 총판으로 이동한 가맹점은 업체코드 앞 아이콘이 파란색 파스텔로 표시되고, 복원한 가맹점은 빨강색 파스텔로 표시됩니다. 이동 기록은 업체관리의 업체이동내역에서 확인합니다.'],
       summary: ['건수'],
       buttons: [{ id: 'excelBtn', label: '엑셀다운로드', cls: 'btn-info' }, { id: 'excelSampleBtn', label: 'SAMPLE', cls: 'btn-outline-secondary' }, { id: 'excelRegBtn', label: '엑셀등록', cls: 'btn-outline-success' }, { id: 'compRegBtn', label: '등록', cls: 'btn-danger' }],
       tableColumnGuide: true,
@@ -6195,7 +6258,7 @@
         { key: 'compId', label: '업체코드' },
         { key: 'compNm', label: '업체명' },
         { key: 'compDivNm', label: '업체구분' },
-        { key: 'baseCurrency', label: '통화', title: '총판·지사·대리점·영업점·가맹점만 표시. 지사 이하는 소속 총판 기준통화와 동일. 총본사·본사는 비움.' },
+        { key: 'baseCurrency', label: '통화', title: '총판·지사·대리점·영업점·가맹점만 표시. 가맹점은 자기 기준통화, 지사·대리점·영업점은 소속 총판 기준통화. 총본사·본사는 비움.' },
         { key: 'siteRoot', label: '루트', title: '결제대행사 설정의 루트번호', align: 'center' },
         { key: 'pgAgencyLabel', label: '대행', title: '가맹점에 묶인 결제대행사. Hello VIEW SETTING에서 기본 비활성.', align: 'center', columnGuideLabel: '대행' },
         { key: 'settlementAmt', label: '정산금' },
@@ -6245,7 +6308,7 @@
           title: '본사 설정 (환기준)',
           id: 'regionalExtraCard',
           regionalOnly: true,
-          notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 3가지까지 지정할 수 있습니다.',
+          notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.',
           rows: [
             [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '송금자명(입금시)', type: 'text', name: 'remitterName', col: 2, placeholder: '입금 시 송금자명' }]
@@ -6328,9 +6391,16 @@
           title: '상세정보',
           id: 'distributorExtraCard',
           masterDistOnly: true,
-          notice: '총판일 때만 입력합니다. 총판은 1가지 화폐만 지정할 수 있습니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
+          notice: '총판일 때만 입력합니다. 총판은 상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 최대 4개까지 선택합니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
           rows: [
-            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ type: 'customHtml', col: 12, html: function () {
+              var codes = [['KRW', 'KRW (원)'], ['USD', 'USD (달러)'], ['JPY', 'JPY (엔)'], ['THB', 'THB (바트)'], ['EUR', 'EUR (유로)'], ['HKD', 'HKD (홍콩달러)']];
+              return '<div class="form-field-block" data-pg-dist-currency="1"><label class="form-label"><span data-pg-ui-t="기준 화폐*">' + escUi(L('기준 화폐*')) + '</span></label><div class="d-flex flex-wrap gap-3">' +
+                codes.map(function (c) {
+                  return '<label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="baseCurrencyPick" value="' + c[0] + '"><span class="form-check-label">' + c[1] + '</span></label>';
+                }).join('') +
+                '</div><input type="hidden" name="baseCurrency" value=""><div class="small text-muted mt-1" data-pg-ui-t="상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 선택합니다.">' + escUi(L('상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 선택합니다.')) + '</div></div>';
+            } }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '정산형태', type: 'select', name: 'settleType', options: [{ v: '', t: '선택' }, { v: 'M', t: '가맹점별' }, { v: 'G', t: '총판' }], col: 1 }, { label: '요율(%)', type: 'text', name: 'commissionRate', col: 1, placeholder: '요율' }, { label: '사용한도', type: 'text', name: 'limitAmt', col: 2, placeholder: '사용한도' }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '필수 노티', buttonText: '노티 쌍 선택', callbackField: 'notifyUrl1', resultField: 'notifyUrl2', hint: '본사 노티구성에서 연결 시 자동 입력됩니다.', titleHint: '본사설정 > 노티구성설정에서 총판에 노티 대상을 연결하세요.', readonly: true }, { label: '노티 CALLBACK (URL 1)*', type: 'select', name: 'notifyUrl1', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }, { label: '노티 RESULT (URL 2)*', type: 'select', name: 'notifyUrl2', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '보조 노티', buttonText: '보조 쌍 선택', callbackField: 'notifyUrl3', resultField: 'notifyUrl4', hint: 'URL 3·4를 같은 쌍으로 채웁니다.', titleHint: '보조 노티 URL 3·4를 한 번에 설정합니다.' }, { label: '노티 URL 3(보조)', type: 'select', name: 'notifyUrl3', col: 5, loadNotifyTargets: true, button: '노티선택' }, { label: '노티 URL 4(보조)', type: 'select', name: 'notifyUrl4', col: 5, loadNotifyTargets: true, button: '노티선택' }],
@@ -6342,9 +6412,9 @@
           title: '가맹점 상세 정보',
           id: 'merchantExtraCard',
           merchantOnly: true,
-          notice: '가맹점일 때만 입력합니다. 기준 화폐를 비우고 저장하면 상위 총판·본사 프로필의 기준통화를 자동으로 상속합니다(결제내역 VIEW의 본사/총판/가맹 기준통화 열에 반영).',
+          notice: '가맹점일 때만 입력합니다. 가맹점은 상위 총판·본사가 지정한 기준 화폐 중 1가지를 선택합니다. 상위가 1가지이면 비우고 저장할 때 그 통화를 상속합니다.',
           rows: [
-            [{ label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }, { label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2 }]
+            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }, { label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2 }]
           ]
         },
         {
@@ -6709,9 +6779,9 @@
           title: '본사 설정 (환기준)',
           id: 'regionalExtraCard',
           regionalOnly: true,
-          notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 3가지까지 지정할 수 있습니다.',
+          notice: '총본사 로그인 시에만 본사를 추가할 수 있습니다. 본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.',
           rows: [
-            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ label: '기준 화폐1*', type: 'select', name: 'baseCurrency1', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐2', type: 'select', name: 'baseCurrency2', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐3', type: 'select', name: 'baseCurrency3', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '기준 화폐4', type: 'select', name: 'baseCurrency4', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '송금자명(입금시)', type: 'text', name: 'remitterName', col: 2, placeholder: '입금 시 송금자명' }]
           ]
         },
@@ -6792,9 +6862,16 @@
           title: '상세정보',
           id: 'distributorExtraCard',
           masterDistOnly: true,
-          notice: '총판일 때만 입력합니다. 총판은 1가지 화폐만 지정할 수 있습니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
+          notice: '총판일 때만 입력합니다. 총판은 상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 최대 4개까지 선택합니다. 필수 노티(URL 1·2)는 본사설정 > 노티구성설정에서 이 총판에 노티 대상을 연결하면 자동 반영되며 화면에서 수정할 수 없습니다. 보조(URL 3·4)는 [보조 쌍 선택] 또는 드롭다운으로 추가할 수 있습니다. 연결된 본사 수신 URL로 유입되는 노티가 이 총판 트리로 분기됩니다.',
           rows: [
-            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
+            [{ type: 'customHtml', col: 12, html: function () {
+              var codes = [['KRW', 'KRW (원)'], ['USD', 'USD (달러)'], ['JPY', 'JPY (엔)'], ['THB', 'THB (바트)'], ['EUR', 'EUR (유로)'], ['HKD', 'HKD (홍콩달러)']];
+              return '<div class="form-field-block" data-pg-dist-currency="1"><label class="form-label"><span data-pg-ui-t="기준 화폐*">' + escUi(L('기준 화폐*')) + '</span></label><div class="d-flex flex-wrap gap-3">' +
+                codes.map(function (c) {
+                  return '<label class="form-check form-check-inline mb-0"><input class="form-check-input" type="checkbox" name="baseCurrencyPick" value="' + c[0] + '"><span class="form-check-label">' + c[1] + '</span></label>';
+                }).join('') +
+                '</div><input type="hidden" name="baseCurrency" value=""><div class="small text-muted mt-1" data-pg-ui-t="상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 선택합니다.">' + escUi(L('상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 선택합니다.')) + '</div></div>';
+            } }, { label: '사이트개요', type: 'text', name: 'siteSummary', col: 2, placeholder: '사이트개요' }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }],
             [{ label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2, placeholder: '010-0000-0000' }, { label: '정산형태', type: 'select', name: 'settleType', options: [{ v: '', t: '선택' }, { v: 'M', t: '가맹점별' }, { v: 'G', t: '총판' }], col: 1 }, { label: '요율(%)', type: 'text', name: 'commissionRate', col: 1, placeholder: '요율' }, { label: '사용한도', type: 'text', name: 'limitAmt', col: 2, placeholder: '사용한도' }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '필수 노티', buttonText: '노티 쌍 선택', callbackField: 'notifyUrl1', resultField: 'notifyUrl2', hint: '본사 노티구성에서 연결 시 자동 입력됩니다.', titleHint: '본사설정 > 노티구성설정에서 총판에 노티 대상을 연결하세요.', readonly: true }, { label: '노티 CALLBACK (URL 1)*', type: 'select', name: 'notifyUrl1', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }, { label: '노티 RESULT (URL 2)*', type: 'select', name: 'notifyUrl2', col: 5, loadNotifyTargets: true, button: '노티선택', readonly: true }],
             [{ type: 'notifyPairButton', col: 2, pairLabel: '보조 노티', buttonText: '보조 쌍 선택', callbackField: 'notifyUrl3', resultField: 'notifyUrl4', hint: 'URL 3·4를 같은 쌍으로 채웁니다.', titleHint: '보조 노티 URL 3·4를 한 번에 설정합니다.' }, { label: '노티 URL 3(보조)', type: 'select', name: 'notifyUrl3', col: 5, loadNotifyTargets: true, button: '노티선택' }, { label: '노티 URL 4(보조)', type: 'select', name: 'notifyUrl4', col: 5, loadNotifyTargets: true, button: '노티선택' }],
@@ -6833,9 +6910,9 @@
           title: '가맹점 상세 정보',
           id: 'merchantExtraCard',
           merchantOnly: true,
-          notice: '가맹점일 때만 입력합니다. 기준 화폐를 비우고 저장하면 상위 총판·본사 프로필의 기준통화를 자동으로 상속합니다(결제내역 VIEW의 본사/총판/가맹 기준통화 열에 반영).',
+          notice: '가맹점일 때만 입력합니다. 가맹점은 상위 총판·본사가 지정한 기준 화폐 중 1가지를 선택합니다. 상위가 1가지이면 비우고 저장할 때 그 통화를 상속합니다.',
           rows: [
-            [{ label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }, { label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2 }]
+            [{ label: '기준 화폐*', type: 'select', name: 'baseCurrency', options: [{ v: '', t: '선택' }, { v: 'KRW', t: 'KRW (원)' }, { v: 'USD', t: 'USD (달러)' }, { v: 'JPY', t: 'JPY (엔)' }, { v: 'THB', t: 'THB (바트)' }, { v: 'EUR', t: 'EUR (유로)' }, { v: 'HKD', t: 'HKD (홍콩달러)' }], col: 2 }, { label: '사업자형태', type: 'text', name: 'bizNature', col: 2 }, { label: '취급물품', type: 'text', name: 'product', col: 2 }, { label: '대표사이트', type: 'text', name: 'homepage', col: 2, placeholder: 'https://' }, { label: '정산담당자명', type: 'text', name: 'settleName', col: 2 }, { label: '정산담당자연락처', type: 'text', name: 'settleTelNo', col: 2 }]
           ]
         },
         {
@@ -7383,9 +7460,9 @@
       headerGroups: [],
       columns: [],
       emptyMessage: '조회된 데이터가 없습니다.',
-      /** 결제관리: 한 번에 보기 기본 50 (통합 결제내역·분류·URL/챗봇 등 clone 동일) */
+      /** 결제내역: 한 번에 보기 기본 300. 분류 화면은 복제 후 50으로 유지 */
       paginationSizeOptions: [50, 100, 300, 400, 500],
-      paginationDefaultSize: 50
+      paginationDefaultSize: 300
     },
     /** ChillPay Transaction API — Search Payment Transaction (실시간, DB 비저장) */
     '/calc/chillPayTrList': {
@@ -8583,6 +8660,7 @@
       ]
     },
     '/calc/volumePenaltyList': {
+      title: '월 약정 패널티',
       noticeList: ['승인(status 10) 거래만 FIAT·QR·CRYPTO를 약정 청구통화로 합산합니다. 미달 패널티는 미달액×비율/100+고정액이며 차기 월 첫 정산에서 미수금으로 생성되어 FIFO 차감됩니다.'],
       buttons: [{ id: 'payListRefreshBtn', label: '새로고침', cls: 'btn-outline-secondary' }],
       columns: [
@@ -8594,6 +8672,7 @@
       ]
     },
     '/ops/volumeCostList': {
+      title: '원가 약정 지급',
       noticeList: ['결제대행사 원가정책의 월 거래액 약정을 CARD·QR로 분리 평가합니다. 지급예정액과 지급누계를 별도로 추적합니다.'],
       searchRows: [[{ label: '대상월', type: 'month', name: 'month' }, { type: 'searchBtn' }]],
       buttons: [{ id: 'payListRefreshBtn', label: '새로고침', cls: 'btn-outline-secondary' }, { id: 'searchBtn', label: '검색', cls: 'btn-primary' }],
@@ -9567,6 +9646,35 @@
       columns: [{ key: '_chk', type: 'checkbox' }, { key: 'rowNo', label: '번호' }, { key: 'compId', label: '업체코드' }, { key: 'compNm', label: '업체명' }, { key: 'compDivNm', label: '업체구분' }, { key: 'regDt', label: '등록일' }],
       emptyMessage: '조회된 데이터가 없습니다.'
     },
+    '/comp/merchantMoveHistList': {
+      searchRows: [
+        [
+          { label: '이동일자', type: 'daterange', from: 'searchFromDate', to: 'searchToDate' },
+          { type: 'quickdate' },
+          { label: '업체명', type: 'text', name: 'searchCompNm', placeholder: '업체명·업체코드·총판명', i18nPhKey: 'searchCompQ' },
+          { label: '이동자', type: 'text', name: 'searchChangedBy' },
+          { type: 'searchBtn' }
+        ]
+      ],
+      noticeList: ['업체를 다른 총판으로 이동하면 거래내역은 업체 코드에 그대로 남고, 이 화면에 이동 기록이 저장됩니다. 복원은 해당 이동을 취소하며, 이동 후 바꾼 설정은 버리고 이동 전 소속과 설정으로 되돌립니다.'],
+      summary: ['건수'],
+      buttons: [],
+      columns: [
+        { key: 'rowNo', label: 'No.' },
+        { key: 'movedAt', label: '이동일시' },
+        { key: 'compId', label: '업체코드' },
+        { key: 'compNm', label: '업체명' },
+        { key: 'fromMasterDist', label: '이전 총판' },
+        { key: 'toMasterDist', label: '이동 총판' },
+        { key: 'fromParent', label: '이전 상위' },
+        { key: 'toParent', label: '이동 상위' },
+        { key: 'baseCurrency', label: '통화' },
+        { key: 'movedBy', label: '이동자' },
+        { key: 'restoreStatus', label: '상태' },
+        { key: 'restoreAction', label: '복원', type: 'merchantMoveRestore' }
+      ],
+      emptyMessage: '조회된 데이터가 없습니다.'
+    },
     /** 업체변경이력 — compInfoHistList 와 동일(별칭 URL) */
     '/comp/compChangeHistory': {
       searchRows: [
@@ -9730,6 +9838,59 @@
       staticHtml: OPS_NOTI_PROVISION_HTML + OPS_NP_LOG_EDIT_MODAL_HTML,
       summary: [],
       buttons: []
+    },
+    '/ops/blockedCustomer': {
+      listTopHtml: OPS_BLOCKED_CUSTOMER_REGISTER_HTML,
+      emptyMessage: '등록된 차단관리 내역이 없습니다.',
+      paginationDefaultSize: 20,
+      paginationSizeOptions: [20, 50, 100],
+      listSortDirToolbar: true,
+      columnGuideFixedKeys: ['_chk', 'rowNo', 'registeredAt', 'compNm', 'compId', '_blockedCustomerEdit', '_blockedCustomerRelease'],
+      viewSettingDefaultSelectedKeys: [
+        'lastModifiedAt', 'registeredBy', 'regTypeLabel', 'customerName', 'customerEmail', 'failCount', 'pgVendor', 'reason', 'activeYn', 'releasedAt', 'releasedBy', 'releasedReason'
+      ],
+      noticeList: [
+        '카드관리 아래 차단관리입니다. 이름과 이메일이 같은 고객의 카드번호 없는 실패를 기준으로 먼저 차단 대기자에 올립니다.',
+        '같은 이름과 이메일에 카드번호가 있고 카드번호가 서로 다르면 차단관리에 등록하지 않습니다.',
+        '카드번호가 있는 실패는 카드관리 등록을 우선합니다.',
+        '해지는 목록 「해지」 또는 선택해지·전체해지로 실행하며, 해지 사유와 Google OTP가 필요합니다.',
+        '해지한 건은 삭제되지 않고 이력으로 남습니다.'
+      ],
+      searchRows: [[
+        { label: '상태', type: 'select', name: 'searchBlockedActiveYn', col: 2,
+          options: [{ v: 'ALL', t: '전체' }, { v: 'Y', t: '등록고객' }, { v: 'N', t: '해지고객' }] },
+        { label: '등록일', type: 'daterange', from: 'searchFromDate', to: 'searchToDate' },
+        { type: 'quickdate' },
+        { label: '검색어', type: 'text', name: 'searchKeyword', col: 4, placeholder: '업체명·업체코드·이름·이메일' },
+        { type: 'searchBtn' }
+      ]],
+      summary: ['건수'],
+      buttons: [
+        { id: 'opsBcReleaseSelectedBtn', label: '선택해지', cls: 'btn-warning', _insertBeforeHello: true },
+        { id: 'opsBcReleaseAllBtn', label: '전체해지', cls: 'btn-danger', _insertBeforeHello: true },
+        { id: 'searchBtn', label: '검색', cls: 'btn-primary' }
+      ],
+      columns: [
+        { key: '_chk', type: 'checkbox' },
+        { key: 'rowNo', label: '번호' },
+        { key: 'registeredAt', label: '등록일시' },
+        { key: 'lastModifiedAt', label: '최근일시' },
+        { key: 'compNm', label: '업체명' },
+        { key: 'compId', label: '업체코드' },
+        { key: 'registeredBy', label: '등록자' },
+        { key: 'regTypeLabel', label: '등록구분' },
+        { key: 'customerName', label: '고객성명' },
+        { key: 'customerEmail', label: '고객이메일' },
+        { key: 'failCount', label: '실패횟수' },
+        { key: 'pgVendor', label: 'PG' },
+        { key: 'reason', label: '사유' },
+        { key: 'activeYn', label: '상태' },
+        { key: 'releasedAt', label: '해지일시' },
+        { key: 'releasedBy', label: '해지자' },
+        { key: '_blockedCustomerEdit', type: 'blockedCustomerEdit', label: '수정' },
+        { key: '_blockedCustomerRelease', type: 'blockedCustomerRelease', label: '해지' },
+        { key: 'releasedReason', label: '해지사유' }
+      ]
     },
     '/ops/inactiveCard': {
       listTopHtml: OPS_INACTIVE_CARD_REGISTER_HTML,
@@ -10507,6 +10668,7 @@
     /** @param keepPayActions true면 통합 결제내역과 컬럼 100% 동일(후속조치 포함). 노티내역 전용. */
     function cloneWith(v, notices, keepPayActions) {
       var o = JSON.parse(JSON.stringify(base));
+      o.paginationDefaultSize = 50;
       o.payListVariant = v;
       if (notices && notices.length) o.noticeList = notices;
       if (!keepPayActions) {

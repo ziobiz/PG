@@ -101,6 +101,18 @@ public class ApiKsnetPayController {
         return wrap(result, "승인 실패", "KSNET_APPROVE_FAILED");
     }
 
+    /** 결제창 호출 기록. 실패 사유를 전달 전·전달 후로 나누는 데 사용한다. */
+    @PostMapping(value = "/progress", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> progress(@RequestBody Map<String, Object> body) {
+        String orderNo = str(body, "orderNo", "order_no");
+        String compId = str(body, "compId", "m");
+        if (orderNo.isBlank()) {
+            return ResponseEntity.ok(ApiResponse.fail("orderNo가 필요합니다.", "INVALID_ORDER_NO"));
+        }
+        ksnetPaymentService.markWindowOpened(compId, orderNo);
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("orderNo", orderNo, "recorded", true)));
+    }
+
     /** 구매자가 결제창을 닫음·인증 실패 — 대기 거래만 실패 처리(금전 이동 없음). 환불은 결제내역에서 수행. */
     @PostMapping(value = "/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ApiResponse<Map<String, Object>>> cancel(@RequestBody Map<String, Object> body) {

@@ -833,7 +833,7 @@ public class MerchantProfile {
     @Column(name = "split_pay_lang_menu_use_yn", nullable = false, length = 1)
     private String splitPayLangMenuUseYn = "Y";
 
-    /** 기준 화폐. 본사: 최대 3종 comma구분 (KRW,USD,JPY). 총판: 1종만 */
+    /** 기준 화폐. 본사: 최대 4종 comma구분. 총판: 본사 통화 중 최대 4종. 가맹점: 1종 */
     @Column(name = "base_currency", length = 30)
     private String baseCurrency;
 
@@ -915,6 +915,10 @@ public class MerchantProfile {
     /** FOLLOW_HQ | CUSTOM | DISABLED — 사전 리스크 필터(본사 전역과 별도) */
     @Column(name = "card_risk_presale_mode", length = 16)
     private String cardRiskPresaleMode = "FOLLOW_HQ";
+
+    /** FOLLOW_HQ | Y | N — 차단 대기 고객 최종 결제 안내 */
+    @Column(name = "blocked_customer_notice_mode", length = 16)
+    private String blockedCustomerNoticeMode = "FOLLOW_HQ";
 
     @Column(name = "card_risk_presale_buyer_mismatch_yn", length = 1)
     private String cardRiskPresaleBuyerMismatchYn;
@@ -1885,6 +1889,10 @@ public class MerchantProfile {
     public String getCardRiskPresaleMode() { return cardRiskPresaleMode; }
     public void setCardRiskPresaleMode(String cardRiskPresaleMode) {
         this.cardRiskPresaleMode = cardRiskPresaleMode;
+    }
+    public String getBlockedCustomerNoticeMode() { return blockedCustomerNoticeMode; }
+    public void setBlockedCustomerNoticeMode(String blockedCustomerNoticeMode) {
+        this.blockedCustomerNoticeMode = blockedCustomerNoticeMode;
     }
     public String getCardRiskPresaleBuyerMismatchYn() { return cardRiskPresaleBuyerMismatchYn; }
     public void setCardRiskPresaleBuyerMismatchYn(String cardRiskPresaleBuyerMismatchYn) {

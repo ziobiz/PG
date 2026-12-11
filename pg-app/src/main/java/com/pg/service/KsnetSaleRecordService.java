@@ -44,15 +44,18 @@ public class KsnetSaleRecordService {
     private final OrgUnitRepository orgUnitRepository;
     private final TransactionReceiptEmailService transactionReceiptEmailService;
     private final PayCardFailCooldownService payCardFailCooldownService;
+    private final KsnetFailureReasonService ksnetFailureReasonService;
 
     public KsnetSaleRecordService(PgTrnsctnRepository pgTrnsctnRepository,
                                   OrgUnitRepository orgUnitRepository,
                                   @Lazy TransactionReceiptEmailService transactionReceiptEmailService,
-                                  PayCardFailCooldownService payCardFailCooldownService) {
+                                  PayCardFailCooldownService payCardFailCooldownService,
+                                  @Lazy KsnetFailureReasonService ksnetFailureReasonService) {
         this.pgTrnsctnRepository = pgTrnsctnRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.transactionReceiptEmailService = transactionReceiptEmailService;
         this.payCardFailCooldownService = payCardFailCooldownService;
+        this.ksnetFailureReasonService = ksnetFailureReasonService;
     }
 
     @Transactional
@@ -138,6 +141,9 @@ public class KsnetSaleRecordService {
                 desc = desc + " " + productName.trim();
             }
             t.setChillPaymentStatus(truncate(desc, 50));
+            if (t.getKsnetCheckoutStage() == null || t.getKsnetCheckoutStage().isBlank()) {
+                t.setKsnetCheckoutStage("PREPARED");
+            }
             t.setPaymentChannel("CARD");
             if (shopperDisplayAmount != null && shopperDisplayAmount.compareTo(BigDecimal.ZERO) > 0
                     && shopperDisplayCurrency != null && !shopperDisplayCurrency.isBlank()) {
@@ -248,6 +254,7 @@ public class KsnetSaleRecordService {
                 t.setApprovalNo(truncate(authNo.trim(), 20));
             }
             fillMaskedCardIfEmpty(t, maskedCard);
+            t.setKsnetCheckoutStage("APPROVE_REQUESTED");
             if (paid) {
                 t.setStatus(ST_PAID);
                 t.setPaidAt(com.pg.integration.pg.ksnet.KsnetTradeClock.paidAtForStore(tradeAt));
@@ -255,7 +262,9 @@ public class KsnetSaleRecordService {
             } else {
                 t.setStatus(ST_FAIL);
                 t.setPaidAt(null);
-                String reason = msg != null && !msg.isBlank() ? msg.trim() : "KSNET approve failed";
+                String rawReason = msg != null && !msg.isBlank() ? msg.trim() : "KSNET approve failed";
+                String reason = ksnetFailureReasonService != null
+                        ? ksnetFailureReasonService.approveDeclinedMessage(rawReason) : rawReason;
                 t.setChillPaymentStatus(truncate(reason, 50));
                 com.pg.util.TxnOutcomeReasonApplier.apply(t, prev, ST_FAIL, reason,
                         reasonCode != null && !reasonCode.isBlank() ? reasonCode : "KSNET_APPROVE_FAILED",
@@ -276,12 +285,45 @@ public class KsnetSaleRecordService {
     /** 대기(08) 장기 미완료 만료 → 실패(99). */
     @Transactional
     public Optional<PgTrnsctn> applyPendingExpired(String merchantId, String orderNo, int staleMinutes) {
-        return applyAuthFailed(merchantId, orderNo,
-                PendingTxnExpireService.expireReasonMessage(staleMinutes),
-                "KSNET_PENDING_EXPIRED");
+        Optional<PgTrnsctn> ex = findByMerchantAndOrder(merchantId, orderNo);
+        String msg = PendingTxnExpireService.expireReasonMessage(staleMinutes);
+        String code = "KSNET_PENDING_EXPIRED";
+        if (ex.isPresent() && ksnetFailureReasonService != null) {
+            try {
+                KsnetFailureReasonService.Analyzed analyzed = ksnetFailureReasonService.analyzeExpired(ex.get(), staleMinutes);
+                msg = analyzed.message();
+                code = analyzed.code();
+                if (analyzed.cardMasked() != null && !analyzed.cardMasked().isBlank()) {
+                    fillMaskedCardIfEmpty(ex.get(), analyzed.cardMasked());
+                    pgTrnsctnRepository.save(ex.get());
+                }
+            } catch (Exception e) {
+                log.warn("KSNET 만료 사유 분석 실패 order={}: {}", orderNo, e.getMessage());
+            }
+        }
+        return applyAuthFailed(merchantId, orderNo, msg, code);
     }
 
-    /** 사용자 결제창 취소·인증 실패 — 대기(08)만 실패(99)로 전환. */
+    @Transactional
+    public void markCheckoutStage(String merchantId, String orderNo, String stage) {
+        Optional<PgTrnsctn> ex = merchantId != null && !merchantId.isBlank()
+                ? findByMerchantAndOrder(merchantId, orderNo)
+                : findAnyByOrder(orderNo);
+        if (ex.isEmpty()) {
+            return;
+        }
+        PgTrnsctn t = ex.get();
+        if (!ST_PENDING.equals(trim(t.getStatus()))) {
+            return;
+        }
+        String next = stage != null ? stage.trim().toUpperCase(Locale.ROOT) : "";
+        if (!"WINDOW_OPENED".equals(next) && !"AUTH_RESULT".equals(next) && !"APPROVE_REQUESTED".equals(next)) {
+            return;
+        }
+        t.setKsnetCheckoutStage(next);
+        pgTrnsctnRepository.save(t);
+    }
+
     @Transactional
     public Optional<PgTrnsctn> applyAuthFailed(String merchantId, String orderNo, String reason, String reasonCode) {
         Optional<PgTrnsctn> ex = findByMerchantAndOrder(merchantId, orderNo);

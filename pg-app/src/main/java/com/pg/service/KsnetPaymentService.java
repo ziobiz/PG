@@ -62,6 +62,7 @@ public class KsnetPaymentService {
     private final PayPresaleRiskFilterService payPresaleRiskFilterService;
     private final UrlPayPublicCheckoutService urlPayPublicCheckoutService;
     private final UrlPayCheckoutDisplayPolicyService urlPayCheckoutDisplayPolicyService;
+    private final KsnetFailureReasonService ksnetFailureReasonService;
 
     private final ConcurrentHashMap<String, Object> approveLocks = new ConcurrentHashMap<>();
 
@@ -78,7 +79,8 @@ public class KsnetPaymentService {
                                KsnetPostApproveService ksnetPostApproveService,
                                PayPresaleRiskFilterService payPresaleRiskFilterService,
                                @Lazy UrlPayPublicCheckoutService urlPayPublicCheckoutService,
-                               UrlPayCheckoutDisplayPolicyService urlPayCheckoutDisplayPolicyService) {
+                               UrlPayCheckoutDisplayPolicyService urlPayCheckoutDisplayPolicyService,
+                               @Lazy KsnetFailureReasonService ksnetFailureReasonService) {
         this.orgUnitRepository = orgUnitRepository;
         this.pgAgencyRepository = pgAgencyRepository;
         this.merchantPgBindingRepository = merchantPgBindingRepository;
@@ -90,6 +92,11 @@ public class KsnetPaymentService {
         this.payPresaleRiskFilterService = payPresaleRiskFilterService;
         this.urlPayPublicCheckoutService = urlPayPublicCheckoutService;
         this.urlPayCheckoutDisplayPolicyService = urlPayCheckoutDisplayPolicyService;
+        this.ksnetFailureReasonService = ksnetFailureReasonService;
+    }
+
+    public void markWindowOpened(String compId, String orderNo) {
+        ksnetSaleRecordService.markCheckoutStage(compId, orderNo, "WINDOW_OPENED");
     }
 
     /* ================= 자격증명 · 컨텍스트 ================= */
@@ -350,6 +357,7 @@ public class KsnetPaymentService {
         PgTrnsctn txn = cur.get();
         String st = txn.getStatus() != null ? txn.getStatus().trim() : "";
         if ("10".equals(st)) {
+        ksnetSaleRecordService.markCheckoutStage(comp, orderNo, "APPROVE_REQUESTED");
             return successOut(txn, true);
         }
         if (!"08".equals(st)) {
@@ -431,7 +439,16 @@ public class KsnetPaymentService {
             return fail("주문을 찾을 수 없습니다.", "NOT_FOUND");
         }
         PgTrnsctn txn = t.get();
-        ksnetSaleRecordService.applyAuthFailed(txn.getMerchantId(), on, reason, "KSNET_AUTH_ABORTED");
+        ksnetSaleRecordService.markCheckoutStage(txn.getMerchantId(), on, "AUTH_RESULT");
+        String abortReason = reason;
+        try {
+            abortReason = ksnetFailureReasonService.authAbortMessage(reason, txn);
+        } catch (Exception ignored) {
+            abortReason = reason;
+        }
+        String abortCode = reason != null && "AUTH_FAILED".equalsIgnoreCase(reason.trim())
+                ? "KSNET_AUTH_FAILED" : "KSNET_AUTH_ABORTED";
+        ksnetSaleRecordService.applyAuthFailed(txn.getMerchantId(), on, abortReason, abortCode);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", true);
         Map<String, Object> data = new LinkedHashMap<>();

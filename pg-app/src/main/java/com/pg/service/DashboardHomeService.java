@@ -2,11 +2,18 @@ package com.pg.service;
 
 import com.pg.entity.AppUser;
 import com.pg.entity.OrgUnit;
+import com.pg.entity.PgAgency;
+import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.entity.SettlementRun;
+import com.pg.repository.PgAgencyCostPolicyRepository;
+import com.pg.repository.PgAgencyRepository;
 import com.pg.repository.PgTrnsctnRepository;
 import com.pg.repository.SettlementRunRepository;
 import com.pg.util.DashboardCurrencyAggregate;
 import com.pg.util.DashboardTupleRows;
+import com.pg.util.PayListOperationalDayBounds;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import com.pg.service.settlement.SettlementRunDateDisplayService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,8 +24,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * 로그인 후 메인(/main)용 조직별 요약: 거래 집계, (권한 시) 서버 트래픽 요약, 가맹점 정산 실행 달력 데이터.
@@ -60,6 +70,10 @@ public class DashboardHomeService {
     private final DashboardBusinessDayCalendarService dashboardBusinessDayCalendarService;
     private final SettlementRunDateDisplayService settlementRunDateDisplayService;
     private final NoticeDisplayService noticeDisplayService;
+    private final PgAgencyRepository pgAgencyRepository;
+    private final PgAgencyCostPolicyRepository pgAgencyCostPolicyRepository;
+    private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
+    private final EntityManager entityManager;
 
     public DashboardHomeService(AuthService authService,
                                 OrgAccessService orgAccessService,
@@ -70,7 +84,11 @@ public class DashboardHomeService {
                                 DashboardHqHubService dashboardHqHubService,
                                 DashboardBusinessDayCalendarService dashboardBusinessDayCalendarService,
                                 SettlementRunDateDisplayService settlementRunDateDisplayService,
-                                NoticeDisplayService noticeDisplayService) {
+                                NoticeDisplayService noticeDisplayService,
+                                PgAgencyRepository pgAgencyRepository,
+                                PgAgencyCostPolicyRepository pgAgencyCostPolicyRepository,
+                                HqLedgerSysSettingsService hqLedgerSysSettingsService,
+                                EntityManager entityManager) {
         this.authService = authService;
         this.orgAccessService = orgAccessService;
         this.pgTrnsctnRepository = pgTrnsctnRepository;
@@ -81,6 +99,10 @@ public class DashboardHomeService {
         this.dashboardBusinessDayCalendarService = dashboardBusinessDayCalendarService;
         this.settlementRunDateDisplayService = settlementRunDateDisplayService;
         this.noticeDisplayService = noticeDisplayService;
+        this.pgAgencyRepository = pgAgencyRepository;
+        this.pgAgencyCostPolicyRepository = pgAgencyCostPolicyRepository;
+        this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
+        this.entityManager = entityManager;
     }
 
     public Map<String, Object> buildHome(Authentication authentication) {
@@ -129,6 +151,10 @@ public class DashboardHomeService {
                 "last7d", emptyScope ? Collections.emptyList() : aggregateByCurrency(unrestricted, merchantsForQuery, today.minusDays(6), today),
                 "last30d", emptyScope ? Collections.emptyList() : aggregateByCurrency(unrestricted, merchantsForQuery, today.minusDays(29), today)
         ));
+
+        out.put("acquirerOverview", emptyScope
+                ? emptyAcquirerOverview()
+                : buildAcquirerOverview(unrestricted, merchantsForQuery));
 
         out.put("quickLinks", buildQuickLinks(user.getRole(), orgLevel));
 
@@ -269,7 +295,8 @@ public class DashboardHomeService {
         boolean admin = "ADMIN".equalsIgnoreCase(user.getRole());
         boolean unrestricted = admin || merchantScope == null;
         boolean emptyScope = !unrestricted && merchantScope != null && merchantScope.isEmpty();
-        LocalDate today = LocalDate.now();
+        LocalDate today = PayListOperationalDayBounds.todayOperational(
+                hqLedgerSysSettingsService.resolveOperationalDisplayZoneId());
         Set<String> merchantsForQuery = unrestricted
                 ? Collections.emptySet()
                 : Objects.requireNonNullElse(merchantScope, Collections.emptySet());
@@ -319,10 +346,198 @@ public class DashboardHomeService {
         );
     }
 
+    private Map<String, Object> emptyAcquirerOverview() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("dates", List.of());
+        m.put("rows", List.of());
+        return m;
+    }
+
+    /**
+     * 매입사별 거래건수. 오늘(운영 달력)부터 과거 6일을 포함한 7일. 최신 날짜가 앞에 온다.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> buildAcquirerOverview(boolean unrestricted, Set<String> merchantIds) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        try {
+            ZoneId operational = hqLedgerSysSettingsService.resolveOperationalDisplayZoneId();
+            ZoneId standard = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
+            LocalDate today = LocalDate.now(operational);
+            List<LocalDate> days = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                days.add(today.minusDays(i));
+            }
+            List<String> dateKeys = new ArrayList<>();
+            for (LocalDate d : days) {
+                dateKeys.add(d.toString());
+            }
+            out.put("dates", dateKeys);
+            out.put("timezone", operational.getId());
+            if (!unrestricted && (merchantIds == null || merchantIds.isEmpty())) {
+                out.put("rows", List.of());
+                return out;
+            }
+            PayListOperationalDayBounds.Bounds bounds = PayListOperationalDayBounds.toStandardWallInclusive(
+                    today.minusDays(6), today, operational, standard);
+            String sql = "SELECT COALESCE(NULLIF(TRIM(pg_cd), ''), NULLIF(TRIM(van), ''), ''), "
+                    + "COALESCE(paid_at, created_at), COALESCE(status, '') FROM pg_trnsctn "
+                    + "WHERE COALESCE(paid_at, created_at) >= :fromTs "
+                    + "AND COALESCE(paid_at, created_at) <= :toTs";
+            if (!unrestricted) {
+                sql += " AND merchant_id IN (:mids)";
+            }
+            Query q = entityManager.createNativeQuery(sql);
+            q.setParameter("fromTs", bounds.fromStdInclusive());
+            q.setParameter("toTs", bounds.toStdInclusive());
+            if (!unrestricted) {
+                q.setParameter("mids", merchantIds);
+            }
+            Map<String, String> vendorByCode = vendorIndex();
+            Map<String, long[][]> counts = new TreeMap<>();
+            List<Object[]> rows = q.getResultList();
+            for (Object raw : rows) {
+                Object[] row = raw instanceof Object[] arr ? arr : new Object[] { raw };
+                String code = row.length > 0 && row[0] != null ? String.valueOf(row[0]).trim() : "";
+                LocalDateTime clock = toLocalDateTime(row.length > 1 ? row[1] : null);
+                if (clock == null) {
+                    continue;
+                }
+                LocalDate day = clock.atZone(standard).withZoneSameInstant(operational).toLocalDate();
+                int idx = days.indexOf(day);
+                if (idx < 0) {
+                    continue;
+                }
+                String status = row.length > 2 && row[2] != null ? String.valueOf(row[2]).trim() : "";
+                String vendor = resolveVendor(code, vendorByCode);
+                long[][] bucket = counts.computeIfAbsent(vendor, k -> new long[7][2]);
+                if ("10".equals(status)) {
+                    bucket[idx][0]++;
+                } else {
+                    bucket[idx][1]++;
+                }
+            }
+            List<Map<String, Object>> list = new ArrayList<>();
+            for (Map.Entry<String, long[][]> e : counts.entrySet()) {
+                List<Long> successCounts = new ArrayList<>();
+                List<Long> otherCounts = new ArrayList<>();
+                long successTotal = 0;
+                long otherTotal = 0;
+                for (long[] pair : e.getValue()) {
+                    successCounts.add(pair[0]);
+                    otherCounts.add(pair[1]);
+                    successTotal += pair[0];
+                    otherTotal += pair[1];
+                }
+                long total = successTotal + otherTotal;
+                if (total <= 0) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("vendorNm", e.getKey());
+                item.put("successCounts", successCounts);
+                item.put("otherCounts", otherCounts);
+                item.put("successTotal", successTotal);
+                item.put("otherTotal", otherTotal);
+                item.put("total", total);
+                list.add(item);
+            }
+            list.sort((a, b) -> {
+                long tb = ((Number) b.get("total")).longValue();
+                long ta = ((Number) a.get("total")).longValue();
+                int byTotal = Long.compare(tb, ta);
+                if (byTotal != 0) {
+                    return byTotal;
+                }
+                return String.valueOf(a.get("vendorNm")).compareToIgnoreCase(String.valueOf(b.get("vendorNm")));
+            });
+            out.put("rows", list);
+        } catch (Exception ex) {
+            log.warn("매입사거래개요 집계 실패: {}", ex.getMessage());
+            out.put("dates", List.of());
+            out.put("rows", List.of());
+        }
+        return out;
+    }
+
+    private Map<String, String> vendorIndex() {
+        Map<Long, String> byPolicy = new HashMap<>();
+        Map<String, String> byCode = new HashMap<>();
+        for (PgAgencyCostPolicy p : pgAgencyCostPolicyRepository.findAll()) {
+            String vendor = p.getVendorNm() != null && !p.getVendorNm().isBlank()
+                    ? p.getVendorNm().trim()
+                    : (p.getCostNm() != null && !p.getCostNm().isBlank() ? p.getCostNm().trim() : p.getPgCd());
+            if (vendor == null || vendor.isBlank()) {
+                continue;
+            }
+            if (p.getId() != null) {
+                byPolicy.put(p.getId(), vendor);
+            }
+            if (p.getPgCd() != null && !p.getPgCd().isBlank()) {
+                byCode.put(p.getPgCd().trim().toUpperCase(Locale.ROOT), vendor);
+            }
+            byCode.putIfAbsent(vendor.trim().toUpperCase(Locale.ROOT), vendor);
+        }
+        for (PgAgency a : pgAgencyRepository.findAll()) {
+            if (a.getPgCd() == null || a.getPgCd().isBlank() || a.getCostPolicyId() == null) {
+                continue;
+            }
+            String vendor = byPolicy.get(a.getCostPolicyId());
+            if (vendor != null) {
+                byCode.put(a.getPgCd().trim().toUpperCase(Locale.ROOT), vendor);
+            }
+        }
+        return byCode;
+    }
+
+    private static String resolveVendor(String code, Map<String, String> vendorByCode) {
+        if (code == null || code.isBlank()) {
+            return "미지정";
+        }
+        String key = code.trim().toUpperCase(Locale.ROOT);
+        String hit = vendorByCode.get(key);
+        if (hit != null) {
+            return hit;
+        }
+        for (Map.Entry<String, String> e : vendorByCode.entrySet()) {
+            String k = e.getKey();
+            if (key.startsWith(k + "_") || key.equals(e.getValue().toUpperCase(Locale.ROOT))
+                    || key.startsWith(e.getValue().toUpperCase(Locale.ROOT) + "_")) {
+                return e.getValue();
+            }
+        }
+        return code.trim();
+    }
+
+    private static LocalDateTime toLocalDateTime(Object raw) {
+        if (raw instanceof LocalDateTime ldt) {
+            return ldt;
+        }
+        if (raw instanceof java.sql.Timestamp ts) {
+            return ts.toLocalDateTime();
+        }
+        if (raw instanceof java.time.OffsetDateTime odt) {
+            return odt.toLocalDateTime();
+        }
+        return null;
+    }
+
+    private LocalDateTime[] operationalRange(LocalDate from, LocalDate to) {
+        ZoneId operational = hqLedgerSysSettingsService.resolveOperationalDisplayZoneId();
+        ZoneId standard = hqLedgerSysSettingsService.resolveLedgerDisplayZoneId();
+        PayListOperationalDayBounds.Bounds bounds = PayListOperationalDayBounds.toStandardWallInclusive(
+                from, to, operational, standard);
+        LocalDateTime start = bounds.fromStdInclusive() != null ? bounds.fromStdInclusive() : from.atStartOfDay();
+        LocalDateTime endExclusive = bounds.toStdInclusive() != null
+                ? bounds.toStdInclusive().plusNanos(1)
+                : to.plusDays(1).atStartOfDay();
+        return new LocalDateTime[] { start, endExclusive };
+    }
+
     private Map<String, Object> aggregatePeriod(boolean unrestricted, Set<String> merchantIds,
                                                 LocalDate from, LocalDate to) {
-        LocalDateTime start = from.atStartOfDay();
-        LocalDateTime endExclusive = to.plusDays(1).atStartOfDay();
+        LocalDateTime[] range = operationalRange(from, to);
+        LocalDateTime start = range[0];
+        LocalDateTime endExclusive = range[1];
         Object raw = unrestricted
                 ? pgTrnsctnRepository.dashboardAggregateAll(start, endExclusive)
                 : pgTrnsctnRepository.dashboardAggregateForMerchants(start, endExclusive, merchantIds);
@@ -335,8 +550,9 @@ public class DashboardHomeService {
         if (!unrestricted && (merchantIds == null || merchantIds.isEmpty())) {
             return Collections.emptyList();
         }
-        LocalDateTime start = from.atStartOfDay();
-        LocalDateTime endExclusive = to.plusDays(1).atStartOfDay();
+        LocalDateTime[] range = operationalRange(from, to);
+        LocalDateTime start = range[0];
+        LocalDateTime endExclusive = range[1];
         List<Object[]> rawRows = unrestricted
                 ? pgTrnsctnRepository.dashboardAggregateByCurrencyAll(start, endExclusive)
                 : pgTrnsctnRepository.dashboardAggregateByCurrencyForMerchants(start, endExclusive, merchantIds);

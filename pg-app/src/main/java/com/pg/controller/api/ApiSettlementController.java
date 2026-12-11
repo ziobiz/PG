@@ -138,6 +138,8 @@ public class ApiSettlementController {
     private final SettlementBusinessHolidayService settlementBusinessHolidayService;
     private final SettlementRunDateDisplayService settlementRunDateDisplayService;
     private final com.pg.service.settlement.PgTrnsctnSummaryScanFetcher pgTrnsctnSummaryScanFetcher;
+    private final com.pg.service.settlement.SettlementLedgerQueryBounds settlementLedgerQueryBounds;
+    private final com.pg.service.settlement.SettlementRunTargetPeriodLabelService settlementRunTargetPeriodLabelService;
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -173,7 +175,9 @@ public class ApiSettlementController {
                                    CommissionService commissionService,
                                    SettlementBusinessHolidayService settlementBusinessHolidayService,
                                    SettlementRunDateDisplayService settlementRunDateDisplayService,
-                                   com.pg.service.settlement.PgTrnsctnSummaryScanFetcher pgTrnsctnSummaryScanFetcher) {
+                                   com.pg.service.settlement.PgTrnsctnSummaryScanFetcher pgTrnsctnSummaryScanFetcher,
+                                   com.pg.service.settlement.SettlementLedgerQueryBounds settlementLedgerQueryBounds,
+                                   com.pg.service.settlement.SettlementRunTargetPeriodLabelService settlementRunTargetPeriodLabelService) {
         this.settlementCalcService = settlementCalcService;
         this.settlementRunRepository = settlementRunRepository;
         this.orgUnitRepository = orgUnitRepository;
@@ -207,6 +211,8 @@ public class ApiSettlementController {
         this.settlementBusinessHolidayService = settlementBusinessHolidayService;
         this.settlementRunDateDisplayService = settlementRunDateDisplayService;
         this.pgTrnsctnSummaryScanFetcher = pgTrnsctnSummaryScanFetcher;
+        this.settlementLedgerQueryBounds = settlementLedgerQueryBounds;
+        this.settlementRunTargetPeriodLabelService = settlementRunTargetPeriodLabelService;
     }
 
     private Set<LocalDate> holidaysForMerchant(Map<Long, Set<LocalDate>> holidayCache, PayListRowContext payCtx) {
@@ -448,7 +454,7 @@ public class ApiSettlementController {
         Map<String, Object> payload = new LinkedHashMap<>();
         Map<Long, BigDecimal> detailDeficit = indexAutoDeficitTotalsByRunId(Collections.singletonList(r));
         payload.put("listRow", toConfirmedSettlementReportListRow(r, qFrom, qTo, detailDeficit));
-        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(mid, r.resolvePeriodStartAt(), r.resolvePeriodEndAt());
+        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(mid, settlementLedgerQueryBounds.queryStart(r), settlementLedgerQueryBounds.queryEnd(r));
         payload.put("txBreakdown", buildSettlementReportTxBreakdown(txs));
         payload.put("runTotals", buildSettlementRunTotalsForReport(r));
         payload.put("meta", settlementReportService.reportMeta());
@@ -3887,18 +3893,7 @@ public class ApiSettlementController {
      * 격자(H/M) 복원에는 실행 시점 주기({@link #resolveRunCalcCycleRaw})를 우선 사용합니다(스냅샷 없으면 주기 미상으로 격자 복원 생략).
      */
     private String buildSettlementTargetPeriodLabel(SettlementRun r, String settingsCycleFallback) {
-        String snap = resolveRunCalcCycleRaw(r);
-        String display = resolveRunCalcCycleForExecuteDisplay(r, settingsCycleFallback);
-        String labelCycleRaw = !snap.isEmpty() ? snap : display;
-        String norm = SettlementPeriodResolver.normalizeCalcCycle(labelCycleRaw != null ? labelCycleRaw : "");
-        if (SettlementCycleTiming.isRtPerTransactionCode(norm)
-                && r.getPeriodFrom() != null
-                && r.getPeriodTo() != null
-                && r.getPeriodFrom().equals(r.getPeriodTo())
-                && r.getPeriodEndAt() != null) {
-            return buildRtSettlementTargetPeriodLine(r);
-        }
-        return buildSettlementTargetPeriodLabelNonRt(r, norm, labelCycleRaw);
+        return settlementRunTargetPeriodLabelService.buildSettlementTargetPeriodLabel(r, settingsCycleFallback);
     }
 
     private String buildRtSettlementTargetPeriodLine(SettlementRun r) {
@@ -4060,7 +4055,7 @@ public class ApiSettlementController {
         }
         LocalDateTime fromDt = r.resolvePeriodStartAt();
         LocalDateTime toDt = r.resolvePeriodEndAt();
-        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(compId.trim(), fromDt, toDt);
+        List<PgTrnsctn> txs = pgTrnsctnRepository.findForSettlement(compId.trim(), settlementLedgerQueryBounds.queryStart(r), settlementLedgerQueryBounds.queryEnd(r));
 
         FeeCurrencyRoundResolver feeResolver = resolveFeeCurrencyRoundResolver();
         Map<String, Long> monthCbCountCache = new HashMap<>();

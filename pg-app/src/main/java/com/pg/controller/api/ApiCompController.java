@@ -97,6 +97,33 @@ public class ApiCompController {
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
+    @GetMapping("/merchantMoveHistory")
+    public ResponseEntity<ApiResponse<PageResult<Map<String, Object>>>> merchantMoveHistory(
+            @RequestParam(required = false) String searchCompId,
+            @RequestParam(required = false) String searchCompNm,
+            @RequestParam(required = false) String searchChangedBy,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate searchFromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate searchToDate,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        PageResult<Map<String, Object>> result = compService.merchantMoveHistory(
+                searchCompId, searchCompNm, searchChangedBy, searchFromDate, searchToDate, page, size);
+        return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    /** 업체 이동 취소 — 이동 전 소속과 설정으로 복원 */
+    @PostMapping("/merchantMoveRestore")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> merchantMoveRestore(@RequestParam Long id) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok(compService.restoreMerchantMove(id)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.ok(ApiResponse.fail(e.getMessage(), "VALIDATION"));
+        } catch (DataIntegrityViolationException e) {
+            log.warn("merchant move restore failed: {}", e.getMostSpecificCause() != null ? e.getMostSpecificCause().getMessage() : e.getMessage());
+            return ResponseEntity.ok(ApiResponse.fail("이동 전 설정으로 복원하지 못했습니다.", "DATA_INTEGRITY"));
+        }
+    }
+
     @GetMapping("/list")
     public ResponseEntity<ApiResponse<PageResult<Map<String, Object>>>> list(
             @RequestParam(required = false) String searchCompId,
@@ -178,6 +205,14 @@ public class ApiCompController {
                 .map(ApiResponse::ok)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.ok(ApiResponse.fail("업체를 찾을 수 없습니다.", "NOT_FOUND")));
+    }
+
+    /** 상위 조직이 허용하는 기준 화폐. parentKey 는 업체코드 또는 조직 ID. */
+    @GetMapping("/currencyChoices")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> currencyChoices(@RequestParam String parentKey) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("currencies", compService.resolveAncestorBaseCurrencyChoices(parentKey));
+        return ResponseEntity.ok(ApiResponse.ok(m));
     }
 
     /** 등록된 가맹 결제 통보 URL — 총본사·본사·총판(및 ADMIN)만 원문 노출 */
@@ -561,6 +596,7 @@ public class ApiCompController {
                 cardRiskPresaleVelEmailMax,
                 cardRiskPresaleVelIpWinMin,
                 cardRiskPresaleVelIpMax);
+        compService.applyBlockedCustomerNoticeMode(saved.getCode(), request.getParameter("blockedCustomerNoticeMode"));
         compService.patchMerchantMobileCheckoutMode(saved.getCode(), mobileCheckoutMode);
         if (saved.getId() != null) {
             compService.applySimpleQrCheckoutUseYn(saved.getId(), simpleQrCheckoutUseYn);
@@ -1015,6 +1051,7 @@ public class ApiCompController {
                     cardRiskPresaleVelIpWinMin,
                     cardRiskPresaleVelIpMax);
             if (ok) {
+                compService.applyBlockedCustomerNoticeMode(compId, request.getParameter("blockedCustomerNoticeMode"));
                 compService.patchMerchantMobileCheckoutMode(compId, mobileCheckoutMode);
                 orgUnitRepository.findByCode(compId != null ? compId.trim() : "").ifPresent(ou -> {
                         compService.applySimpleQrCheckoutUseYn(ou.getId(), simpleQrCheckoutUseYn);

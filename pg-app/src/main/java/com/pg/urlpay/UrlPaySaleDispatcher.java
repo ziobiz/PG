@@ -48,6 +48,7 @@ public class UrlPaySaleDispatcher {
     private final PayCardPolicyService payCardPolicyService;
     private final MerchantPayLimitService merchantPayLimitService;
     private final QrPaymentMeansService qrPaymentMeansService;
+    private final com.pg.service.BlockedCustomerService blockedCustomerService;
 
     public UrlPaySaleDispatcher(ChillPayService chillPayService,
                                 JpayPaymentService jpayPaymentService,
@@ -65,7 +66,8 @@ public class UrlPaySaleDispatcher {
                                 MerchantPgBindingRouterService pgBindingRouter,
                                 PayCardPolicyService payCardPolicyService,
                                 MerchantPayLimitService merchantPayLimitService,
-                                QrPaymentMeansService qrPaymentMeansService) {
+                                QrPaymentMeansService qrPaymentMeansService,
+                                com.pg.service.BlockedCustomerService blockedCustomerService) {
         this.chillPayService = chillPayService;
         this.jpayPaymentService = jpayPaymentService;
         this.eximbayPaymentService = eximbayPaymentService;
@@ -83,6 +85,7 @@ public class UrlPaySaleDispatcher {
         this.payCardPolicyService = payCardPolicyService;
         this.merchantPayLimitService = merchantPayLimitService;
         this.qrPaymentMeansService = qrPaymentMeansService;
+        this.blockedCustomerService = blockedCustomerService;
     }
 
     /**
@@ -155,6 +158,15 @@ public class UrlPaySaleDispatcher {
                 : payCardPolicyService.saleFailIfCardRejected(orgUnitId, opPg, body);
         if (cardBlock != null) {
             return cardBlock;
+        }
+        String blockLang = firstNonBlank(body, "lang", "langCode", "language");
+        var customerBlock = blockedCustomerService.checkBlockedFromBody(body, blockLang);
+        if (customerBlock.isPresent()) {
+            return customerBlock.get();
+        }
+        var pendingNotice = blockedCustomerService.pendingNoticeFromBody(body, blockLang, true);
+        if (pendingNotice.isPresent()) {
+            return pendingNotice.get();
         }
         if (binding.isEmpty()) {
             if (pgBindingRouter.isMultiPgRoutingEnabled()

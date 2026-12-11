@@ -44,6 +44,14 @@ public class OrgUnit {
     @Column(name = "tablet_feature_use_yn", length = 1)
     private String tabletFeatureUseYn = "Y";
 
+    /** 다른 총판으로 이동한 가맹점 Y/N. 업체관리 트리에서 아이콘 색으로 구분합니다. */
+    @Column(name = "merchant_moved_yn", length = 1)
+    private String merchantMovedYn = "N";
+
+    /** 이동을 복원한 가맹점 Y/N. 업체관리 트리에서 빨강 파스텔 아이콘으로 구분합니다. */
+    @Column(name = "merchant_restored_yn", length = 1)
+    private String merchantRestoredYn = "N";
+
     /** 본사·총판 도메인 설정 화면용 표시 이름 */
     @Column(name = "domain_setting_name", length = 200)
     private String domainSettingName;
@@ -109,6 +117,10 @@ public class OrgUnit {
     public void setPagePermissionMode(String pagePermissionMode) { this.pagePermissionMode = pagePermissionMode; }
     public String getTabletFeatureUseYn() { return tabletFeatureUseYn; }
     public void setTabletFeatureUseYn(String tabletFeatureUseYn) { this.tabletFeatureUseYn = tabletFeatureUseYn; }
+    public String getMerchantMovedYn() { return merchantMovedYn; }
+    public void setMerchantMovedYn(String merchantMovedYn) { this.merchantMovedYn = merchantMovedYn; }
+    public String getMerchantRestoredYn() { return merchantRestoredYn; }
+    public void setMerchantRestoredYn(String merchantRestoredYn) { this.merchantRestoredYn = merchantRestoredYn; }
     public String getDomainSettingName() { return domainSettingName; }
     public void setDomainSettingName(String domainSettingName) { this.domainSettingName = domainSettingName; }
     public String getDomainPageTitle() { return domainPageTitle; }
