@@ -255,7 +255,7 @@ public class CompService {
         }
     }
 
-    /** 기준 화폐 검증: 본사·총판 최대 4종(comma구분), 가맹점 1종 */
+    /** 기준 화폐 검증: 본사·총판 최대 6종(comma구분), 가맹점 1종 */
     private static void validateBaseCurrency(String compDiv, String baseCurrency) {
         if (baseCurrency == null || baseCurrency.trim().isEmpty()) return;
         String val = baseCurrency.trim();
@@ -266,10 +266,10 @@ public class CompService {
             }
         }
         if ("REGIONAL".equalsIgnoreCase(compDiv)) {
-            if (uniq.size() > 4) throw new IllegalArgumentException("본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.");
+            if (uniq.size() > 6) throw new IllegalArgumentException("본사는 기준 화폐를 최대 6가지까지 지정할 수 있습니다.");
         } else if ("MASTER_DIST".equalsIgnoreCase(compDiv)) {
             if (uniq.isEmpty()) throw new IllegalArgumentException("총판은 상위 본사가 설정한 기준 화폐 중 1가지 이상을 선택하세요.");
-            if (uniq.size() > 4) throw new IllegalArgumentException("총판은 기준 화폐를 최대 4가지까지 선택할 수 있습니다.");
+            if (uniq.size() > 6) throw new IllegalArgumentException("총판은 기준 화폐를 최대 6가지까지 선택할 수 있습니다.");
         } else if ("MERCHANT".equalsIgnoreCase(compDiv) && (val.contains(",") || uniq.size() > 1)) {
             throw new IllegalArgumentException("가맹점은 기준 화폐를 1가지만 지정할 수 있습니다.");
         }

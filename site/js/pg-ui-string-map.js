@@ -4878,11 +4878,13 @@ M['검수관리']={EN:'Inspection management',JP:'検収管理',CH:'检收管理
   M['결제대행사 설정의 카드브랜드·간편결제·QR(PayPay·QBANG)·크립토사용에 따라 /checkout · /checkout-qr · /checkout-crypto · /checkout-all 이 달라집니다.']={EN:'/checkout, /checkout-qr, /checkout-crypto, and /checkout-all change with card brand, wallet, QR (PayPay·QBANG), and crypto use in payment agency settings.',JP:'決済代行設定のカードブランド・ウォレット・QR(PayPay・QBANG)・クリプト利用に応じて /checkout · /checkout-qr · /checkout-crypto · /checkout-all が変わります。',CH:'根据支付机构设置中的卡品牌、钱包、QR（PayPay·QBANG）和加密启用情况，/checkout、/checkout-qr、/checkout-crypto、/checkout-all 会变化。',TH:'/checkout · /checkout-qr · /checkout-crypto · /checkout-all เปลี่ยนตามแบรนด์บัตร วอลเล็ต QR (PayPay·QBANG) และการใช้คริปโตในการตั้งค่าหน่วยงานชำระเงิน'};
 
   M['기준 화폐4']={EN:'Base currency 4',JP:'基準通貨4',CH:'基准货币4',TH:'สกุลเงินหลัก 4'};
+  M['기준 화폐5']={EN:'Base currency 5',JP:'基準通貨5',CH:'基准货币5',TH:'สกุลเงินหลัก 5'};
+  M['기준 화폐6']={EN:'Base currency 6',JP:'基準通貨6',CH:'基准货币6',TH:'สกุลเงินหลัก 6'};
   M['기준 국가']={EN:'Reference country',JP:'基準国',CH:'基准国家',TH:'ประเทศอ้างอิง'};
   M['(본사 시간 선택 국가와 동일)']={EN:'(Same as head office time country)',JP:'(本社の時間選択国と同じ)',CH:'(与总部所选时间国家相同)',TH:'(เหมือนประเทศเวลาที่สำนักงานใหญ่เลือก)'};
   M['상위 본사가 지정한 기준 화폐 중에서 필요한 통화를 선택합니다.']={EN:'Select the currencies you need from those set by the parent head office.',JP:'上位本社が指定した基準通貨から必要な通貨を選択します。',CH:'从上级总部指定的基准货币中选择所需货币。',TH:'เลือกสกุลเงินที่ต้องการจากสกุลเงินหลักที่สำนักงานใหญ่ต้นสังกัดกำหนด'};
-  M['본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.']={EN:'A head office can set up to 4 base currencies.',JP:'本社は基準通貨を最大4つまで指定できます。',CH:'总部最多可指定 4 种基准货币。',TH:'สำนักงานใหญ่กำหนดสกุลเงินหลักได้สูงสุด 4 สกุล'};
-  M['총판은 기준 화폐를 최대 4가지까지 선택할 수 있습니다.']={EN:'A distributor can select up to 4 base currencies.',JP:'総販は基準通貨を最大4つまで選択できます。',CH:'总经销最多可选择 4 种基准货币。',TH:'ตัวแทนหลักเลือกสกุลเงินหลักได้สูงสุด 4 สกุล'};
+  M['본사는 기준 화폐를 최대 6가지까지 지정할 수 있습니다.']={EN:'A head office can set up to 6 base currencies.',JP:'本社は基準通貨を最大6つまで指定できます。',CH:'总部最多可指定 6 种基准货币。',TH:'สำนักงานใหญ่กำหนดสกุลเงินหลักได้สูงสุด 6 สกุล'};
+  M['총판은 기준 화폐를 최대 6가지까지 선택할 수 있습니다.']={EN:'A distributor can select up to 6 base currencies.',JP:'総販は基準通貨を最大6つまで選択できます。',CH:'总经销最多可选择 6 种基准货币。',TH:'ตัวแทนหลักเลือกสกุลเงินหลักได้สูงสุด 6 สกุล'};
   M['총판은 상위 본사가 설정한 기준 화폐 중 1가지 이상을 선택하세요.']={EN:'Select at least one base currency from those set by the parent head office.',JP:'上位本社が設定した基準通貨から1つ以上選択してください。',CH:'请从上级总部设置的基准货币中至少选择一种。',TH:'เลือกสกุลเงินหลักอย่างน้อย 1 สกุลจากที่สำนักงานใหญ่ต้นสังกัดกำหนด'};
 
   M['월 약정 패널티']={EN:'Monthly commitment penalty',JP:'月間約定ペナルティ',CH:'月度约定罚金',TH:'ค่าปรับข้อตกลงรายเดือน'};

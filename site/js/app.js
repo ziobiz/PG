@@ -25699,24 +25699,28 @@
         if (fd.compDiv === 'REGIONAL') {
           var bc = pgHqBaseCurrencies(fd);
           if (bc.length === 0) { alert(pgAdminUiT('본사는 기준 화폐를 1가지 이상 선택하세요.')); return; }
-          if (bc.length > 4) { alert(pgAdminUiT('본사는 기준 화폐를 최대 4가지까지 지정할 수 있습니다.')); return; }
+          if (bc.length > 6) { alert(pgAdminUiT('본사는 기준 화폐를 최대 6가지까지 지정할 수 있습니다.')); return; }
           fd.baseCurrency = bc.join(',');
           delete fd.baseCurrency1;
           delete fd.baseCurrency2;
           delete fd.baseCurrency3;
           delete fd.baseCurrency4;
+          delete fd.baseCurrency5;
+          delete fd.baseCurrency6;
         } else if (fd.compDiv === 'MERCHANT') {
           var merchantCurEl = form.querySelector('select[name="baseCurrency"]');
           if (merchantCurEl) fd.baseCurrency = String(merchantCurEl.value || '').trim();
         } else if (fd.compDiv === 'MASTER_DIST') {
           var masterCur = pgCollectDistributorCurrencies(form);
           if (!masterCur) { alert(pgAdminUiT('총판은 상위 본사가 설정한 기준 화폐 중 1가지 이상을 선택하세요.')); return; }
-          if (masterCur.split(',').length > 4) { alert(pgAdminUiT('총판은 기준 화폐를 최대 4가지까지 선택할 수 있습니다.')); return; }
+          if (masterCur.split(',').length > 6) { alert(pgAdminUiT('총판은 기준 화폐를 최대 6가지까지 선택할 수 있습니다.')); return; }
           fd.baseCurrency = masterCur;
           delete fd.baseCurrency1;
           delete fd.baseCurrency2;
           delete fd.baseCurrency3;
           delete fd.baseCurrency4;
+          delete fd.baseCurrency5;
+          delete fd.baseCurrency6;
         }
         if (fd.compDiv === 'HEADQUARTERS' || fd.compDiv === 'REGIONAL' || fd.compDiv === 'MASTER_DIST') {
           var cardLimitTbody = form.querySelector('#regionalCardLimitTbody');
@@ -26587,7 +26591,7 @@
         var cur = form.querySelector('[name="baseCurrency"]');
         if (cur && String(cur.value || '').trim()) return String(cur.value || '').trim();
         var parts = [];
-        ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4'].forEach(function (n) {
+        ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4', 'baseCurrency5', 'baseCurrency6'].forEach(function (n) {
           var el = form.querySelector('[name="' + n + '"]');
           var v = el ? String(el.value || '').trim() : '';
           if (v && parts.indexOf(v) < 0) parts.push(v);
@@ -26610,7 +26614,7 @@
         b.checked = parts.indexOf(String(b.value || '').toUpperCase()) >= 0;
       });
       if (!boxes.length) {
-        ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4'].forEach(function (n, i) {
+        ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4', 'baseCurrency5', 'baseCurrency6'].forEach(function (n, i) {
           var el = form.querySelector('[name="' + n + '"]');
           if (el) el.value = parts[i] || '';
         });
@@ -26659,7 +26663,7 @@
       }).catch(function () {});
     }
     function pgHqBaseCurrencies(fd) {
-      var bc = [fd.baseCurrency1, fd.baseCurrency2, fd.baseCurrency3, fd.baseCurrency4].filter(function (v) { return v && String(v).trim(); });
+      var bc = [fd.baseCurrency1, fd.baseCurrency2, fd.baseCurrency3, fd.baseCurrency4, fd.baseCurrency5, fd.baseCurrency6].filter(function (v) { return v && String(v).trim(); });
       var seen = {};
       return bc.filter(function (v) {
         var k = String(v).trim().toUpperCase();
@@ -27558,7 +27562,7 @@
         initIntlPhoneFields(form);
         if (data.compDiv === 'REGIONAL' && data.baseCurrency) {
           var parts = String(data.baseCurrency).split(/,\s*/);
-          ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4'].forEach(function (n, i) {
+          ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4', 'baseCurrency5', 'baseCurrency6'].forEach(function (n, i) {
             var el = form.querySelector('[name="' + n + '"]');
             if (el) el.value = parts[i] || '';
           });
@@ -28914,6 +28918,8 @@
             delete fd.baseCurrency2;
             delete fd.baseCurrency3;
             delete fd.baseCurrency4;
+            delete fd.baseCurrency5;
+            delete fd.baseCurrency6;
           }
           if (String(compDivVal || '').toUpperCase() === 'MERCHANT') {
             var cabSav = fd.chatbotAdminUsername ? String(fd.chatbotAdminUsername).trim() : '';
@@ -29510,7 +29516,7 @@
         }
         if (data.compDiv === 'REGIONAL' && data.baseCurrency) {
           var parts = String(data.baseCurrency).split(/,\s*/);
-          ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4'].forEach(function (n, i) {
+          ['baseCurrency1', 'baseCurrency2', 'baseCurrency3', 'baseCurrency4', 'baseCurrency5', 'baseCurrency6'].forEach(function (n, i) {
             var el = form.querySelector('[name="' + n + '"]');
             if (el) el.value = parts[i] || '';
           });
@@ -29985,6 +29991,8 @@
             delete fd.baseCurrency2;
             delete fd.baseCurrency3;
             delete fd.baseCurrency4;
+            delete fd.baseCurrency5;
+            delete fd.baseCurrency6;
           }
           if (compDivVal === 'MERCHANT') {
             var merchantCurDet = form.querySelector('select[name="baseCurrency"]');

@@ -6,13 +6,30 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '9.09';
+  var CURRENT_LIVE = '9.10';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.10', kind: 'minor', date: '2026-12-12',
+      items: {
+        KO: ['본사는 기준 화폐를 최대 6가지까지 지정할 수 있습니다', '총판은 상위 본사가 지정한 기준 화폐 중에서 최대 6개까지 선택할 수 있습니다', '가맹점은 상위 조직의 기준 화폐 중 1가지를 선택합니다'],
+        EN: ['A head office can set up to 6 base currencies', 'A distributor can select up to 6 currencies from those set by the parent head office', 'A merchant selects one base currency from the parent organization'],
+        JP: ['本社は基準通貨を最大6つまで指定できます', '総販は上位本社が指定した基準通貨から最大6つまで選択できます', '加盟店は上位組織の基準通貨から1つを選択します'],
+        CH: ['总部最多可指定 6 种基准货币', '总经销可从上级总部指定的基准货币中最多选择 6 种', '商户从上级组织的基准货币中选择一种'],
+        TH: ['สำนักงานใหญ่กำหนดสกุลเงินหลักได้สูงสุด 6 สกุล', 'ตัวแทนหลักเลือกสกุลเงินได้สูงสุด 6 สกุลจากที่สำนักงานใหญ่ต้นสังกัดกำหนด', 'ร้านค้าเลือกสกุลเงินหลักหนึ่งสกุลจากองค์กรต้นสังกัด']
+      },
+      howTo: {
+        KO: [{ title: '확인 위치', steps: ['업체관리 → 업체등록에서 본사 기준 화폐 1부터 6까지 지정합니다', '업체관리 → 업체관리에서 본사 기준 화폐와 총판 기준 화폐를 확인하고 저장합니다'] }],
+        EN: [{ title: 'Where to check', steps: ['Under Company management → Register company, set head office base currencies 1 through 6', 'Under Company management → Company management, review and save head office and distributor base currencies'] }],
+        JP: [{ title: '確認場所', steps: ['事業者管理 → 事業者登録で本社の基準通貨1から6まで指定します', '事業者管理 → 事業者管理で本社と総販の基準通貨を確認して保存します'] }],
+        CH: [{ title: '查看位置', steps: ['在商户管理 → 商户登记中指定总部基准货币 1 至 6', '在商户管理 → 商户管理中确认并保存总部和总经销基准货币'] }],
+        TH: [{ title: 'ตำแหน่งที่ตรวจสอบ', steps: ['ที่จัดการร้านค้า → ลงทะเบียนร้านค้า กำหนดสกุลเงินหลักของสำนักงานใหญ่ 1 ถึง 6', 'ที่จัดการร้านค้า → จัดการร้านค้า ตรวจสอบและบันทึกสกุลเงินหลักของสำนักงานใหญ่และตัวแทนหลัก'] }]
+      }
+    },
     {
       version: '9.09', kind: 'minor', date: '2026-12-12',
       items: {

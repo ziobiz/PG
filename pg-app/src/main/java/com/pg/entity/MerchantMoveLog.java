@@ -59,7 +59,7 @@ public class MerchantMoveLog {
     @Column(name = "to_master_dist_name", length = 200)
     private String toMasterDistName;
 
-    @Column(name = "base_currency", length = 40)
+    @Column(name = "base_currency", length = 48)
     private String baseCurrency;
 
     @Column(name = "moved_by", length = 100)

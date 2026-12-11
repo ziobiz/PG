@@ -833,8 +833,8 @@ public class MerchantProfile {
     @Column(name = "split_pay_lang_menu_use_yn", nullable = false, length = 1)
     private String splitPayLangMenuUseYn = "Y";
 
-    /** 기준 화폐. 본사: 최대 4종 comma구분. 총판: 본사 통화 중 최대 4종. 가맹점: 1종 */
-    @Column(name = "base_currency", length = 30)
+    /** 기준 화폐. 본사: 최대 6종 comma구분. 총판: 본사 통화 중 최대 6종. 가맹점: 1종 */
+    @Column(name = "base_currency", length = 48)
     private String baseCurrency;
 
     /** 터미널[단말] 개수 */
