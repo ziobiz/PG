@@ -14,4 +14,8 @@ public interface ChargebackFeePolicyRepository extends JpaRepository<ChargebackF
 
     @Query("SELECT DISTINCT p FROM ChargebackFeePolicy p LEFT JOIN FETCH p.tiers WHERE p.id = :id")
     Optional<ChargebackFeePolicy> findByIdWithTiers(@Param("id") Long id);
+
+    /** ON export용 — 구간(tiers)까지 일괄 로드 */
+    @Query("SELECT DISTINCT p FROM ChargebackFeePolicy p LEFT JOIN FETCH p.tiers ORDER BY p.name ASC")
+    List<ChargebackFeePolicy> findAllWithTiersOrderByNameAsc();
 }

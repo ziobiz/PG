@@ -127,4 +127,24 @@ public class ApiOpsExportController {
         }
         return ResponseEntity.ok(envelope(opsExportService.listFeeSchedules(psp, asOf)));
     }
+
+    /** 가맹점별 적용 수수료(선택 본사정책명·차지백·전체 요율) */
+    @GetMapping("/merchant-fees")
+    public ResponseEntity<Map<String, Object>> merchantFees(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listMerchantFees()));
+    }
+
+    /** 본사 가맹점수수료 정책 템플릿(DEFAULT / HQPOL) */
+    @GetMapping("/hq-fee-policies")
+    public ResponseEntity<Map<String, Object>> hqFeePolicies(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listHqFeePolicies()));
+    }
 }

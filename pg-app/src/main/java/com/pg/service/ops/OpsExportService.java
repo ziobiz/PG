@@ -1,6 +1,10 @@
 package com.pg.service.ops;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pg.entity.AppUser;
+import com.pg.entity.ChargebackFeePolicy;
+import com.pg.entity.ChargebackFeeTier;
 import com.pg.entity.CommissionPolicy;
 import com.pg.entity.MerchantProfile;
 import com.pg.entity.OrgLevel;
@@ -8,6 +12,7 @@ import com.pg.entity.OrgUnit;
 import com.pg.entity.PgAgency;
 import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.integration.pg.PgVendor;
+import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
 import com.pg.repository.MerchantProfileRepository;
 import com.pg.repository.OrgUnitRepository;
@@ -27,6 +32,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -50,7 +56,9 @@ public class OpsExportService {
     private final UserRepository userRepository;
     private final PgAgencyCostPolicyRepository costPolicyRepository;
     private final CommissionPolicyRepository commissionPolicyRepository;
+    private final ChargebackFeePolicyRepository chargebackFeePolicyRepository;
     private final EntityManager entityManager;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OpsExportService(PgAgencyRepository pgAgencyRepository,
                             OrgUnitRepository orgUnitRepository,
@@ -58,6 +66,7 @@ public class OpsExportService {
                             UserRepository userRepository,
                             PgAgencyCostPolicyRepository costPolicyRepository,
                             CommissionPolicyRepository commissionPolicyRepository,
+                            ChargebackFeePolicyRepository chargebackFeePolicyRepository,
                             EntityManager entityManager) {
         this.pgAgencyRepository = pgAgencyRepository;
         this.orgUnitRepository = orgUnitRepository;
@@ -65,6 +74,7 @@ public class OpsExportService {
         this.userRepository = userRepository;
         this.costPolicyRepository = costPolicyRepository;
         this.commissionPolicyRepository = commissionPolicyRepository;
+        this.chargebackFeePolicyRepository = chargebackFeePolicyRepository;
         this.entityManager = entityManager;
     }
 
@@ -253,6 +263,8 @@ public class OpsExportService {
         String pspWant = pspFilter != null ? PgVendor.normalizePgCdKey(pspFilter) : "";
         List<Map<String, Object>> items = new ArrayList<>();
 
+        Map<Long, ChargebackFeePolicy> chargebackById = loadChargebackPoliciesWithTiers();
+
         for (PgAgencyCostPolicy p : costPolicyRepository.findAll()) {
             String family = vendorFamily(p.getPgCd());
             if (!pspWant.isBlank()
@@ -260,31 +272,35 @@ public class OpsExportService {
                     && !PgVendor.normalizePgCdKey(p.getPgCd()).startsWith(pspWant)) {
                 continue;
             }
-            items.add(mapPspCostSchedule(p, family));
+            Map<String, Object> cost = mapPspCostSchedule(p, family);
+            putChargebackFields(cost, p.getChargebackPolicyId(), chargebackById);
+            items.add(cost);
         }
 
         // sell 정책은 PSP 필터와 무관(조직/본사 스코프). psp 지정 시에도 함께 내려 ON 매핑에 사용.
         for (CommissionPolicy c : commissionPolicyRepository.findAll()) {
-            items.add(mapSellSchedule(c));
+            Map<String, Object> sell = mapSellSchedule(c);
+            putChargebackFields(sell, c.getChargebackPolicyId(), chargebackById);
+            items.add(sell);
         }
         return items;
     }
 
+    /** 결제대행사(연동배포) 근원원가 — ON 원가수수료 표·정산 계산 기준 */
     private Map<String, Object> mapPspCostSchedule(PgAgencyCostPolicy p, String family) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("kind", "psp_cost");
         row.put("pspCode", family);
         row.put("scheduleCode", nz(p.getPgCd()));
         row.put("name", firstNonBlank(p.getCostNm(), p.getVendorNm(), p.getPgCd()));
+        row.put("costNm", nz(p.getCostNm()));
         row.put("vendorNm", nz(p.getVendorNm()));
         row.put("pgCd", nz(p.getPgCd()));
-        // 하위 호환 thin 필드
         row.put("payRatePct", toDouble(p.getPayRate()));
         row.put("perTxFee", toDouble(p.getPerTxFee()));
         row.put("failFee", toDouble(p.getFailFee()));
         row.put("refundFee", toDouble(p.getRefundRate()));
         row.put("chargebackFee", toDouble(p.getChargebackFeePerTx()));
-        // 풀 스냅샷
         row.put("vatRatePct", toDouble(p.getVatRatePct()));
         row.put("rollingPct", toDouble(p.getRollingPct()));
         row.put("rollingDays", p.getRollingDays() != null ? p.getRollingDays() : 0);
@@ -298,24 +314,259 @@ public class OpsExportService {
         row.put("usdtTransferFeeUsd", toDouble(p.getUsdtTransferFeeUsd()));
         row.put("feeUsdtPct", toDouble(p.getFeeUsdt()));
         row.put("feeFxPct", toDouble(p.getFeeFx()));
+        row.put("usageFee", toDouble(p.getUsageRate()));
+        row.put("fee3ds", toDouble(p.getFee3dsRate()));
         row.put("currencyCode", firstNonBlank(p.getCurrencyCode(), "KRW"));
         row.put("settleBasis", nz(p.getSettleBasis()));
         row.put("settleScheduleType", nz(p.getSettleScheduleType()));
         row.put("settleLagN", p.getSettleLagN() != null ? p.getSettleLagN() : 0);
         row.put("cardFeeMode", nz(p.getCardFeeMode()));
-        row.put("active", true);
+        row.put("feeCardVisa", toDouble(p.getFeeCardVisa()));
+        row.put("feeCardMaster", toDouble(p.getFeeCardMaster()));
+        row.put("feeCardJcb", toDouble(p.getFeeCardJcb()));
+        row.put("feeCardAmex", toDouble(p.getFeeCardAmex()));
+        row.put("feeCardUnion", toDouble(p.getFeeCardUnion()));
+        row.put("feeCardDiners", toDouble(p.getFeeCardDiners()));
+        row.put("extraFee1Name", nz(p.getExtraFee1Name()));
+        row.put("extraFee1Mode", nz(p.getExtraFee1Mode()));
+        row.put("extraFee1Value", toDouble(p.getExtraFee1Value()));
+        row.put("extraFee2Name", nz(p.getExtraFee2Name()));
+        row.put("extraFee2Mode", nz(p.getExtraFee2Mode()));
+        row.put("extraFee2Value", toDouble(p.getExtraFee2Value()));
+        row.put("extraFee3Name", nz(p.getExtraFee3Name()));
+        row.put("extraFee3Mode", nz(p.getExtraFee3Mode()));
+        row.put("extraFee3Value", toDouble(p.getExtraFee3Value()));
+        row.put("extraFee4Name", nz(p.getExtraFee4Name()));
+        row.put("extraFee4Mode", nz(p.getExtraFee4Mode()));
+        row.put("extraFee4Value", toDouble(p.getExtraFee4Value()));
+        row.put("updatedAt", p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : "");
+        row.put("active", p.getUseYn() == null || "Y".equalsIgnoreCase(p.getUseYn().trim()));
         return row;
     }
 
     private Map<String, Object> mapSellSchedule(CommissionPolicy c) {
-        Map<String, Object> row = new LinkedHashMap<>();
+        Map<String, Object> row = mapCommissionFees(c);
         row.put("kind", "sell");
         row.put("scope", nz(c.getScope()));
         row.put("scheduleCode", nz(c.getScope()));
+        row.put("scopeKind", classifyCommissionScope(c.getScope()));
         row.put("policyName", firstNonBlank(c.getPolicyName(), c.getScope()));
         row.put("name", firstNonBlank(c.getPolicyName(), c.getScope()));
         row.put("feeChannel", firstNonBlank(c.getFeeChannel(), "FIAT"));
         row.put("deployYn", nz(c.getDeployYn()));
+        row.put("active", true);
+        return row;
+    }
+
+    /**
+     * 가맹점별 적용 수수료 스냅샷.
+     * ICOPAY 가맹 등록 시 선택한 본사정책명·차지백정책 + 실제 적용 수수료 전 항목.
+     */
+    public List<Map<String, Object>> listMerchantFees() {
+        Map<Long, ChargebackFeePolicy> chargebackById = loadChargebackPoliciesWithTiers();
+
+        Map<String, CommissionPolicy> byScope = new HashMap<>();
+        for (CommissionPolicy c : commissionPolicyRepository.findAll()) {
+            String key = scopeChannelKey(c.getScope(), c.getFeeChannel());
+            byScope.put(key, c);
+            // scope 단독 lookup (FIAT 우선 유지)
+            String sc = nz(c.getScope());
+            if (!sc.isBlank()) {
+                CommissionPolicy prev = byScope.get(sc);
+                if (prev == null || "FIAT".equalsIgnoreCase(firstNonBlank(c.getFeeChannel(), "FIAT"))) {
+                    byScope.put(sc, c);
+                }
+            }
+        }
+
+        List<OrgUnit> merchants = orgUnitRepository.findAll().stream()
+                .filter(o -> o.getOrgLevel() == OrgLevel.MERCHANT)
+                .toList();
+        List<Long> merchantIds = merchants.stream()
+                .map(OrgUnit::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<Long, MerchantProfile> profileByOrgId = merchantIds.isEmpty()
+                ? Map.of()
+                : merchantProfileRepository.findByOrgUnitIdIn(merchantIds).stream()
+                .filter(mp -> mp.getOrgUnitId() != null)
+                .collect(Collectors.toMap(MerchantProfile::getOrgUnitId, mp -> mp, (a, b) -> a));
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (OrgUnit ou : merchants) {
+            String code = nz(ou.getCode());
+            if (code.isBlank()) {
+                continue;
+            }
+            MerchantProfile mp = ou.getId() != null ? profileByOrgId.get(ou.getId()) : null;
+            Map<String, Object> rs = parseRegionalSettings(mp != null ? mp.getRegionalSettings() : null);
+            String followHq = str(rs.getOrDefault("commissionFollowHq", "Y"));
+            boolean follow = !"N".equalsIgnoreCase(followHq);
+            String hqScope = str(rs.getOrDefault("hqPolicyScope", ""));
+            if (hqScope.isBlank()) {
+                hqScope = "DEFAULT";
+            }
+
+            CommissionPolicy applied = byScope.get(code);
+            if (applied == null && follow) {
+                applied = byScope.get(hqScope);
+                if (applied == null) {
+                    applied = byScope.get("DEFAULT");
+                }
+            }
+
+            CommissionPolicy hqTemplate = byScope.get(hqScope);
+            if (hqTemplate == null) {
+                hqTemplate = byScope.get("DEFAULT");
+            }
+            String selectedPolicyName;
+            String selectedPolicyScope;
+            if (follow) {
+                selectedPolicyScope = hqScope;
+                selectedPolicyName = hqTemplate != null
+                        ? firstNonBlank(hqTemplate.getPolicyName(), hqTemplate.getScope(), hqScope)
+                        : hqScope;
+            } else {
+                selectedPolicyScope = code;
+                selectedPolicyName = "직접입력";
+            }
+
+            Long cbId = applied != null ? applied.getChargebackPolicyId() : null;
+            if (cbId == null && hqTemplate != null) {
+                cbId = hqTemplate.getChargebackPolicyId();
+            }
+
+            boolean merchantActive = ou.getStatus() == null
+                    || ou.getStatus().isBlank()
+                    || "ACTIVE".equalsIgnoreCase(ou.getStatus().trim());
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("kind", "merchant_fee");
+            row.put("merchantCode", code);
+            row.put("merchantName", nz(ou.getName()));
+            row.put("active", merchantActive);
+            row.put("status", nz(ou.getStatus()));
+            row.put("currencyCode", firstNonBlank(
+                    mp != null ? firstCurrencyToken(mp.getBaseCurrency()) : "",
+                    applied != null ? applied.getCurrencyCode() : "",
+                    "KRW"));
+            row.put("followHq", follow ? "Y" : "N");
+            row.put("feeMode", follow ? "HQ_POLICY" : "CUSTOM");
+            row.put("selectedPolicyScope", selectedPolicyScope);
+            row.put("selectedPolicyName", selectedPolicyName);
+            row.put("feeChannel", applied != null ? firstNonBlank(applied.getFeeChannel(), "FIAT") : "FIAT");
+            row.put("hasAppliedPolicy", applied != null);
+            if (applied != null) {
+                row.putAll(mapCommissionFees(applied));
+            } else {
+                row.put("payRatePct", 0d);
+                row.put("perTxFee", 0d);
+                row.put("chargebackFee", 0d);
+            }
+            putChargebackFields(row, cbId, chargebackById);
+            items.add(row);
+        }
+        items.sort((a, b) -> {
+            boolean aa = Boolean.TRUE.equals(a.get("active"));
+            boolean ba = Boolean.TRUE.equals(b.get("active"));
+            if (aa != ba) {
+                return aa ? -1 : 1;
+            }
+            return String.valueOf(a.get("merchantCode"))
+                    .compareToIgnoreCase(String.valueOf(b.get("merchantCode")));
+        });
+        return items;
+    }
+
+    /** 본사 가맹점수수료 정책 템플릿(DEFAULT / HQPOL:*) 목록 */
+    public List<Map<String, Object>> listHqFeePolicies() {
+        Map<Long, ChargebackFeePolicy> chargebackById = loadChargebackPoliciesWithTiers();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (CommissionPolicy c : commissionPolicyRepository.findAll()) {
+            String kind = classifyCommissionScope(c.getScope());
+            if (!"default".equals(kind) && !"hq_template".equals(kind)) {
+                continue;
+            }
+            Map<String, Object> row = mapSellSchedule(c);
+            putChargebackFields(row, c.getChargebackPolicyId(), chargebackById);
+            items.add(row);
+        }
+        items.sort((a, b) -> String.valueOf(a.get("scope")).compareToIgnoreCase(String.valueOf(b.get("scope"))));
+        return items;
+    }
+
+    private Map<Long, ChargebackFeePolicy> loadChargebackPoliciesWithTiers() {
+        return chargebackFeePolicyRepository.findAllWithTiersOrderByNameAsc().stream()
+                .filter(p -> p.getId() != null)
+                .collect(Collectors.toMap(ChargebackFeePolicy::getId, p -> p, (a, b) -> a, LinkedHashMap::new));
+    }
+
+    private void putChargebackFields(Map<String, Object> row, Long cbId, Map<Long, ChargebackFeePolicy> byId) {
+        row.put("chargebackPolicyId", cbId);
+        if (cbId == null || byId == null || !byId.containsKey(cbId)) {
+            row.put("chargebackPolicyName", "");
+            row.put("chargebackCurrency", "");
+            row.put("chargebackTiers", List.of());
+            row.put("chargebackTiersText", "");
+            return;
+        }
+        ChargebackFeePolicy pol = byId.get(cbId);
+        row.put("chargebackPolicyName", nz(pol.getName()));
+        row.put("chargebackCurrency", firstNonBlank(pol.getCurrencyCode(), "KRW"));
+        List<Map<String, Object>> tiers = mapChargebackTiers(pol);
+        row.put("chargebackTiers", tiers);
+        row.put("chargebackTiersText", formatChargebackTiersText(tiers));
+    }
+
+    private static List<Map<String, Object>> mapChargebackTiers(ChargebackFeePolicy pol) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (pol == null || pol.getTiers() == null) {
+            return out;
+        }
+        List<ChargebackFeeTier> sorted = pol.getTiers().stream()
+                .sorted(Comparator.comparingInt(ChargebackFeeTier::getSortOrder).thenComparingInt(ChargebackFeeTier::getCountMin))
+                .toList();
+        for (ChargebackFeeTier t : sorted) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            int min = t.getCountMin();
+            Integer max = t.getCountMax();
+            // 헤더 표기: 0:5 / 30:~
+            String rangeKey = max == null ? min + ":~" : min + ":" + max;
+            m.put("countMin", min);
+            m.put("countMax", max);
+            m.put("rangeKey", rangeKey);
+            m.put("feePerCase", toDouble(t.getFeePerCase()));
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static String formatChargebackTiersText(List<Map<String, Object>> tiers) {
+        if (tiers == null || tiers.isEmpty()) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        for (Map<String, Object> t : tiers) {
+            String key = str(t.get("rangeKey"));
+            if (key.isBlank()) {
+                int min = (int) toLong(t.get("countMin"));
+                Object maxObj = t.get("countMax");
+                key = maxObj == null ? min + ":~" : min + ":" + maxObj;
+            }
+            parts.add(key + "=" + stripTrailingZero(toDouble(t.get("feePerCase"))));
+        }
+        return String.join(" | ", parts);
+    }
+
+    private static String stripTrailingZero(double v) {
+        if (Math.rint(v) == v) {
+            return String.valueOf((long) v);
+        }
+        return BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
+    }
+
+    private Map<String, Object> mapCommissionFees(CommissionPolicy c) {
+        Map<String, Object> row = new LinkedHashMap<>();
         row.put("payRatePct", toDouble(c.getPayRate()));
         row.put("perTxFee", toDouble(c.getPerTxFee()));
         row.put("failFee", toDouble(c.getFailFee()));
@@ -332,10 +583,56 @@ public class OpsExportService {
         row.put("feeFxPct", toDouble(c.getFeeFx()));
         row.put("rollingPct", toDouble(c.getRollingPct()));
         row.put("rollingDays", c.getRollingDays() != null ? c.getRollingDays() : 0);
+        row.put("usageFee", toDouble(c.getUsageRate()));
+        row.put("fee3ds", toDouble(c.getFee3dsRate()));
         row.put("chargebackFee", toDouble(c.getChargebackFeePerTx()));
+        row.put("chargebackPolicyId", c.getChargebackPolicyId());
+        row.put("splitPayFeePct", toDouble(c.getSplitPayFeePct()));
+        row.put("splitPayFixedFee", toDouble(c.getSplitPayFixedFeePerInst()));
+        row.put("acquisitionOpsFeePct", toDouble(c.getAcquisitionOpsFeePct()));
+        row.put("escrowOpsFeePct", toDouble(c.getEscrowOpsFeePct()));
+        row.put("authFeePerTx", toDouble(c.getAuthFeePerTx()));
         row.put("currencyCode", firstNonBlank(c.getCurrencyCode(), "KRW"));
-        row.put("active", true);
+        row.put("extraFee1Name", nz(c.getExtraFee1Name()));
+        row.put("extraFee1Mode", nz(c.getExtraFee1Mode()));
+        row.put("extraFee1Value", toDouble(c.getExtraFee1Value()));
+        row.put("extraFee2Name", nz(c.getExtraFee2Name()));
+        row.put("extraFee2Mode", nz(c.getExtraFee2Mode()));
+        row.put("extraFee2Value", toDouble(c.getExtraFee2Value()));
+        row.put("extraFee3Name", nz(c.getExtraFee3Name()));
+        row.put("extraFee3Mode", nz(c.getExtraFee3Mode()));
+        row.put("extraFee3Value", toDouble(c.getExtraFee3Value()));
+        row.put("extraFee4Name", nz(c.getExtraFee4Name()));
+        row.put("extraFee4Mode", nz(c.getExtraFee4Mode()));
+        row.put("extraFee4Value", toDouble(c.getExtraFee4Value()));
         return row;
+    }
+
+    private static String classifyCommissionScope(String scope) {
+        String s = nz(scope).toUpperCase(Locale.ROOT);
+        if (s.isBlank() || "DEFAULT".equals(s) || "DEFAULT_CRYPTO".equals(s)) {
+            return "default";
+        }
+        if (s.startsWith("HQPOL:")) {
+            return "hq_template";
+        }
+        return "merchant";
+    }
+
+    private static String scopeChannelKey(String scope, String channel) {
+        String ch = channel != null && !channel.isBlank() ? channel.trim().toUpperCase(Locale.ROOT) : "FIAT";
+        return nz(scope) + "|" + ch;
+    }
+
+    private Map<String, Object> parseRegionalSettings(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return new HashMap<>();
+        }
+        try {
+            return objectMapper.readValue(raw, new TypeReference<Map<String, Object>>() {});
+        } catch (Exception e) {
+            return new HashMap<>();
+        }
     }
 
     private Map<Long, String> loadOrgCurrencies(List<OrgUnit> orgs) {
