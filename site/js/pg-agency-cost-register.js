@@ -122,10 +122,96 @@
     var selectedId = null;
     var vis = loadVisible();
 
-    function flash(variant, msg) {
+    function flash(variant, msg, ms) {
       if (global.PG_UI && global.PG_UI.showBanner) {
-        global.PG_UI.showBanner(pane, 'hqPgAgencyCostFlash', variant, msg, 6500);
+        global.PG_UI.showBanner(pane, 'hqPgAgencyCostFlash', variant, msg, ms != null ? ms : 6500);
       }
+      var box = pane.querySelector('#hqPgAgencyCostFlash');
+      if (box) {
+        try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (eScroll) {}
+      }
+    }
+
+    function notifyDeleteBlocked(linkedCnt, rowId) {
+      var n = linkedCnt != null ? Number(linkedCnt) : 0;
+      var msg = t('연결된 결제대행사 설정이 있어 삭제할 수 없습니다. (미사용·비활성 포함)')
+        + (n > 0 ? (' (' + n + t('건') + ')') : '');
+      msg += '\n' + t('먼저 결제대행사 설정에서 이 근원원가 연결을 해제한 뒤 삭제하세요.');
+      clearConflictMarks();
+      if (rowId != null && String(rowId) !== '') {
+        var tr = pane.querySelector('tr.hq-pg-cost-list-row[data-id="' + String(rowId) + '"]');
+        if (tr) {
+          tr.classList.add('hq-cost-dup-row', 'table-danger');
+          try { tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (eR) {}
+        }
+      }
+      flash('warning', msg.replace(/\n/g, ' · '), 15000);
+      try { window.alert(msg); } catch (eA) {}
+    }
+
+    function clearConflictMarks() {
+      pane.querySelectorAll('.hq-cost-conflict').forEach(function (el) {
+        el.classList.remove('hq-cost-conflict', 'is-invalid', 'border-danger');
+      });
+      pane.querySelectorAll('.hq-cost-conflict-fb').forEach(function (el) { el.remove(); });
+      pane.querySelectorAll('tr.hq-cost-dup-row').forEach(function (tr) {
+        tr.classList.remove('hq-cost-dup-row', 'table-danger');
+      });
+    }
+
+    function findDuplicatePgCd(pgCdRaw, selfId) {
+      var pgCdNorm = String(pgCdRaw || '').trim().toUpperCase();
+      if (!pgCdNorm) return null;
+      var sid = selfId != null && String(selfId).trim() !== '' ? String(selfId).trim() : '';
+      var policies = (pane._hqPgCostBootstrap && pane._hqPgCostBootstrap.policies) || [];
+      return policies.find(function (p) {
+        if (!p || !p.pgCd) return false;
+        if (String(p.pgCd).trim().toUpperCase() !== pgCdNorm) return false;
+        if (sid && String(p.id) === sid) return false;
+        return true;
+      }) || null;
+    }
+
+    /** 동일 결제코드 — 저장 성공으로 보이면 안 됨. 입력·목록 표시 + 알림. */
+    function notifyDuplicatePgCd(dup, pgCdNorm) {
+      clearConflictMarks();
+      var code = pgCdNorm || (dup && dup.pgCd ? String(dup.pgCd).trim().toUpperCase() : '');
+      var owner = dup ? String(dup.costNm || dup.vendorNm || '').trim() : '';
+      var line1 = t('동일한 결제코드가 있습니다. 결제코드를 수정하세요.');
+      var line2 = code
+        ? (code + (owner ? (' → ' + owner) : '') + ' (' + t('다른 대행사명으로 쓰려면 새 결제코드를 입력하세요. 예: OMISE') + ')')
+        : '';
+      var msg = line1 + (line2 ? ('\n' + line2) : '');
+      var pgEl = pane.querySelector('#hqPgCostPgCd');
+      if (pgEl) {
+        pgEl.classList.add('is-invalid', 'hq-cost-conflict', 'border-danger');
+        var wrap = pgEl.closest('.col-6, .col-md-2, .mb-3, div') || pgEl.parentElement;
+        if (wrap && !wrap.querySelector('.hq-cost-conflict-fb')) {
+          var fb = document.createElement('div');
+          fb.className = 'invalid-feedback d-block hq-cost-conflict-fb text-danger small fw-semibold';
+          fb.setAttribute('data-pg-ui-t', '동일한 결제코드가 있습니다. 결제코드를 수정하세요.');
+          fb.textContent = line1;
+          wrap.appendChild(fb);
+        }
+        try { pgEl.focus(); pgEl.select(); } catch (eF) {}
+        try { pgEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (eS) {}
+      }
+      if (dup && dup.id != null) {
+        var tr = pane.querySelector('tr.hq-pg-cost-list-row[data-id="' + String(dup.id) + '"]');
+        if (tr) {
+          tr.classList.add('hq-cost-dup-row', 'table-danger');
+          try { tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (eR) {}
+        }
+      }
+      flash('danger', msg.replace(/\n/g, ' · '), 15000);
+      try { window.alert(msg); } catch (eA) {}
+    }
+
+    function isDuplicatePgCdError(errOrMsg) {
+      var s = '';
+      if (typeof errOrMsg === 'string') s = errOrMsg;
+      else if (errOrMsg && errOrMsg.message) s = String(errOrMsg.message);
+      return /이미 등록된 결제코드|동일한 결제코드|already registered|既に登録|已注册|ลงทะเบียนแล้ว/i.test(s);
     }
 
     function fillChargeback(opts) {
@@ -154,6 +240,7 @@
 
     function applyForm(d) {
       d = d || {};
+      clearConflictMarks();
       var map = {
         costNm: '#hqPgCostCostNm',
         vendorNm: '#hqPgCostVendorNm',
@@ -358,10 +445,18 @@
         h += '<tr class="hq-pg-cost-list-row' + (selectedId === id ? ' table-success' : '') + '" data-id="' + esc(id) + '">';
         cols.forEach(function (c) {
           if (c.key === '_act') {
+            var linkedN = r.linkedAgencyCnt != null ? Number(r.linkedAgencyCnt) : 0;
+            var delBlocked = linkedN > 0;
+            var delTitle = delBlocked
+              ? t('연결된 결제대행사 설정이 있어 삭제할 수 없습니다. (미사용·비활성 포함)')
+              : t('삭제');
             h += '<td class="text-nowrap">'
               + '<button type="button" class="btn btn-outline-primary btn-sm py-0 me-1 hq-cost-row-save" data-id="' + esc(id) + '">' + esc(t('저장')) + '</button>'
-              + '<button type="button" class="btn btn-outline-danger btn-sm py-0 hq-cost-row-del" data-id="' + esc(id) + '"'
-              + ' data-linked="' + esc(r.linkedAgencyCnt != null ? r.linkedAgencyCnt : 0) + '">' + esc(t('삭제')) + '</button>'
+              + '<button type="button" class="btn btn-outline-danger btn-sm py-0 hq-cost-row-del' + (delBlocked ? ' disabled opacity-50' : '') + '"'
+              + ' data-id="' + esc(id) + '"'
+              + ' data-linked="' + esc(linkedN) + '"'
+              + ' title="' + esc(delTitle) + '"'
+              + ' data-pg-ui-title="' + esc(delTitle) + '">' + esc(t('삭제')) + '</button>'
               + '</td>';
             return;
           }
@@ -445,8 +540,22 @@
             '이 원가 정책을 저장할까요?\n취소하면 저장되지 않습니다.',
             '서버에 반영합니다. 정말 진행할까요?'
           )) return;
+          var rowDup = findDuplicatePgCd(body.pgCd, id);
+          if (rowDup) {
+            notifyDuplicatePgCd(rowDup, String(body.pgCd || '').trim().toUpperCase());
+            return;
+          }
           if (dimm) dimm.style.display = 'flex';
           global.PG_API.hqPgAgencyCostPolicySave(body).then(function (res) {
+            if (res && res.success === false) {
+              if (isDuplicatePgCdError(res.message)) {
+                notifyDuplicatePgCd(findDuplicatePgCd(body.pgCd, id), String(body.pgCd || '').trim().toUpperCase());
+              } else {
+                flash('danger', (res.message) ? t(res.message) : t('저장 실패'), 12000);
+              }
+              return;
+            }
+            clearConflictMarks();
             flash('success', (res && res.message) ? t(res.message) : t('저장되었습니다.'));
             delete dirty[id];
             return reload().then(function () {
@@ -456,18 +565,23 @@
               }
             });
           }).catch(function (e) {
-            flash('danger', (e && e.message) ? t(e.message) : t('저장 실패'));
+            if (isDuplicatePgCdError(e)) {
+              notifyDuplicatePgCd(findDuplicatePgCd(body.pgCd, id), String(body.pgCd || '').trim().toUpperCase());
+            } else {
+              flash('danger', (e && e.message) ? t(e.message) : t('저장 실패'), 12000);
+            }
           }).finally(function () { if (dimm) dimm.style.display = 'none'; });
         });
       });
 
       tb.querySelectorAll('.hq-cost-row-del').forEach(function (btn) {
         btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
           ev.stopPropagation();
           var id = btn.getAttribute('data-id');
           var linked = parseInt(btn.getAttribute('data-linked') || '0', 10) || 0;
           if (linked > 0) {
-            flash('warning', t('연결된 결제대행사 설정이 있어 삭제할 수 없습니다. (미사용·비활성 포함)'));
+            notifyDeleteBlocked(linked, id);
             return;
           }
           if (!doubleOk(
@@ -475,11 +589,23 @@
             '삭제는 되돌릴 수 없습니다. 정말 삭제할까요?'
           )) return;
           if (!global.PG_API || typeof global.PG_API.hqPgAgencyCostPolicyDelete !== 'function') {
-            flash('danger', t('삭제 API가 없습니다.'));
+            flash('danger', t('삭제 API가 없습니다.'), 12000);
+            try { window.alert(t('삭제 API가 없습니다.')); } catch (eApi) {}
             return;
           }
           if (dimm) dimm.style.display = 'flex';
           global.PG_API.hqPgAgencyCostPolicyDelete(id).then(function (res) {
+            if (res && res.success === false) {
+              var failMsg = (res.message) ? String(res.message) : t('삭제 실패');
+              if (/연결|linked|삭제할 수 없/i.test(failMsg)) {
+                notifyDeleteBlocked(1, id);
+              } else {
+                flash('danger', t(failMsg), 12000);
+                try { window.alert(failMsg); } catch (eF) {}
+              }
+              return;
+            }
+            clearConflictMarks();
             flash('success', (res && res.message) ? t(res.message) : t('삭제되었습니다.'));
             delete dirty[id];
             if (selectedId === String(id)) {
@@ -490,7 +616,13 @@
             }
             return reload();
           }).catch(function (e) {
-            flash('danger', (e && e.message) ? t(e.message) : t('삭제 실패'));
+            var em = (e && e.message) ? String(e.message) : t('삭제 실패');
+            if (/연결|linked|삭제할 수 없/i.test(em)) {
+              notifyDeleteBlocked(1, id);
+            } else {
+              flash('danger', t(em), 12000);
+              try { window.alert(em); } catch (eA2) {}
+            }
           }).finally(function () { if (dimm) dimm.style.display = 'none'; });
         });
       });
@@ -573,11 +705,25 @@
       renderList(pane._hqPgCostBootstrap && pane._hqPgCostBootstrap.policies);
     });
 
+    var pgCdInput = pane.querySelector('#hqPgCostPgCd');
+    if (pgCdInput && !pgCdInput._hqCostDupClearBound) {
+      pgCdInput._hqCostDupClearBound = true;
+      pgCdInput.addEventListener('input', function () { clearConflictMarks(); });
+      pgCdInput.addEventListener('change', function () { clearConflictMarks(); });
+    }
+
     once(pane.querySelector('#hqPgAgencyCostSaveBtn'), '_hqCostSave', function () {
       var body = collectForm();
       var err = validateRequired(body);
       if (err) {
         flash('warning', err);
+        return;
+      }
+      var pgCdNorm = String(body.pgCd || '').trim().toUpperCase();
+      var selfId = body.id != null && String(body.id).trim() !== '' ? String(body.id).trim() : '';
+      var dup = findDuplicatePgCd(pgCdNorm, selfId);
+      if (dup) {
+        notifyDuplicatePgCd(dup, pgCdNorm);
         return;
       }
       var okSave = (typeof global.pgDoubleConfirm === 'function')
@@ -590,16 +736,30 @@
       if (!okSave) return;
       if (dimm) dimm.style.display = 'flex';
       global.PG_API.hqPgAgencyCostPolicySave(body).then(function (res) {
+        if (res && res.success === false) {
+          if (isDuplicatePgCdError(res.message)) {
+            notifyDuplicatePgCd(findDuplicatePgCd(pgCdNorm, selfId) || { pgCd: pgCdNorm }, pgCdNorm);
+          } else {
+            flash('danger', (res.message) ? t(res.message) : t('저장 실패'), 12000);
+          }
+          return;
+        }
+        clearConflictMarks();
         flash('success', (res && res.message) ? t(res.message) : t('저장되었습니다.'));
         return reload().then(function () {
           if (res && res.policy) {
             applyForm(res.policy);
             selectedId = res.policy.id != null ? String(res.policy.id) : null;
             loadHistory(selectedId);
+            renderList(pane._hqPgCostBootstrap && pane._hqPgCostBootstrap.policies);
           }
         });
       }).catch(function (e) {
-        flash('danger', (e && e.message) ? t(e.message) : t('저장 실패'));
+        if (isDuplicatePgCdError(e)) {
+          notifyDuplicatePgCd(findDuplicatePgCd(pgCdNorm, selfId) || { pgCd: pgCdNorm }, pgCdNorm);
+        } else {
+          flash('danger', (e && e.message) ? t(e.message) : t('저장 실패'), 12000);
+        }
       }).finally(function () { if (dimm) dimm.style.display = 'none'; });
     });
 

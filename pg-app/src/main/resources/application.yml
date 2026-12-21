@@ -74,6 +74,10 @@ pg:
 
 # SPA( site ) 연동 시 CORS 허용 오리진 (쉼표 구분)
 app:
+  # ON(on.icopay.net) Ops Export — Authorization: Bearer <token>
+  # 환경변수 OPS_SYNC_TOKEN 또는 pg-app.env 의 OPS_SYNC_TOKEN. 비우면 Export API 전부 401.
+  ops:
+    syncToken: ${OPS_SYNC_TOKEN:}
   # Open Graph 이미지 절대 URL (업로드는 API 호스트)
   public-base-url: ${APP_PUBLIC_BASE_URL:https://api.icopay.co.kr}
   # TEMP_REMOVE_AFTER_DEV — 아래 두 플래그·대응 API·업체관리 버튼(삭제개발/업체전체초기화)·OrgHierarchyResetService 는 개발 임시. 정식 완료 후 일괄 삭제.

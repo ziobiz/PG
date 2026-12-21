@@ -29,6 +29,8 @@ public final class UrlPayInlineWidgetKind {
     public static final String KSNET_SDK = "KSNET_SDK";
     /** Tazapay 카드 embed({@code tazapay-pay.html}) — client_token */
     public static final String TAZAPAY_EMBED = "TAZAPAY_EMBED";
+    /** Omise 카드 인라인({@code omise-pay.html}) — Omise.js token + Charge + 3DS */
+    public static final String OMISE_INLINE = "OMISE_INLINE";
     /** QBANG QR({@code qbang-pay.html}) — 화면 QR + 폴링 */
     public static final String QBANG_QR = "QBANG_QR";
     /** 본사 REDIRECT 플로우 — 카드 인라인 없음 */

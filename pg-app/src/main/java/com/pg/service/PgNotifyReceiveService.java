@@ -111,6 +111,7 @@ public class PgNotifyReceiveService {
     private final OmspayCallbackService omspayCallbackService;
     private final PaysoCallbackService paysoCallbackService;
     private final TazapayCallbackService tazapayCallbackService;
+    private final OmiseCallbackService omiseCallbackService;
 
     public PgNotifyReceiveService(HqNotifyEnvService hqNotifyEnvService,
                                 PgNotifyInboundRepository inboundRepository,
@@ -131,7 +132,8 @@ public class PgNotifyReceiveService {
                                 QxipayCallbackService qxipayCallbackService,
                                 OmspayCallbackService omspayCallbackService,
                                 PaysoCallbackService paysoCallbackService,
-                                TazapayCallbackService tazapayCallbackService) {
+                                TazapayCallbackService tazapayCallbackService,
+                                OmiseCallbackService omiseCallbackService) {
         this.hqNotifyEnvService = hqNotifyEnvService;
         this.inboundRepository = inboundRepository;
         this.bindingRepository = bindingRepository;
@@ -152,6 +154,7 @@ public class PgNotifyReceiveService {
         this.omspayCallbackService = omspayCallbackService;
         this.paysoCallbackService = paysoCallbackService;
         this.tazapayCallbackService = tazapayCallbackService;
+        this.omiseCallbackService = omiseCallbackService;
     }
 
     /**
@@ -188,6 +191,11 @@ public class PgNotifyReceiveService {
                 pathToken, notifyTargetCode, rawBody, clientIp, request);
         if (tazapay.isPresent()) {
             return tazapay.get();
+        }
+        Optional<NotifyReceiveOutcome> omise = omiseCallbackService.tryHandleSyncCallback(
+                pathToken, notifyTargetCode, rawBody, clientIp, request);
+        if (omise.isPresent()) {
+            return omise.get();
         }
         return receiveAndRespondCore(pathToken, notifyTargetCode, rawBody, contentType, clientIp, request);
     }
@@ -555,7 +563,8 @@ public class PgNotifyReceiveService {
         return PgVendor.isElementPayVendorCode(c) || PgVendor.isIlkVendorCode(c)
                 || PgVendor.isOxVendorCode(c) || PgVendor.isQxipayVendorCode(c)
                 || PgVendor.isOmspayVendorCode(c) || PgVendor.isPaysoVendorCode(c)
-                || PgVendor.isKsnetVendorCode(c) || PgVendor.isTazapayVendorCode(c);
+                || PgVendor.isKsnetVendorCode(c) || PgVendor.isTazapayVendorCode(c)
+                || PgVendor.isOmiseVendorCode(c);
     }
 
     /**

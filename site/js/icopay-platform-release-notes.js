@@ -6,13 +6,199 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '9.10';
+  var CURRENT_LIVE = '9.23';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.23', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['Omise /checkout/{가맹코드} 직진입 시 브라우저 URL에 m=이 없어도 path에서 가맹코드를 읽어 public key를 불러오도록 고쳤습니다'],
+        EN: ['Omise bare /checkout/{compId} now reads compId from the path so the public key loads without m='],
+        JP: ['Omiseの /checkout/{加盟コード} 直アクセスでURLにm=がなくてもpathから加盟コードを読みpublic keyを取得'],
+        CH: ['Omise 直接打开 /checkout/{商户码} 时，即使 URL 无 m= 也会从路径读取商户码并加载 public key'],
+        TH: ['Omise เปิด /checkout/{รหัสร้าน} ตรงๆ แม้ไม่มี m= ก็อ่านรหัสจาก path เพื่อโหลด public key']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['https://api-dev.icopay.co.kr/checkout/6000000028 을 강력 새로고침(Ctrl+F5)합니다', '금액 20 이상 입력 후 결제하기 — 키 없음 메시지가 나오면 안 됩니다'] }],
+        EN: [{ title: 'Check', steps: ['Hard-refresh https://api-dev.icopay.co.kr/checkout/6000000028 (Ctrl+F5)', 'Pay with amount ≥ 20 — the missing-key message should not appear'] }],
+        JP: [{ title: '確認', steps: ['https://api-dev.icopay.co.kr/checkout/6000000028 を強制更新(Ctrl+F5)', '金額20以上で支払う — キーなし表示が出ないこと'] }],
+        CH: [{ title: '确认', steps: ['强制刷新 https://api-dev.icopay.co.kr/checkout/6000000028 (Ctrl+F5)', '金额≥20 付款 — 不应再出现缺少密钥提示'] }],
+        TH: [{ title: 'ตรวจ', steps: ['รีเฟรชแบบแข็ง https://api-dev.icopay.co.kr/checkout/6000000028 (Ctrl+F5)', 'ชำระด้วยจำนวน ≥ 20 — ไม่ควรขึ้นข้อความไม่มีคีย์'] }]
+      }
+    },
+    {
+      version: '9.22', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['Omise URL 결제창에 금액·상품 입력을 넣어 /checkout 직진입도 결제할 수 있게 했습니다', '금액 미입력·키 없음 시 이유를 표시하고, 주문번호가 없으면 자동 생성합니다 (최소 THB 20)'],
+        EN: ['Omise URL checkout now accepts amount/item so bare /checkout links can pay', 'Shows why pay failed (missing amount/key) and auto-creates orderNo (min THB 20)'],
+        JP: ['Omise URL決済に金額・商品入力を追加し /checkout 直アクセスでも決済可能', '金額未入力・キーなしを表示、注文番号は自動生成（最低THB 20）'],
+        CH: ['Omise URL 支付页增加金额/商品输入，直接打开 /checkout 也可付款', '金额未填或密钥缺失会提示，订单号自动生成（最低 THB 20）'],
+        TH: ['หน้า Omise URL ใส่จำนวน/สินค้า ได้ เปิด /checkout ตรงๆ ก็ชำระได้', 'แจ้งถ้าไม่มีจำนวน/คีย์ และสร้าง orderNo ให้อัตโนมัติ (ขั้นต่ำ THB 20)']
+      },
+      howTo: {
+        KO: [{ title: '테스트', steps: ['https://api-dev.icopay.co.kr/checkout/6000000028 을 엽니다', '금액 20 이상·테스트 카드 4242… 입력 후 결제하기', '3DS가 나오면 안내에 따라 완료합니다'] }],
+        EN: [{ title: 'Test', steps: ['Open https://api-dev.icopay.co.kr/checkout/6000000028', 'Enter amount ≥ 20 and test card 4242… then Pay', 'Complete 3DS if prompted'] }],
+        JP: [{ title: 'テスト', steps: ['https://api-dev.icopay.co.kr/checkout/6000000028 を開く', '金額20以上・テストカード4242…で支払う', '3DSが出たら案内に従う'] }],
+        CH: [{ title: '测试', steps: ['打开 https://api-dev.icopay.co.kr/checkout/6000000028', '金额≥20、测试卡 4242… 后付款', '如有 3DS 按提示完成'] }],
+        TH: [{ title: 'ทดสอบ', steps: ['เปิด https://api-dev.icopay.co.kr/checkout/6000000028', 'ใส่จำนวน ≥ 20 และบัตร 4242… แล้วชำระ', 'ถ้ามี 3DS ให้ทำตาม'] }]
+      }
+    },
+    {
+      version: '9.21', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['결제대행사 등록 삭제: 설정에 연결된 원가는 삭제가 막힐 때 알림창으로 이유를 보여 줍니다', '연결 있는 행의 삭제는 흐리게 표시하고, 클릭 시 연결 해제 안내를 합니다'],
+        EN: ['Cost-policy delete now alerts when blocked by linked agency settings', 'Linked rows show a dimmed Delete and explain how to unlink'],
+        JP: ['原価削除が設定接続で拒否されるとき理由を通知', '接続あり行の削除は薄く表示し解除案内'],
+        CH: ['成本删除因设置关联被拒时弹出原因说明', '有关联的行删除按钮变淡，并提示先解除关联'],
+        TH: ['เมื่อลบต้นทุนไม่ได้เพราะผูกตั้งค่า จะแจ้งเหตุผล', 'แถวที่ผูกอยู่ปุ่มลบจาง และบอกวิธียกเลิกการผูก']
+      },
+      howTo: {
+        KO: [{ title: '삭제', steps: ['연결설정수가 1 이상이면 먼저 연동·배포 → 결제대행사 설정에서 근원원가 연결을 끊습니다', '연결설정수 0인 행(예: OS-TH)만 바로 삭제됩니다'] }],
+        EN: [{ title: 'Delete', steps: ['If linked count ≥ 1, unlink cost in Integration → Payment acquirer settings first', 'Only rows with linked count 0 (e.g. OS-TH) delete immediately'] }],
+        JP: [{ title: '削除', steps: ['接続数が1以上なら連携・配布 → 決済代行設定で原価接続を解除', '接続0の行(例: OS-TH)だけすぐ削除できます'] }],
+        CH: [{ title: '删除', steps: ['关联数≥1 时先在对接·部署 → 收单机构设置中解除成本关联', '仅关联数为 0 的行（如 OS-TH）可直接删除'] }],
+        TH: [{ title: 'ลบ', steps: ['ถ้าจำนวนการผูก ≥ 1 ให้ยกเลิกใน เชื่อมต่อ → ตั้งค่าตัวแทนก่อน', 'แถวที่ผูก 0 (เช่น OS-TH) ลบได้ทันที'] }]
+      }
+    },
+    {
+      version: '9.20', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['결제대행사 등록에서 동일 결제코드 저장 시 「저장되었습니다」가 아니라 수정 알림을 띄웁니다', '결제코드 입력란·목록의 기존 행을 표시해 어디를 고칠지 보이게 했습니다'],
+        EN: ['Duplicate payment-code save now alerts to modify — never shows Saved', 'Highlights the payment-code field and the existing list row'],
+        JP: ['同じ決済コード保存時は「保存しました」ではなく修正通知', '決済コード欄と一覧の既存行を表示'],
+        CH: ['相同支付代码保存时改为修改提示，不再显示已保存', '高亮支付代码输入框与列表中的已有行'],
+        TH: ['รหัสชำระซ้ำจะแจ้งให้แก้ ไม่ขึ้นว่าบันทึกแล้ว', 'ไฮไลต์ช่องรหัสและแถวที่มีอยู่']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['연동·배포 → 결제대행사 등록에서 이미 있는 결제코드로 저장하면 알림과 빨간 표시가 납니다', '결제코드를 다른 값으로 바꾼 뒤 다시 저장합니다'] }],
+        EN: [{ title: 'Check', steps: ['Integration & deploy → Payment agency register: saving a used code shows alert + red marks', 'Change the payment code and save again'] }],
+        JP: [{ title: '確認', steps: ['連携・配布 → 決済代行登録で既存コード保存時に通知と赤表示', '決済コードを変えて再保存'] }],
+        CH: [{ title: '确认', steps: ['对接·部署 → 收单机构登记：已用代码保存会出现提示与红色标记', '改支付代码后再保存'] }],
+        TH: [{ title: 'ตรวจสอบ', steps: ['เชื่อมต่อ·ดีพลอย → ลงทะเบียนตัวแทน: รหัสซ้ำจะมีแจ้งเตือนและไฮไลต์แดง', 'เปลี่ยนรหัสแล้วบันทึกใหม่'] }]
+      }
+    },
+    {
+      version: '9.19', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['결제대행사 등록에 OMISE THB 근원원가를 반영하고 설정(OMISE)과 연결했습니다', 'OM-TH는 OMSPAY 전용 — Omise는 결제코드 OMISE를 사용합니다', '중복 결제코드 저장 시 기존 대행사명을 안내하도록 고쳤습니다'],
+        EN: ['Seeded OMISE THB cost policy and linked agency OMISE', 'OM-TH remains OMSPAY; use payment code OMISE for Omise', 'Duplicate payment-code save now shows the existing agency name'],
+        JP: ['決済代行登録にOMISE THB原価を反映し設定(OMISE)と接続', 'OM-THはOMSPAY専用。Omiseは決済コードOMISE', '重複決済コード保存時に既存代行名を表示'],
+        CH: ['已登记 OMISE THB 成本政策并关联设置 OMISE', 'OM-TH 仍属 OMSPAY；Omise 请用支付代码 OMISE', '重复支付代码保存时提示已有代行名称'],
+        TH: ['ลงทะเบียนต้นทุน OMISE THB และเชื่อมกับตั้งค่า OMISE', 'OM-TH เป็นของ OMSPAY — Omise ใช้รหัส OMISE', 'เมื่อรหัสซ้ำจะแสดงชื่อเอเจนซีที่มีอยู่']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['연동·배포 → 결제대행사 등록에서 OMISE / OMISE THB 행을 확인합니다', '결제대행사 설정 OMISE 행의 근원원가가 OMISE로 연결됐는지 확인합니다', '신규 시 OM-TH는 쓰지 말고 OMISE를 입력합니다'] }],
+        EN: [{ title: 'Check', steps: ['Integration & deploy → Payment agency register: find OMISE / OMISE THB', 'Agency settings OMISE row should link to cost OMISE', 'For new rows use OMISE, not OM-TH'] }],
+        JP: [{ title: '確認', steps: ['連携・配布 → 決済代行登録でOMISE / OMISE THBを確認', '決済代行設定OMISE行の原価がOMISEに接続されているか', '新規はOM-THではなくOMISE'] }],
+        CH: [{ title: '确认', steps: ['对接·部署 → 收单机构登记中查看 OMISE / OMISE THB', '设置中 OMISE 行应已关联成本 OMISE', '新建请用 OMISE，勿用 OM-TH'] }],
+        TH: [{ title: 'ตรวจสอบ', steps: ['เชื่อมต่อ·ดีพลอย → ลงทะเบียนตัวแทน ดู OMISE / OMISE THB', 'ตั้งค่า OMISE ควรผูกต้นทุน OMISE', 'รายการใหม่ใช้ OMISE ไม่ใช่ OM-TH'] }]
+      }
+    },
+    {
+      version: '9.18', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['Omise(Opn) THB 신용카드 인라인 연동(샌드박스)을 추가했습니다', 'ICOPAY 결제창에서 Omise.js 토큰화 후 서버 Charge·3DS 1회', '가맹·구매자에는 ICOPAY만 노출하며 Omise에는 집계 MID·불투명 주문번호만 전달합니다'],
+        EN: ['Added Omise (Opn) THB card inline (sandbox)', 'Omise.js tokenization on the ICOPAY page, then server Charge with one 3DS redirect', 'Merchants/buyers see ICOPAY only; Omise receives aggregate MID and opaque order refs'],
+        JP: ['Omise(Opn) THBクレジットカードのインライン連携(サンドボックス)を追加', 'ICOPAY画面でOmise.jsトークン化後、サーバーCharge・3DS1回', '加盟・購入者にはICOPAYのみ。Omiseへは集約MIDと不透明注文番号のみ'],
+        CH: ['新增 Omise(Opn) THB 信用卡内联（沙箱）', '在 ICOPAY 页用 Omise.js 取 token 后服务端 Charge，3DS 一次跳转', '商户/买家只见 ICOPAY；向 Omise 仅传汇总 MID 与不透明订单号'],
+        TH: ['เพิ่ม Omise(Opn) ชำระบัตร THB แบบอินไลน์ (แซนด์บ็อกซ์)', 'โทเคนด้วย Omise.js บนหน้า ICOPAY แล้ว Charge ที่เซิร์ฟเวอร์ + 3DS หนึ่งครั้ง', 'ร้าน/ผู้ซื้อเห็นแค่ ICOPAY ส่งไป Omise เฉพาะ MID รวมและเลขอ้างอิงทึบ']
+      },
+      howTo: {
+        KO: [{ title: '샌드박스 설정', steps: ['연동·배포 → 결제대행사 설정에서 OMISE 행에 Dashboard 테스트키(pkey_test_ / skey_test_)를 등록합니다', '가맹 URL 결제(운영) 바인딩을 OMISE로 지정합니다', 'Webhook은 NOTI /noti/omise → ICOPAY ingress OMISE 경로입니다'] }],
+        EN: [{ title: 'Sandbox setup', steps: ['Integration & deploy → Payment acquirer settings: set OMISE test keys (pkey_test_ / skey_test_)', 'Bind merchant URL pay operational PG to OMISE', 'Webhook: NOTI /noti/omise → ICOPAY ingress OMISE'] }],
+        JP: [{ title: 'サンドボックス設定', steps: ['連携・配布 → 決済代行設定でOMISEにテストキー(pkey_test_/skey_test_)を登録', '加盟URL決済(運用)バインドをOMISEに', 'WebhookはNOTI /noti/omise → ICOPAY ingress OMISE'] }],
+        CH: [{ title: '沙箱设置', steps: ['对接·部署 → 收单机构设置中为 OMISE 填入测试密钥 (pkey_test_ / skey_test_)', '将商户 URL 支付运营绑定设为 OMISE', 'Webhook：NOTI /noti/omise → ICOPAY ingress OMISE'] }],
+        TH: [{ title: 'ตั้งค่าแซนด์บ็อกซ์', steps: ['เชื่อมต่อ·ดีพลอย → ตั้งค่าตัวแทนรับชำระ ใส่คีย์ทดสอบ OMISE (pkey_test_ / skey_test_)', 'ผูก URL pay ของร้านเป็น OMISE', 'Webhook: NOTI /noti/omise → ICOPAY ingress OMISE'] }]
+      }
+    },
+    {
+      version: '9.17', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['카드 결제를 가맹 연동 방식에 따라 분기합니다 — 인라인은 기존 카드 입력, 리다이렉트는 대행사 호스티드 결제 페이지', '가맹 API 인라인·리다이렉트 prepare와 업체관리 채널 설정에 맞춰 적용됩니다', '카카오·네이버 등 간편결제는 기존처럼 리다이렉트입니다'],
+        EN: ['Card checkout now follows the merchant channel — inline keeps our card form; redirect uses the acquirer hosted page', 'Applies to merchant API inline/redirect prepare and company channel settings', 'Kakao/Naver wallets stay redirect as before'],
+        JP: ['カード決済を加盟連携方式で分岐 — インラインは従来のカード入力、リダイレクトは代行ホスト決済ページ', '加盟APIインライン・リダイレクトprepareと業者管理チャネル設定に従います', 'カカオ・ネイバー等のウォレットは従来どおりリダイレクトです'],
+        CH: ['卡支付按商户对接方式分流 — 内联保留本站填卡，重定向走收单托管页', '适用于商户 API 内联/重定向 prepare 与商户管理渠道设置', 'Kakao/Naver 等钱包仍为重定向'],
+        TH: ['แยกชำระบัตรตามช่องทางร้าน — อินไลน์กรอกบัตรที่เรา รีไดเรกต์ไปหน้าโฮสต์ของตัวแทน', 'ใช้กับ API inline/redirect prepare และการตั้งค่าช่องทางในจัดการร้าน', 'วอลเล็ต Kakao/Naver ยังเป็น redirect เหมือนเดิม']
+      },
+      howTo: {
+        KO: [{ title: '설정', steps: ['업체관리 → 가맹 상세 → 가맹 API 연동 채널에서 인라인·리다이렉트 prepare 허용을 선택합니다', '리다이렉트만 쓰면 카드는 호스티드 페이지로, 인라인만 쓰면 기존 카드 입력창으로 갑니다', '둘 다 켜져 있으면 본사 결제로직설정의 URL 결제 기본방식(INLINE/REDIRECT)을 따릅니다'] }],
+        EN: [{ title: 'Settings', steps: ['Company management → merchant → Merchant API integration channels: allow inline and/or redirect prepare', 'Redirect-only uses the hosted card page; inline-only keeps our card form', 'If both are on, HQ Payment orchestration URL default flow (INLINE/REDIRECT) applies'] }],
+        JP: [{ title: '設定', steps: ['業者管理 → 加盟詳細 → 加盟API連携チャネルでインライン・リダイレクトprepare許可を選びます', 'リダイレクトのみならホストカード、インラインのみなら従来のカード入力です', '両方ONなら本社決済ロジック設定のURL決済既定方式に従います'] }],
+        CH: [{ title: '设置', steps: ['商户管理 → 商户详情 → 商户 API 对接渠道中选择内联/重定向 prepare', '仅重定向则走托管卡页；仅内联则保留本站填卡', '两者都开时跟随总部支付逻辑的 URL 默认方式'] }],
+        TH: [{ title: 'การตั้งค่า', steps: ['จัดการร้าน → รายละเอียดร้าน → ช่อง Merchant API เลือกอนุญาต inline/redirect prepare', 'redirect อย่างเดียวใช้หน้าโฮสต์ / inline อย่างเดียวใช้ฟอร์มบัตรเดิม', 'เปิดทั้งคู่จะตามค่าเริ่มต้น URL ของ HQ Payment orchestration'] }]
+      }
+    },
+    {
+      version: '9.16', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['카드 결제를 대행사 공식 payin 확정 방식으로 맞춰 3DS 후 checkout.tazapay.com/3ds-callback 에 멈추던 문제를 고쳤습니다', '인증이 끝나면 우리 결제창으로 돌아와 승인 여부를 확인합니다', '이전 Incomplete 건은 새 결제로 다시 시도해 주세요'],
+        EN: ['Card pay now follows the official payin confirm flow so checkout.tazapay.com/3ds-callback no longer hangs after 3DS', 'After authentication you return to our payment page to confirm approval', 'Retry Incomplete payments as a new checkout'],
+        JP: ['カード決済を代行公式のpayin確定方式に合わせ、3DS後にcheckout.tazapay.com/3ds-callbackで止まる問題を修正しました', '認証後は決済画面へ戻り承認可否を確認します', 'Incompleteのままの取引は新規決済でやり直してください'],
+        CH: ['卡支付改为官方 payin 确认流程，修复 3DS 后停在 checkout.tazapay.com/3ds-callback 的问题', '认证结束后回到支付页确认是否批准', '已为 Incomplete 的交易请重新发起支付'],
+        TH: ['ปรับการชำระบัตรให้ตาม flow payin ยืนยันทางการ แก้ค้างที่ checkout.tazapay.com/3ds-callback หลัง 3DS', 'หลังยืนยันจะกลับหน้าชำระเพื่อตรวจอนุมัติ', 'รายการ Incomplete ให้เริ่มชำระใหม่']
+      }
+    },
+    {
+      version: '9.15', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['카드 3DS를 화면 안 iframe이 아니라 전체 페이지로 진행해 인증이 끝까지 완료되도록 했습니다', '인증 후 결제창으로 돌아오면 승인 여부를 다시 확인합니다', '이전에 Incomplete로 남은 건은 새 결제로 다시 시도해 주세요'],
+        EN: ['Card 3DS now runs as a full-page flow instead of an in-page iframe so authentication can finish', 'After return to the payment page, approval status is checked again', 'Retry Incomplete payments as a new checkout'],
+        JP: ['カード3DSを画面内iframeではなく全ページ遷移で進め、認証が完了するようにしました', '認証後に決済画面へ戻ると承認可否を再確認します', 'Incompleteのままの取引は新規決済でやり直してください'],
+        CH: ['银行卡 3DS 改为整页跳转（不再用页内 iframe），以便认证完成', '回到支付页后会再次确认是否批准', '已为 Incomplete 的交易请重新发起支付'],
+        TH: ['ทำ 3DS แบบเต็มหน้า ไม่ใช้ iframe ในหน้า เพื่อให้ยืนยันจบได้', 'เมื่อกลับมาหน้าชำระจะตรวจสถานะอนุมัติอีกครั้ง', 'รายการ Incomplete ให้เริ่มชำระใหม่']
+      }
+    },
+    {
+      version: '9.14', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['카드 3DS 인증 후 대행사에 Incomplete·전산에 요청만 남던 문제를 고쳤습니다', '은행 인증 복귀는 대행사 콜백을 거치도록 해 승인 결과가 반영됩니다', '이미 Incomplete로 남은 건은 새 결제로 다시 시도해 주세요'],
+        EN: ['Fixed card 3DS ending as Incomplete at the acquirer while ICOPAY stayed pending', 'Bank authentication now returns through the acquirer callback so approval can complete', 'Retry Incomplete payments as a new checkout'],
+        JP: ['カード3DS後に代行でIncomplete・当社で依頼のまま残る問題を修正しました', '銀行認証の復帰を代行コールバック経由にし承認結果が反映されます', 'Incompleteのままの取引は新規決済でやり直してください'],
+        CH: ['已修复 3DS 后在收单侧为 Incomplete、本系统一直为“请求”的问题', '银行认证回跳经收单回调，以便写入批准结果', '已为 Incomplete 的交易请重新发起支付'],
+        TH: ['แก้ปัญหาหลัง 3DS แล้วค้าง Incomplete ที่ตัวแทนและสถานะ “ขอ” ในระบบ', 'การกลับจากยืนยันธนาคารผ่าน callback ของตัวแทนเพื่อให้อนุมัติสะท้อน', 'รายการ Incomplete ให้เริ่มชำระใหม่']
+      }
+    },
+    {
+      version: '9.13', kind: 'minor', date: '2026-12-21',
+      items: {
+        KO: ['카드 추가인증(3DS) 후 로딩만 이어지던 문제를 고쳤습니다', '라이브 결제 복귀 주소를 운영 환경에 맞게 맞추고, 인증 후 결제 상태를 다시 확인합니다', '인증이 끝나지 않은 건은 성공으로 표시하지 않습니다'],
+        EN: ['Fixed the issue where card authentication kept loading after 3DS', 'Live return URLs now match the production environment, and payment status is checked again after authentication', 'Incomplete authentication is no longer shown as successful'],
+        JP: ['カード追加認証(3DS)後に読み込みだけが続く問題を修正しました', '本番の復帰URLを運用環境に合わせ、認証後に決済状態を再確認します', '認証が終わっていない取引は成功と表示しません'],
+        CH: ['已修复银行卡额外验证(3DS)后一直停留在加载的问题', '正式环境回跳地址已按运营环境校正，验证后会再次确认支付状态', '未完成验证的交易不再显示为成功'],
+        TH: ['แก้ปัญหาหน้าจอหมุนค้างหลังยืนยันบัตร 3DS', 'ปรับ URL กลับของไลฟ์ให้ตรงสภาพแวดล้อมจริง และตรวจสถานะชำระเงินอีกครั้งหลังยืนยัน', 'รายการที่ยืนยันไม่จบจะไม่แสดงเป็นสำเร็จ']
+      }
+    },
+    {
+      version: '9.12', kind: 'minor', date: '2026-12-12',
+      items: {
+        KO: ['결제가 아직 완료되지 않은 건은 성공으로 저장하지 않습니다', '미완료·추가인증 대기 상태는 대기로 두고, 잘못 성공으로 남은 건은 대기로 되돌립니다', '승인 시각은 태국 표준시로 저장합니다'],
+        EN: ['A payment that is not completed is no longer saved as successful', 'Incomplete or additional-action states stay pending, and a false success is returned to pending', 'Approval time is stored in Thailand standard time'],
+        JP: ['まだ完了していない決済は成功として保存しません', '未完了や追加認証待ちは待機のままにし、誤って成功になった件は待機へ戻します', '承認時刻はタイ標準時で保存します'],
+        CH: ['尚未完成的支付不再保存为成功', '未完成或等待额外验证的状态保持待处理，误标为成功的记录会恢复为待处理', '批准时间按泰国标准时间保存'],
+        TH: ['รายการที่ยังชำระไม่เสร็จจะไม่ถูกบันทึกเป็นสำเร็จ', 'สถานะยังไม่เสร็จหรือรอการยืนยันเพิ่มจะคงเป็นรอดำเนินการ และรายการที่ถูกทำเป็นสำเร็จโดยผิดจะกลับเป็นรอดำเนินการ', 'เวลาอนุมัติบันทึกเป็นเวลามาตรฐานไทย']
+      }
+    },
+    {
+      version: '9.11', kind: 'minor', date: '2026-12-12',
+      items: {
+        KO: ['총판의 기본 결제한도는 여러 기준 화폐를 유지한 채 총판 기본값으로 둡니다', '한도 기준통화는 총판 기본값으로 고르며, 체크된 통화 중 맨 앞 통화로 고정하지 않습니다', '가맹점의 한도 기준통화 기본은 총판설정 따름이고, 직접선택하면 가맹이 고른 통화가 우선합니다', '결제 시 한도는 적용된 기준통화로 환산해 비교하며, 통화를 바꿔도 기존 한도 금액은 자동 환산하지 않습니다'],
+        EN: ['Distributor payment limits stay as the distributor default while multiple base currencies remain', 'The limit base currency is the distributor default and is no longer fixed to the first checked currency', 'A merchant limit currency follows the distributor by default, and a currency chosen by the merchant takes priority', 'Payment limits are compared after conversion into the applied base currency, and changing the currency does not convert existing limit amounts'],
+        JP: ['総販の基本決済限度は複数の基準通貨を維持したまま総販の既定値とします', '限度の基準通貨は総販の既定値として選び、チェックした通貨の先頭には固定しません', '加盟店の限度基準通貨の既定は総販設定に従い、直接選択した場合は加盟店が選んだ通貨が優先されます', '決済時の限度は適用された基準通貨へ換算して比較し、通貨を変えても既存の限度額は自動換算しません'],
+        CH: ['总代理默认支付限额在保留多种基准货币的同时作为总代理默认值', '限额基准货币作为总代理默认值选择，不再固定为已勾选货币中的第一种', '商户限额基准货币默认跟随总代理设置，直接选择时以商户所选货币为准', '支付时按已应用的基准货币换算后比较限额，更改货币时不会自动换算现有限额金额'],
+        TH: ['วงเงินชำระเริ่มต้นของตัวแทนหลักคงเป็นค่าเริ่มต้นของตัวแทนหลัก โดยยังใช้สกุลเงินหลักได้หลายสกุล', 'สกุลเงินฐานของวงเงินเลือกเป็นค่าเริ่มต้นของตัวแทนหลัก และไม่ตรึงเป็นสกุลแรกที่เลือก', 'สกุลเงินฐานของวงเงินร้านค้ามีค่าเริ่มต้นตามตัวแทนหลัก และสกุลที่ร้านค้าเลือกเองจะมีผลก่อน', 'เมื่อชำระเงินจะเทียบวงเงินหลังแปลงเป็นสกุลเงินฐานที่ใช้ และการเปลี่ยนสกุลเงินจะไม่แปลงจำนวนวงเงินเดิมโดยอัตโนมัติ']
+      },
+      howTo: {
+        KO: [{ title: '설정 위치', steps: ['업체관리 → 업체관리에서 총판 상세의 기본 결제한도 설정에서 한도 기준통화를 고릅니다', '가맹점 상세의 기본 결제한도 설정에서 총판설정 따름 또는 직접선택을 고르고 저장합니다'] }],
+        EN: [{ title: 'Where to set', steps: ['Under Company management → Company management, choose the limit base currency in the distributor default payment limit settings', 'In the merchant default payment limit settings, choose follow distributor or direct selection and save'] }],
+        JP: [{ title: '設定場所', steps: ['事業者管理 → 事業者管理で総販詳細の基本決済限度設定から限度の基準通貨を選びます', '加盟店詳細の基本決済限度設定で総販設定に従うか直接選択を選び、保存します'] }],
+        CH: [{ title: '设置位置', steps: ['在商户管理 → 商户管理中，于总代理详情的默认支付限额设置选择限额基准货币', '在商户详情的默认支付限额设置中选择跟随总代理或直接选择并保存'] }],
+        TH: [{ title: 'ตำแหน่งที่ตั้งค่า', steps: ['ที่จัดการร้านค้า → จัดการร้านค้า เลือกสกุลเงินฐานของวงเงินในการตั้งค่าวงเงินชำระเริ่มต้นของตัวแทนหลัก', 'ในการตั้งค่าวงเงินชำระเริ่มต้นของร้านค้า เลือกตามตัวแทนหลักหรือเลือกเองแล้วบันทึก'] }]
+      }
+    },
     {
       version: '9.10', kind: 'minor', date: '2026-12-12',
       items: {

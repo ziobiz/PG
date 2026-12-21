@@ -444,26 +444,100 @@ public class TazapayApiClient {
             return false;
         }
         JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+        if (hasOpenAttempt(data)) {
+            return false;
+        }
         String pay = textDeep(data, "payment_status").toLowerCase(Locale.ROOT);
-        if (pay.contains("paid") || pay.contains("succeed") || pay.contains("success")) {
+        if (isOpenToken(pay) || isFailedToken(pay)) {
+            return false;
+        }
+        if (isPaidToken(pay)) {
             return true;
         }
-        String st = textDeep(data, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
-        return st.contains("succeed") || st.contains("success") || st.contains("paid")
-                || st.contains("complete") || st.equals("captured");
+        String st = textDeep(data, "status", "state").toLowerCase(Locale.ROOT);
+        if (isOpenToken(st) || isFailedToken(st)) {
+            return false;
+        }
+        return isPaidToken(st);
     }
 
     public static boolean isFailedStatus(JsonNode root) {
         if (root == null) {
             return false;
         }
-        if (isPaidStatus(root)) {
+        if (isPaidStatus(root) || isUnsettledStatus(root)) {
             return false;
         }
         JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
         String st = textDeep(data, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
-        return st.contains("fail") || st.contains("cancel") || st.contains("expire")
-                || st.contains("void") || st.contains("decline");
+        String attempt = attemptStatus(data);
+        return isFailedToken(st) || isFailedToken(attempt);
+    }
+
+    /** 승인 전 대기. unpaid·incomplete·requires_action 은 성공이 아니다. */
+    public static boolean isUnsettledStatus(JsonNode root) {
+        if (root == null || isPaidStatus(root)) {
+            return false;
+        }
+        JsonNode data = root.has("data") && root.get("data").isObject() ? root.get("data") : root;
+        if (hasOpenAttempt(data)) {
+            return true;
+        }
+        String pay = textDeep(data, "payment_status").toLowerCase(Locale.ROOT);
+        String st = textDeep(data, "status", "state").toLowerCase(Locale.ROOT);
+        return isOpenToken(pay) || isOpenToken(st);
+    }
+
+    private static boolean hasOpenAttempt(JsonNode data) {
+        String attempt = attemptStatus(data);
+        return isOpenToken(attempt) || attempt.contains("requires_action") || attempt.contains("incomplete");
+    }
+
+    private static String attemptStatus(JsonNode data) {
+        if (data == null) {
+            return "";
+        }
+        JsonNode attempt = data.get("latest_payment_attempt_data");
+        if (attempt != null && attempt.isObject()) {
+            String st = textDeep(attempt, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
+            if (!st.isBlank()) {
+                return st;
+            }
+        }
+        JsonNode attempts = data.get("payment_attempts");
+        if (attempts != null && attempts.isArray() && attempts.size() > 0) {
+            JsonNode last = attempts.get(attempts.size() - 1);
+            return textDeep(last, "status", "payment_status", "state").toLowerCase(Locale.ROOT);
+        }
+        return "";
+    }
+
+    private static boolean isPaidToken(String raw) {
+        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (v.isEmpty() || isOpenToken(v) || isFailedToken(v)) {
+            return false;
+        }
+        return "paid".equals(v) || "succeeded".equals(v) || "success".equals(v)
+                || "completed".equals(v) || "complete".equals(v) || "captured".equals(v);
+    }
+
+    private static boolean isOpenToken(String raw) {
+        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (v.isEmpty()) {
+            return false;
+        }
+        return v.contains("unpaid") || v.contains("incomplete") || v.contains("requires_action")
+                || v.contains("pending") || v.contains("processing") || "created".equals(v)
+                || "open".equals(v) || "requires_payment_method".equals(v);
+    }
+
+    private static boolean isFailedToken(String raw) {
+        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (v.isEmpty() || isOpenToken(v)) {
+            return false;
+        }
+        return v.contains("fail") || v.contains("cancel") || v.contains("expire")
+                || v.contains("void") || v.contains("decline");
     }
 
     private Map<String, Object> postSessionJson(TazapayCredentials creds, String path, ObjectNode body,

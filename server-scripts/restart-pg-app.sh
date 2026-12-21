@@ -188,7 +188,15 @@ echo "2) pg-app 기동 (prod)..."
 echo "   DB·JPA validate 때문에 약 1분 걸릴 수 있습니다. 완료 전 재실행 금지."
 if [[ "$USE_SYSTEMD" -eq 1 ]]; then
   # env 파일에 DB_* 반영(서버 restart 스크립트 ★ 블록과 동기화)
+  # OPS_SYNC_TOKEN 등 기존 값 보존(덮어쓰기 전 백업)
   ENV_FILE="$PG_APP_DIR/pg-app.env"
+  OPS_SYNC_TOKEN_KEEP=""
+  if [[ -f "$ENV_FILE" ]]; then
+    OPS_SYNC_TOKEN_KEEP=$(grep -E '^OPS_SYNC_TOKEN=' "$ENV_FILE" 2>/dev/null | tail -n1 | sed 's/^OPS_SYNC_TOKEN=//' || true)
+  fi
+  if [[ -z "${OPS_SYNC_TOKEN_KEEP}" && -n "${OPS_SYNC_TOKEN:-}" ]]; then
+    OPS_SYNC_TOKEN_KEEP="$OPS_SYNC_TOKEN"
+  fi
   umask 077
   cat >"$ENV_FILE" <<EOF
 DB_HOST=${DB_HOST}
@@ -199,6 +207,9 @@ PG_SCRIPTS_DIR=${PG_SCRIPTS_DIR:-$PG_APP_DIR/scripts}
 PG_NOTIFY_ALLOWED_CIDRS=${PG_NOTIFY_ALLOWED_CIDRS:-172.235.192.86,127.0.0.1,::1}
 APP_SETTLEMENT_AUTO_RUN=${APP_SETTLEMENT_AUTO_RUN:-true}
 EOF
+  if [[ -n "${OPS_SYNC_TOKEN_KEEP}" ]]; then
+    printf 'OPS_SYNC_TOKEN=%s\n' "$OPS_SYNC_TOKEN_KEEP" >>"$ENV_FILE"
+  fi
   chmod 600 "$ENV_FILE" 2>/dev/null || true
   systemctl start pg-app.service
   echo "   systemd: systemctl start pg-app.service"

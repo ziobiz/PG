@@ -1,0 +1,130 @@
+package com.pg.controller.api.ops;
+
+import com.pg.service.ops.OpsExportService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * ON(on.icopay.net) 본사정산 사이트용 읽기 전용 Export API.
+ * 세션 HQ API와 분리. Bearer {@code app.ops.syncToken} ({@code OPS_SYNC_TOKEN}).
+ * additive — NOTI 무관.
+ */
+@RestController
+@RequestMapping(value = "/api/ops/export/v1", produces = "application/json")
+public class ApiOpsExportController {
+
+    private final OpsExportService opsExportService;
+
+    @Value("${app.ops.syncToken:}")
+    private String opsSyncToken;
+
+    public ApiOpsExportController(OpsExportService opsExportService) {
+        this.opsExportService = opsExportService;
+    }
+
+    private boolean authorized(String authorization) {
+        if (!StringUtils.hasText(opsSyncToken)) {
+            return false;
+        }
+        if (!StringUtils.hasText(authorization) || !authorization.startsWith("Bearer ")) {
+            return false;
+        }
+        String token = authorization.substring("Bearer ".length()).trim();
+        return opsSyncToken.equals(token);
+    }
+
+    private ResponseEntity<Map<String, Object>> unauthorized() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", false);
+        body.put("error", "unauthorized");
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
+    private Map<String, Object> envelope(List<?> items) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        body.put("exportedAt", Instant.now().toString());
+        body.put("cursor", null);
+        body.put("items", items);
+        return body;
+    }
+
+    @GetMapping("/health")
+    public ResponseEntity<Map<String, Object>> health(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", true);
+        body.put("service", "icopay-ops-export");
+        body.put("exportedAt", Instant.now().toString());
+        return ResponseEntity.ok(body);
+    }
+
+    @GetMapping("/psps")
+    public ResponseEntity<Map<String, Object>> psps(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listPsps()));
+    }
+
+    @GetMapping("/orgs")
+    public ResponseEntity<Map<String, Object>> orgs(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam(value = "updatedSince", required = false) String updatedSince) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listOrgs(updatedSince)));
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<Map<String, Object>> users(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam(value = "updatedSince", required = false) String updatedSince) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listUsers(updatedSince)));
+    }
+
+    @GetMapping("/transactions/daily")
+    public ResponseEntity<Map<String, Object>> dailyTxns(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam("from") String from,
+            @RequestParam("to") String to,
+            @RequestParam(value = "psp", required = false) String psp,
+            @RequestParam(value = "currency", required = false) String currency) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(
+                opsExportService.listDailyTransactions(from, to, psp, currency)));
+    }
+
+    @GetMapping("/fee-schedules")
+    public ResponseEntity<Map<String, Object>> feeSchedules(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam(value = "psp", required = false) String psp,
+            @RequestParam(value = "asOf", required = false) String asOf) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listFeeSchedules(psp, asOf)));
+    }
+}

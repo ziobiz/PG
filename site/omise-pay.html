@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <title>ICOPAY</title>
+  <style>
+    body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f5;color:#15201c}
+    main{max-width:420px;margin:32px auto;background:#fff;border:1px solid #dce3df;border-radius:12px;padding:20px}
+    h1{font-size:1.15rem;margin:0 0 8px}
+    p{color:#56635d;font-size:14px;line-height:1.5;margin:6px 0}
+    .amt{font-size:1.35rem;color:#15201c;font-weight:650}
+    label{display:block;font-size:12px;color:#56635d;margin-top:10px}
+    input{width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #cfd8d3;border-radius:8px;font-size:15px}
+    input:disabled{background:#eef2f0;color:#56635d}
+    .row{display:flex;gap:10px}
+    .row>div{flex:1}
+    button{width:100%;margin-top:16px;background:#0a6b5c;color:#fff;border:0;border-radius:8px;padding:12px;font-size:15px}
+    button:disabled{opacity:.6}
+    .err{color:#a3263a;font-size:14px}
+    .ok{color:#0a6b5c;font-size:14px}
+    .hint{font-size:12px;color:#7a8781;margin:4px 0 0}
+  </style>
+  <script src="/js/blocked-customer-notice.js?v=2"></script>
+</head>
+<body>
+<main>
+  <h1>ICOPAY</h1>
+  <p id="lead"></p>
+  <p id="merchant"></p>
+  <div id="cardForm">
+    <label data-i="product"><input id="productName" maxlength="120" /></label>
+    <label data-i="amountLabel"><input id="amountInput" inputmode="decimal" /></label>
+    <p class="hint" id="amountHint"></p>
+    <p class="amt" id="amountLocked" hidden></p>
+    <p id="order"></p>
+    <label data-i="cardName"><input id="cardName" autocomplete="cc-name" /></label>
+    <label data-i="cardNumber"><input id="cardNumber" inputmode="numeric" autocomplete="cc-number" /></label>
+    <div class="row">
+      <div><label data-i="expMonth"><input id="expMonth" inputmode="numeric" placeholder="MM" maxlength="2" /></label></div>
+      <div><label data-i="expYear"><input id="expYear" inputmode="numeric" placeholder="YYYY" maxlength="4" /></label></div>
+      <div><label data-i="cvv"><input id="cvv" inputmode="numeric" autocomplete="cc-csc" maxlength="4" /></label></div>
+    </div>
+    <button type="button" id="pay"></button>
+  </div>
+  <p class="err" id="msg" hidden></p>
+</main>
+<script>
+(function () {
+  var T = {
+    KO: {
+      lead: '주문 내용을 확인한 뒤 결제를 진행합니다.', pay: '결제하기', wait: '결제 처리 중…',
+      order: '주문번호', product: '상품', amountLabel: '금액 (THB)', amountHint: 'Omise 샌드박스 최소 금액은 THB 20 입니다.',
+      cardName: '카드 소유자', cardNumber: '카드번호', expMonth: '월', expYear: '년', cvv: 'CVC',
+      err: '결제를 완료하지 못했습니다.', needAmount: '금액을 입력하세요. (최소 THB 20)', needKey: '결제 키가 없습니다. 결제대행사 설정의 Omise public/secret 키를 확인하세요.',
+      ok: '결제가 완료되었습니다.', returning: '인증 결과를 확인하는 중…'
+    },
+    EN: {
+      lead: 'Review the order, then continue.', pay: 'Pay', wait: 'Processing…',
+      order: 'Order', product: 'Item', amountLabel: 'Amount (THB)', amountHint: 'Omise sandbox minimum is THB 20.',
+      cardName: 'Name on card', cardNumber: 'Card number', expMonth: 'MM', expYear: 'YYYY', cvv: 'CVC',
+      err: 'Payment could not be completed.', needAmount: 'Enter an amount (min THB 20).', needKey: 'Payment key missing. Check Omise public/secret keys in acquirer settings.',
+      ok: 'Payment completed.', returning: 'Checking authentication…'
+    },
+    JP: {
+      lead: '注文内容を確認してからお支払いください。', pay: '支払う', wait: '処理中…',
+      order: '注文番号', product: '商品', amountLabel: '金額 (THB)', amountHint: 'Omiseサンドボックスの最低額はTHB 20です。',
+      cardName: 'カード名義', cardNumber: 'カード番号', expMonth: '月', expYear: '年', cvv: 'CVC',
+      err: 'お支払いを完了できませんでした。', needAmount: '金額を入力してください（最低 THB 20）。', needKey: '決済キーがありません。Omise public/secretキーを確認してください。',
+      ok: 'お支払いが完了しました。', returning: '認証結果を確認中…'
+    },
+    CH: {
+      lead: '请确认订单后继续付款。', pay: '付款', wait: '处理中…',
+      order: '订单号', product: '商品', amountLabel: '金额 (THB)', amountHint: 'Omise 沙箱最低金额为 THB 20。',
+      cardName: '持卡人', cardNumber: '卡号', expMonth: '月', expYear: '年', cvv: 'CVC',
+      err: '未能完成付款。', needAmount: '请输入金额（最低 THB 20）。', needKey: '缺少支付密钥。请检查 Omise public/secret 密钥。',
+      ok: '付款已完成。', returning: '正在确认认证结果…'
+    },
+    TH: {
+      lead: 'ตรวจคำสั่งซื้อแล้วดำเนินการชำระ', pay: 'ชำระเงิน', wait: 'กำลังดำเนินการ…',
+      order: 'เลขคำสั่งซื้อ', product: 'สินค้า', amountLabel: 'จำนวนเงิน (THB)', amountHint: 'ขั้นต่ำแซนด์บ็อกซ์ Omise คือ THB 20',
+      cardName: 'ชื่อบนบัตร', cardNumber: 'เลขบัตร', expMonth: 'เดือน', expYear: 'ปี', cvv: 'CVC',
+      err: 'ชำระเงินไม่สำเร็จ', needAmount: 'กรอกจำนวนเงิน (ขั้นต่ำ THB 20)', needKey: 'ไม่มีคีย์ชำระ ตรวจ public/secret ของ Omise',
+      ok: 'ชำระเงินสำเร็จ', returning: 'กำลังตรวจผลยืนยัน…'
+    }
+  };
+  var q = new URLSearchParams(location.search);
+  var hashQ = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+  function qp(name) { return (q.get(name) || hashQ.get(name) || '').trim(); }
+  var lang = String(qp('lang') || qp('langCode') || 'KO').toUpperCase();
+  if (lang === 'ENG') lang = 'EN';
+  if (lang === 'JPN') lang = 'JP';
+  if (lang === 'CHN') lang = 'CH';
+  if (lang === 'THA') lang = 'TH';
+  var pack = T[lang] || T.KO;
+  document.getElementById('lead').textContent = pack.lead;
+  document.getElementById('pay').textContent = pack.pay;
+  document.getElementById('amountHint').textContent = pack.amountHint;
+  document.querySelectorAll('[data-i]').forEach(function (el) {
+    var k = el.getAttribute('data-i');
+    var inp = el.querySelector('input');
+    if (inp && pack[k]) el.insertBefore(document.createTextNode(pack[k]), inp);
+  });
+
+  var sessionData = {};
+  var publicKey = '';
+  var jsUrl = 'https://cdn.omise.co/omise.js';
+  var amountLocked = false;
+  var orderLocked = false;
+
+  function showMsg(text, ok) {
+    var el = document.getElementById('msg');
+    el.hidden = false;
+    el.className = ok ? 'ok' : 'err';
+    el.textContent = text || (ok ? pack.ok : pack.err);
+  }
+
+  function genOrderNo() {
+    var t = Date.now().toString(36).toUpperCase();
+    var r = Math.random().toString(36).slice(2, 8).toUpperCase();
+    return ('OM' + t + r).slice(0, 20);
+  }
+
+  function showOrder(data) {
+    if (!data) return;
+    sessionData = Object.assign({}, sessionData, data);
+    publicKey = data.omisePublicKey || publicKey;
+    jsUrl = data.omiseJsUrl || jsUrl;
+    if (data.merchantName) {
+      document.getElementById('merchant').textContent = data.merchantName;
+    }
+    var name = data.productName || data.item || qp('item') || qp('productName') || '';
+    var pn = document.getElementById('productName');
+    if (name) {
+      pn.value = name;
+      if (data.productName || data.item) {
+        pn.disabled = true;
+      }
+    }
+    var amt = data.amount != null && String(data.amount).trim() !== ''
+      ? String(data.amount).trim()
+      : (qp('amount') || qp('amt') || '');
+    var cur = data.displayCurrency || data.currency || data.checkoutCurrencyCode || data.urlPaySettlementCurrencyCode || 'THB';
+    var amtInp = document.getElementById('amountInput');
+    var amtLock = document.getElementById('amountLocked');
+    if (amt) {
+      amountLocked = !!(data.amount != null && String(data.amount).trim() !== '');
+      if (amountLocked) {
+        amtInp.hidden = true;
+        amtInp.disabled = true;
+        amtLock.hidden = false;
+        amtLock.textContent = cur + ' ' + amt;
+      } else {
+        amtInp.value = amt;
+      }
+    } else {
+      amtInp.placeholder = cur;
+    }
+    var order = data.orderNo || qp('orderNo') || qp('order') || '';
+    if (order) {
+      orderLocked = true;
+      sessionData.orderNo = order;
+      document.getElementById('order').textContent = pack.order + ' ' + order;
+    }
+  }
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      if (window.Omise) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('Omise.js')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function completeReturn(compId, orderNo) {
+    document.getElementById('cardForm').hidden = true;
+    showMsg(pack.returning, true);
+    return fetch('/api/pay/omise/complete-return', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ compId: compId, orderNo: orderNo })
+    }).then(function (r) { return r.json(); }).then(function (body) {
+      var data = body && (body.data || body);
+      if (body && body.success && data && (data.paymentStatus === 'PAID' || data.status === 'successful')) {
+        showMsg(pack.ok, true);
+        return;
+      }
+      showMsg((body && body.message) || pack.err, false);
+    }).catch(function () { showMsg(pack.err, false); });
+  }
+
+  function resolveCompId() {
+    var raw = qp('m') || qp('compId') || qp('merchant');
+    if (raw) return raw;
+    try {
+      /* /checkout/{compId} forward 시 브라우저 URL에 m= 이 없음 → path에서 복원 */
+      var path = (location.pathname || '').replace(/\/+$/, '');
+      var seg = path.split('/').filter(Boolean);
+      var roots = { checkout: 1, 'omise-pay': 1, pay: 1 };
+      if (seg.length >= 2 && roots[String(seg[0]).toLowerCase().replace(/\.html$/i, '')] && String(seg[1]).indexOf('.') < 0) {
+        return decodeURIComponent(String(seg[1])).trim();
+      }
+      var m = path.match(/\/(?:checkout|omise-pay)(?:\.html)?\/([^/?#]+)/i);
+      if (m && m[1]) return decodeURIComponent(m[1]).trim();
+    } catch (e) {}
+    return '';
+  }
+
+  var session = qp('session');
+  var comp = resolveCompId();
+  var rt = qp('rt');
+  var isReturn = qp('omiseReturn') === '1' || qp('omiseReturn') === 'true';
+
+  function afterContext() {
+    if (isReturn || rt) {
+      var resolveP = rt
+        ? fetch('/api/pay/omise/resolve-return?rt=' + encodeURIComponent(rt), { credentials: 'same-origin' }).then(function (r) { return r.json(); })
+        : Promise.resolve({ success: true, data: { compId: sessionData.compId || comp, orderNo: sessionData.orderNo || qp('orderNo') } });
+      resolveP.then(function (body) {
+        var data = body && body.data ? body.data : {};
+        if (body && body.success) {
+          completeReturn(data.compId || comp, data.orderNo || qp('orderNo'));
+        } else {
+          showMsg((body && body.message) || pack.err, false);
+        }
+      });
+    }
+  }
+
+  var url = '';
+  if (session) {
+    url = '/api/middleware/v1/merchant/checkout/session?token=' + encodeURIComponent(session);
+  } else if (comp) {
+    url = '/api/pay/omise/checkout-context?compId=' + encodeURIComponent(comp);
+  }
+  var boot = url
+    ? fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (body) {
+        if (body && body.success && body.data) {
+          showOrder(body.data);
+          if (!publicKey) {
+            showMsg(pack.needKey, false);
+          }
+        } else if (body && body.message) {
+          showMsg(body.message, false);
+        }
+      }).catch(function () { showMsg(pack.err, false); })
+    : Promise.resolve(showOrder({ orderNo: qp('orderNo') || '', compId: comp, amount: qp('amount') || '' }));
+
+  boot.then(afterContext);
+
+  document.getElementById('pay').addEventListener('click', function () {
+    var el = document.getElementById('msg');
+    var btn = document.getElementById('pay');
+    el.hidden = true;
+    btn.disabled = true;
+    btn.textContent = pack.wait;
+    if (!publicKey) {
+      showMsg(pack.needKey || pack.err, false);
+      btn.disabled = false;
+      btn.textContent = pack.pay;
+      return;
+    }
+    var amtRaw = amountLocked
+      ? String(sessionData.amount || '').trim()
+      : String(document.getElementById('amountInput').value || '').replace(/,/g, '').trim();
+    var amtNum = parseFloat(amtRaw);
+    if (!amtRaw || isNaN(amtNum) || amtNum < 20) {
+      showMsg(pack.needAmount, false);
+      btn.disabled = false;
+      btn.textContent = pack.pay;
+      return;
+    }
+    var orderNo = sessionData.orderNo || qp('orderNo') || '';
+    if (!orderNo) {
+      orderNo = genOrderNo();
+      sessionData.orderNo = orderNo;
+      document.getElementById('order').textContent = pack.order + ' ' + orderNo;
+    }
+    var productName = String(document.getElementById('productName').value || sessionData.productName || sessionData.item || 'Item').trim();
+    loadScript(jsUrl).then(function () {
+      window.Omise.setPublicKey(publicKey);
+      window.Omise.createToken('card', {
+        name: document.getElementById('cardName').value,
+        number: document.getElementById('cardNumber').value.replace(/\s+/g, ''),
+        expiration_month: document.getElementById('expMonth').value,
+        expiration_year: document.getElementById('expYear').value,
+        security_code: document.getElementById('cvv').value
+      }, function (statusCode, response) {
+        if (statusCode !== 200 || !response || !response.id) {
+          showMsg((response && (response.message || response.code)) || pack.err, false);
+          btn.disabled = false;
+          btn.textContent = pack.pay;
+          return;
+        }
+        var payload = {
+          compId: sessionData.compId || comp,
+          orderNo: orderNo,
+          amount: amtNum,
+          currency: sessionData.currency || sessionData.settlementCurrency || sessionData.checkoutCurrencyCode || 'THB',
+          productName: productName,
+          item: productName,
+          sessionToken: session || sessionData.sessionToken || '',
+          omiseToken: response.id,
+          langCode: (lang === 'EN' ? 'ENG' : lang === 'JP' ? 'JPN' : lang === 'CH' ? 'CHN' : lang === 'TH' ? 'THA' : 'KOR'),
+          lang: (lang === 'EN' ? 'ENG' : lang === 'JP' ? 'JPN' : lang === 'CH' ? 'CHN' : lang === 'TH' ? 'THA' : 'KOR')
+        };
+        fetch('/api/pay/omise/sale', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) { return r.json(); }).then(function (body) {
+          var data = body && (body.data || body);
+          if (body && body.success && data && data.redirectUrl) {
+            location.href = data.redirectUrl;
+            return;
+          }
+          if (body && body.success && data && (data.paymentStatus === 'PAID' || data.status === 'successful')) {
+            showMsg(pack.ok, true);
+            btn.disabled = false;
+            btn.textContent = pack.pay;
+            return;
+          }
+          var failMsg = (body && body.message) || (data && data.message) || pack.err;
+          if (body && body.errorCode) failMsg = failMsg + ' [' + body.errorCode + ']';
+          showMsg(failMsg, false);
+          btn.disabled = false;
+          btn.textContent = pack.pay;
+        }).catch(function () {
+          showMsg(pack.err, false);
+          btn.disabled = false;
+          btn.textContent = pack.pay;
+        });
+      });
+    }).catch(function () {
+      showMsg(pack.err, false);
+      btn.disabled = false;
+      btn.textContent = pack.pay;
+    });
+  });
+})();
+</script>
+</body>
+</html>

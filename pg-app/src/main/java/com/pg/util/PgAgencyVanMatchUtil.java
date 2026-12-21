@@ -128,6 +128,10 @@ public final class PgAgencyVanMatchUtil {
             if (PgVendor.isTazapayFamily(pgCd)) {
                 ors.add(cb.like(vanUpper, "TAZAPAY%"));
             }
+            if (PgVendor.isOmiseFamily(pgCd)) {
+                ors.add(cb.like(vanUpper, "OMISE%"));
+                ors.add(cb.like(vanUpper, "OPN%"));
+            }
             if (PgVendor.isCryptoFamily(pgCd) || "CRYPTO".equalsIgnoreCase(pgCd)) {
                 ors.add(cb.like(vanUpper, "CRYPTO%"));
                 try {
@@ -147,7 +151,7 @@ public final class PgAgencyVanMatchUtil {
             case "KSNET", "KSPAY", "PAYSO", "PAYSOLUTIONS", "CHILLPAY", "CHILL",
                     "JPAY", "ELEMENTPAY", "ELEMENT", "EP", "EXIMBAY", "ILK", "ILKPAY",
                     "OX", "OXPAY", "QXIPAY", "QXPAY", "OMSPAY", "WAYLAR",
-                    "QBANG", "QBANK", "QRBANK", "PAYPAY", "TAZAPAY", "CRYPTO" -> true;
+                    "QBANG", "QBANK", "QRBANK", "PAYPAY", "TAZAPAY", "OMISE", "OPN", "CRYPTO" -> true;
             default -> false;
         };
     }

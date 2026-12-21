@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /** NOTI 비동기 보완 — Tazapay webhook 적재. */
@@ -73,10 +74,14 @@ public class TazapayNotifyToTrnsctnService implements PgNotifyInboundTxnHandler 
             return true;
         }
         notifyIdempotencyLock.lock("TAZAPAY", "ORD:" + comp + "|" + orderNo + "|" + payinId);
-        boolean paid = TazapayApiClient.isPaidStatus(data);
-        boolean failed = TazapayApiClient.isFailedStatus(data);
+        boolean paid = TazapayApiClient.isPaidStatus(root);
+        boolean failed = TazapayApiClient.isFailedStatus(root);
+        boolean unsettled = TazapayApiClient.isUnsettledStatus(root)
+                || text(root, "type", "event").toLowerCase(Locale.ROOT).contains("requires_action");
         Optional<PgTrnsctn> updated = Optional.empty();
-        if (failed) {
+        if (unsettled && !paid) {
+            updated = tazapaySaleRecordService.reopenFalsePaid(orderNo, comp);
+        } else if (failed) {
             updated = tazapaySaleRecordService.applyFailedOutcome(orderNo, comp, payinId,
                     "TAZAPAY_ASYNC_FAIL", "Tazapay async fail");
         } else if (paid) {

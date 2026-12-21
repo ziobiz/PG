@@ -222,6 +222,9 @@ public class NeutralCheckoutRouteController {
             if (PgVendor.isTazapayFamily(opPg)) {
                 return "/tazapay-pay.html" + q;
             }
+            if (PgVendor.isOmiseFamily(opPg)) {
+                return "/omise-pay.html" + q;
+            }
             if (PgVendor.isQbangFamily(opPg)) {
                 return "/qbang-pay.html" + withParam(q, "payMeans", "QR");
             }

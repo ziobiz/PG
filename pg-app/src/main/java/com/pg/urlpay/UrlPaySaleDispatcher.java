@@ -11,6 +11,7 @@ import com.pg.service.OmspayPaymentService;
 import com.pg.service.PaysoPaymentService;
 import com.pg.service.KsnetPaymentService;
 import com.pg.service.TazapayPaymentService;
+import com.pg.service.OmisePaymentService;
 import com.pg.service.QbangPaymentService;
 import com.pg.service.MerchantPayLimitService;
 import com.pg.service.MerchantPgBindingRouterService;
@@ -41,6 +42,7 @@ public class UrlPaySaleDispatcher {
     private final PaysoPaymentService paysoPaymentService;
     private final KsnetPaymentService ksnetPaymentService;
     private final TazapayPaymentService tazapayPaymentService;
+    private final OmisePaymentService omisePaymentService;
     private final QbangPaymentService qbangPaymentService;
     private final UrlPayVendorCapabilityRegistry capabilityRegistry;
     private final UrlPayChargeResolutionService urlPayChargeResolutionService;
@@ -60,6 +62,7 @@ public class UrlPaySaleDispatcher {
                                 PaysoPaymentService paysoPaymentService,
                                 KsnetPaymentService ksnetPaymentService,
                                 TazapayPaymentService tazapayPaymentService,
+                                OmisePaymentService omisePaymentService,
                                 QbangPaymentService qbangPaymentService,
                                 UrlPayVendorCapabilityRegistry capabilityRegistry,
                                 UrlPayChargeResolutionService urlPayChargeResolutionService,
@@ -78,6 +81,7 @@ public class UrlPaySaleDispatcher {
         this.paysoPaymentService = paysoPaymentService;
         this.ksnetPaymentService = ksnetPaymentService;
         this.tazapayPaymentService = tazapayPaymentService;
+        this.omisePaymentService = omisePaymentService;
         this.qbangPaymentService = qbangPaymentService;
         this.capabilityRegistry = capabilityRegistry;
         this.urlPayChargeResolutionService = urlPayChargeResolutionService;
@@ -208,6 +212,7 @@ public class UrlPaySaleDispatcher {
             case PAYSO_REDIRECT_SALE -> paysoPaymentService.startRedirect(orgUnitId, body, request, clientIp);
             case KSNET_SDK_SALE -> ksnetPaymentService.executeSale(orgUnitId, body, request, clientIp);
             case TAZAPAY_EMBED_SALE -> tazapayPaymentService.executeSale(orgUnitId, body, request, clientIp);
+            case OMISE_INLINE_SALE -> omisePaymentService.executeSale(orgUnitId, body, request, clientIp);
             case OX_APPROVAL_PENDING -> fail(
                     "카드 승인을 준비 중입니다. 잠시 후 다시 시도해 주세요.",
                     "APPROVAL_NOT_READY");

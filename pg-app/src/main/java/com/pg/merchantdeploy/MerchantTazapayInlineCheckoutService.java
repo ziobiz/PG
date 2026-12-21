@@ -10,6 +10,7 @@ import com.pg.repository.PgTrnsctnRepository;
 import com.pg.service.ChillPayService;
 import com.pg.service.MerchantChatbotProductService;
 import com.pg.service.OrgServiceUseService;
+import com.pg.service.TazapayCardCheckoutModeResolver;
 import com.pg.service.TazapayMerchantMethodScopeService;
 import com.pg.service.TazapayPaymentMethodCatalog;
 import com.pg.service.UrlPayDisplayFxService;
@@ -40,6 +41,7 @@ public class MerchantTazapayInlineCheckoutService {
     private final UrlPayDisplayFxService urlPayDisplayFxService;
     private final MerchantCheckoutPrepareCurrencyService prepareCurrencyService;
     private final TazapayMerchantMethodScopeService methodScopeService;
+    private final TazapayCardCheckoutModeResolver cardCheckoutModeResolver;
 
     public MerchantTazapayInlineCheckoutService(OrgUnitRepository orgUnitRepository,
                                                 MerchantProfileRepository merchantProfileRepository,
@@ -51,7 +53,8 @@ public class MerchantTazapayInlineCheckoutService {
                                                 ChillPayService chillPayService,
                                                 UrlPayDisplayFxService urlPayDisplayFxService,
                                                 MerchantCheckoutPrepareCurrencyService prepareCurrencyService,
-                                                TazapayMerchantMethodScopeService methodScopeService) {
+                                                TazapayMerchantMethodScopeService methodScopeService,
+                                                TazapayCardCheckoutModeResolver cardCheckoutModeResolver) {
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
         this.orgServiceUseService = orgServiceUseService;
@@ -63,6 +66,7 @@ public class MerchantTazapayInlineCheckoutService {
         this.urlPayDisplayFxService = urlPayDisplayFxService;
         this.prepareCurrencyService = prepareCurrencyService;
         this.methodScopeService = methodScopeService;
+        this.cardCheckoutModeResolver = cardCheckoutModeResolver;
     }
 
     public Map<String, Object> prepare(Long orgUnitId, Map<String, Object> body, HttpServletRequest request) {
@@ -130,9 +134,18 @@ public class MerchantTazapayInlineCheckoutService {
         tokenService.parseValid(sessionToken, MerchantPgBrokerVendor.TAZAPAY)
                 .ifPresent(s -> data.putAll(tokenService.toClientPublicMap(s)));
         data.put("sessionToken", sessionToken);
-        data.put("payUrl", NeutralCheckoutRoute.buildPayUrl(base, ou.getCode(), sessionToken, langCode, true));
+        String cardMode = cardCheckoutModeResolver.resolve(orgUnitId, body);
+        String payUrl = NeutralCheckoutRoute.buildPayUrl(base, ou.getCode(), sessionToken, langCode, true);
+        if (TazapayCardCheckoutModeResolver.isHosted(cardMode)) {
+            payUrl = payUrl + (payUrl.contains("?") ? "&" : "?") + "tzFlow=HOSTED";
+        } else {
+            payUrl = payUrl + (payUrl.contains("?") ? "&" : "?") + "tzFlow=INLINE";
+        }
+        data.put("payUrl", payUrl);
         data.put("embedScriptUrl", (base.isEmpty() ? "" : base) + "/v1/embed-checkout/" + ou.getCode());
-        data.put("integrationMode", "INLINE");
+        data.put("integrationMode", cardMode);
+        data.put("tazapayCardMode", cardMode);
+        data.put("tazapayHostedCard", TazapayCardCheckoutModeResolver.isHosted(cardMode));
         data.put("pgVendor", MerchantApiResponseMapper.MERCHANT_FACING_BRAND);
         List<String> visible = methodScopeService.resolveOrEmpty(orgUnitId);
         data.put("paymentMethods", TazapayPaymentMethodCatalog.toPublicMethodList(visible));

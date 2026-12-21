@@ -41,6 +41,7 @@ public class MerchantUnifiedInlineCheckoutService {
     private final MerchantPaysoInlineCheckoutService paysoInlineCheckoutService;
     private final MerchantKsnetInlineCheckoutService ksnetInlineCheckoutService;
     private final MerchantTazapayInlineCheckoutService tazapayInlineCheckoutService;
+    private final MerchantOmiseInlineCheckoutService omiseInlineCheckoutService;
     private final CryptoCheckoutService cryptoCheckoutService;
     private final MerchantInlineCheckoutTokenService tokenService;
     private final MerchantChatbotProductService productService;
@@ -67,6 +68,7 @@ public class MerchantUnifiedInlineCheckoutService {
                                                 MerchantPaysoInlineCheckoutService paysoInlineCheckoutService,
                                                 MerchantKsnetInlineCheckoutService ksnetInlineCheckoutService,
                                                 MerchantTazapayInlineCheckoutService tazapayInlineCheckoutService,
+                                                MerchantOmiseInlineCheckoutService omiseInlineCheckoutService,
                                                 CryptoCheckoutService cryptoCheckoutService,
                                                 MerchantInlineCheckoutTokenService tokenService,
                                                 MerchantChatbotProductService productService,
@@ -91,6 +93,7 @@ public class MerchantUnifiedInlineCheckoutService {
         this.paysoInlineCheckoutService = paysoInlineCheckoutService;
         this.ksnetInlineCheckoutService = ksnetInlineCheckoutService;
         this.tazapayInlineCheckoutService = tazapayInlineCheckoutService;
+        this.omiseInlineCheckoutService = omiseInlineCheckoutService;
         this.cryptoCheckoutService = cryptoCheckoutService;
         this.tokenService = tokenService;
         this.productService = productService;
@@ -205,7 +208,11 @@ public class MerchantUnifiedInlineCheckoutService {
         } else if (PgVendor.isKsnetFamily(opPg)) {
             result = ksnetInlineCheckoutService.prepare(orgUnitId, enriched, request);
         } else if (PgVendor.isTazapayFamily(opPg)) {
+            enriched.put("checkoutChannel", "INLINE");
+            enriched.put("preferredIntegrationMode", "INLINE");
             result = tazapayInlineCheckoutService.prepare(orgUnitId, enriched, request);
+        } else if (PgVendor.isOmiseFamily(opPg)) {
+            result = omiseInlineCheckoutService.prepare(orgUnitId, enriched, request);
         } else if (PgVendor.isCryptoFamily(opPg)) {
             result = cryptoCheckoutService.prepare(orgUnitId, enriched, request);
         } else if (PgVendor.isChillPayFamily(opPg)) {
@@ -271,6 +278,9 @@ public class MerchantUnifiedInlineCheckoutService {
         }
         if (PgVendor.isTazapayFamily(opPg)) {
             return tazapayInlineCheckoutService.orderStatus(orgUnitId, orderNo);
+        }
+        if (PgVendor.isOmiseFamily(opPg)) {
+            return omiseInlineCheckoutService.orderStatus(orgUnitId, orderNo);
         }
         if (PgVendor.isCryptoFamily(opPg)) {
             return cryptoCheckoutService.status(null, orderNo, orgUnitId);

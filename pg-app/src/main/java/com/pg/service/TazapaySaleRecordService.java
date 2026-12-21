@@ -225,7 +225,7 @@ public class TazapaySaleRecordService {
             t.setPayNo(trimTo(referenceId, 50));
         }
         t.setStatus(ST_PAID);
-        t.setPaidAt(LocalDateTime.now());
+        t.setPaidAt(com.pg.util.LedgerPaidAtClock.now());
         t.setChillPaymentStatus("Paid");
         pgTrnsctnRepository.save(t);
         payCardFailCooldownService.applyFromTxn(PgVendor.TAZAPAY, t, prevStatus, prevReason);
@@ -235,6 +235,29 @@ public class TazapaySaleRecordService {
         } catch (Exception e) {
             log.warn("TAZAPAY paid notify: {}", e.getMessage());
         }
+        return Optional.of(t);
+    }
+
+    /** 승인되지 않은 채 성공으로 남은 건을 대기로 되돌립니다. */
+    @Transactional
+    public Optional<PgTrnsctn> reopenFalsePaid(String orderNo, String compId) {
+        if (orderNo == null || orderNo.isBlank() || compId == null || compId.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<PgTrnsctn> txn = PgTrnsctnOrderLookup.findPreferredByMerchantAndOrder(
+                pgTrnsctnRepository, compId.trim(), orderNo.trim());
+        if (txn.isEmpty() || !PgVendor.isTazapayFamily(txn.get().getVan())) {
+            return Optional.empty();
+        }
+        PgTrnsctn t = txn.get();
+        String stNow = t.getStatus() != null ? t.getStatus().trim() : "";
+        if (!ST_PAID.equals(stNow) && !"00".equals(stNow)) {
+            return Optional.empty();
+        }
+        t.setStatus(ST_PENDING);
+        t.setPaidAt(null);
+        t.setChillPaymentStatus("Incomplete");
+        pgTrnsctnRepository.save(t);
         return Optional.of(t);
     }
 

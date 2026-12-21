@@ -11,7 +11,7 @@
   <script src="/js/url-pay-public-shell.js?v=28"></script>
   <script src="/js/jpay-contact-fields.js?v=8"></script>
   <script src="/js/icopay-card-pay-policy.js?v=7"></script>
-  <script src="/js/tazapay-pay-msg-i18n.js?v=7"></script>
+  <script src="/js/tazapay-pay-msg-i18n.js?v=8"></script>
   <script src="/js/icopay-pay-method-logos.js?v=2"></script>
   <style>
     .tz-method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -204,6 +204,12 @@
     var selectedMethod = 'CARD';
     var methodsLoaded = false;
     var lastPolicy = null;
+    var cardCheckoutMode = 'INLINE';
+
+    function isHostedCardMode() {
+      var m = String(cardCheckoutMode || '').toUpperCase();
+      return m === 'HOSTED' || m === 'REDIRECT' || m === 'REDIRECT_UNIFIED';
+    }
 
     function methodLabels() {
       return {
@@ -229,6 +235,9 @@
       var cardWrap = document.getElementById('payCardInputFieldsWrap');
       if (isApm(selectedMethod)) {
         document.getElementById('lead').textContent = pack.leadApm || pack.lead || '';
+        cardWrap.style.display = 'none';
+      } else if (isHostedCardMode()) {
+        document.getElementById('lead').textContent = pack.leadHosted || pack.leadApm || pack.lead || '';
         cardWrap.style.display = 'none';
       } else {
         document.getElementById('lead').textContent = pack.lead || '';
@@ -337,6 +346,15 @@
           return;
         }
         var data = (res && res.data) ? res.data : res;
+        var qFlow = String(new URLSearchParams(location.search).get('tzFlow')
+          || new URLSearchParams(location.search).get('integrationMode') || '').toUpperCase();
+        if (qFlow === 'HOSTED' || qFlow === 'REDIRECT' || qFlow === 'INLINE') {
+          cardCheckoutMode = qFlow === 'INLINE' ? 'INLINE' : 'HOSTED';
+        } else if (data && data.integrationMode) {
+          cardCheckoutMode = String(data.integrationMode).toUpperCase();
+        } else if (data && data.tazapayCardMode) {
+          cardCheckoutMode = String(data.tazapayCardMode).toUpperCase();
+        }
         var list = (data && data.tazapayPaymentMethods) || [];
         var meansQ = String(new URLSearchParams(location.search).get('payMeans') || '').toUpperCase();
         if (meansQ === 'APM' || meansQ === 'WALLET') {
@@ -440,9 +458,19 @@
       return { outer: outer, data: data };
     }
 
+    function closeThreeDs() {
+      var wrap = document.getElementById('tz3dsWrap');
+      if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    }
+
     function pollPaid(compId, orderNo, tries) {
       if (tries <= 0) {
-        showPaidOk();
+        closeThreeDs();
+        document.getElementById('lead').textContent = pack.pending || pack.confirming || '';
+        document.getElementById('payResult').style.display = 'block';
+        document.getElementById('payResult').textContent = pack.pending || pack.confirming || '';
+        document.getElementById('submitBtn').disabled = false;
+        updateLeadForMethod();
         return;
       }
       fetch(API_BASE + '/api/pay/tazapay/result-status?compId=' + encodeURIComponent(compId)
@@ -452,10 +480,12 @@
           var data = res && res.data ? res.data : res;
           var st = String((data && data.paymentStatus) || '').toUpperCase();
           if (st === 'PAID') {
+            closeThreeDs();
             showPaidOk();
             return;
           }
           if (st === 'FAILED') {
+            closeThreeDs();
             showErr(pack.fail);
             document.getElementById('submitBtn').disabled = false;
             updateLeadForMethod();
@@ -528,22 +558,21 @@
       return true;
     }
 
-    function showThreeDs(url) {
+    /**
+     * 3DS/ACS 는 iframe 안에서 완료되지 않는 경우가 많다(은행·Tazapay 콜백).
+     * 전체 페이지로 이동하고, 성공/취소 URL 복귀 후 poll 로 확정한다.
+     */
+    function showThreeDs(url, onReturn) {
       if (!url) return;
       document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
-      var wrap = document.getElementById('tz3dsWrap');
-      if (!wrap) {
-        wrap = document.createElement('div');
-        wrap.id = 'tz3dsWrap';
-        wrap.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:40;padding:12px;';
-        document.body.appendChild(wrap);
+      try {
+        window.location.assign(String(url));
+      } catch (eNav) {
+        window.location.href = String(url);
       }
-      wrap.innerHTML = '';
-      var fr = document.createElement('iframe');
-      fr.src = url;
-      fr.style.cssText = 'width:100%;height:100%;border:0;';
-      fr.setAttribute('title', '3DS');
-      wrap.appendChild(fr);
+      if (typeof onReturn === 'function') {
+        /* 페이지를 떠나므로 콜백은 사용하지 않음 — 복귀 URL 이 finishReturn 처리 */
+      }
     }
 
     function payViaHostedCard(saleData, successUrl, cancelUrl) {
@@ -695,7 +724,15 @@
           }
           if (name === 'open3dsModal' || name === 'load3DS') {
             var url = payload.url || payload.redirect_url || payload.redirectUrl || '';
-            if (url) showThreeDs(proxiedPayinUrl(url));
+            if (url) {
+              showThreeDs(proxiedPayinUrl(url), function (kind) {
+                if (kind === 'cancel') {
+                  finish(new Error(pack.fail || 'Payment failed.'));
+                  return;
+                }
+                finish(null, { pending: true });
+              });
+            }
             return;
           }
           if (name === 'paymentResult') {
@@ -724,23 +761,33 @@
     }
 
     function confirmCard(compId, orderNo, saleData, successUrl, cancelUrl) {
-      if (saleData && String(saleData.payinId || '').indexOf('chk_') === 0) {
-        return confirmCheckoutCard(compId, orderNo, saleData, successUrl, cancelUrl);
+      /* 인라인 카드: 서버 card-confirm (pay_ 공식 confirm / chk_ 레거시 attempt).
+         호스티드만 payViaHostedCard. */
+      var mode = String((saleData && saleData.integrationMode) || '').toUpperCase();
+      if (mode === 'HOSTED') {
+        return payViaHostedCard(saleData, successUrl, cancelUrl).then(function (result) {
+          if (result && result.redirectUrl) {
+            document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
+            showThreeDs(result.redirectUrl, function (kind) {
+              if (kind === 'cancel') {
+                showErr(pack.fail);
+                document.getElementById('submitBtn').disabled = false;
+                updateLeadForMethod();
+                return;
+              }
+              pollPaid(compId, orderNo, 40);
+            });
+            return;
+          }
+          document.getElementById('lead').textContent = pack.confirming || pack.wait || '';
+          pollPaid(compId, orderNo, 10);
+        }).catch(function (err) {
+          showErr(buyerSafeMessage(err && err.message));
+          document.getElementById('submitBtn').disabled = false;
+          updateLeadForMethod();
+        });
       }
-      return payViaHostedCard(saleData, successUrl, cancelUrl).then(function (result) {
-        if (result && result.redirectUrl) {
-          document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
-          showThreeDs(result.redirectUrl);
-          pollPaid(compId, orderNo, 40);
-          return;
-        }
-        document.getElementById('lead').textContent = pack.confirming || pack.wait || '';
-        pollPaid(compId, orderNo, 10);
-      }).catch(function (err) {
-        showErr(buyerSafeMessage(err && err.message));
-        document.getElementById('submitBtn').disabled = false;
-        updateLeadForMethod();
-      });
+      return confirmCheckoutCard(compId, orderNo, saleData, successUrl, cancelUrl);
     }
 
     function confirmCheckoutCard(compId, orderNo, saleData, successUrl, cancelUrl) {
@@ -774,7 +821,15 @@
         }
         if (data && data.redirectUrl) {
           document.getElementById('lead').textContent = pack.wait3ds || pack.wait || '';
-          showThreeDs(data.redirectUrl);
+          showThreeDs(data.redirectUrl, function (kind) {
+            if (kind === 'cancel') {
+              showErr(pack.fail);
+              document.getElementById('submitBtn').disabled = false;
+              updateLeadForMethod();
+              return;
+            }
+            pollPaid(compId, orderNo, 40);
+          });
           pollPaid(compId, orderNo, 40);
           return;
         }
@@ -808,7 +863,7 @@
         showErr(pack.errAmount || 'Amount is required.');
         return;
       }
-      if (!isApm(method)) {
+      if (!isApm(method) && !isHostedCardMode()) {
         var cardErr = validateCard();
         if (cardErr) {
           showErr(cardErr);
@@ -837,6 +892,7 @@
         payTelephone: (q.get('payTelephone') || '').trim(),
         country: (q.get('country') || q.get('payCountry') || (isApm(method) ? 'KR' : (checkoutCountry || ((document.getElementById('currencyHint').textContent || '').trim().toUpperCase() === 'HKD' ? 'HK' : 'US')))).trim(),
         paymentMethod: method,
+        integrationMode: isHostedCardMode() ? 'HOSTED' : 'INLINE',
         txnOrigin: 'URL',
         langCode: LANG,
         lang: LANG,
@@ -852,7 +908,7 @@
           return '';
         })()
       };
-      if (!isApm(method)) {
+      if (!isApm(method) && !isHostedCardMode()) {
         body.payCardno = digitsOnly(document.getElementById('payCardno').value);
         body.payCardBrand = document.getElementById('payCardBrandSelect').value || 'AUTO';
         body.holderName = buyerName;
@@ -864,14 +920,17 @@
         body.compId = compId;
         body.orderNo = orderNo;
         body.amount = amountVal;
-        if (!isApm(method)) {
+        body.integrationMode = isHostedCardMode() ? 'HOSTED' : 'INLINE';
+        if (!isApm(method) && !isHostedCardMode()) {
           body.payCardno = digitsOnly(document.getElementById('payCardno').value);
           body.payCardBrand = document.getElementById('payCardBrandSelect').value || 'AUTO';
         }
       }
       document.getElementById('errMsg').style.display = 'none';
       document.getElementById('submitBtn').disabled = true;
-      document.getElementById('lead').textContent = pack.wait || '';
+      document.getElementById('lead').textContent = (isApm(method) || isHostedCardMode())
+        ? (pack.waitHosted || pack.wait || '')
+        : (pack.wait || '');
       fetch(API_BASE + '/api/pay/url/sale', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -890,8 +949,8 @@
           location.href = data.redirectUrl;
           return;
         }
-        if (isApm(method)) {
-          showErr(buyerSafeMessage((res && res.message) || (outer && outer.message) || pack.errApm, (res && res.errorCode) || (outer && outer.errorCode)));
+        if (isApm(method) || isHostedCardMode()) {
+          showErr(buyerSafeMessage((res && res.message) || (outer && outer.message) || (isApm(method) ? pack.errApm : pack.fail), (res && res.errorCode) || (outer && outer.errorCode)));
           document.getElementById('submitBtn').disabled = false;
           updateLeadForMethod();
           return;
@@ -1014,13 +1073,15 @@
         });
     }
 
-    if (location.search.indexOf('tazapayReturn=1') >= 0 || location.search.indexOf('done=1') >= 0
-        || String(location.hash || '').indexOf('tazapayReturn=1') >= 0) {
-      finishReturn(false);
-      return;
-    }
     if (location.search.indexOf('tazapayCancel=1') >= 0 || String(location.hash || '').indexOf('tazapayCancel=1') >= 0) {
       finishReturn(true);
+      return;
+    }
+    if (location.search.indexOf('tazapayReturn=1') >= 0 || location.search.indexOf('done=1') >= 0
+        || String(location.hash || '').indexOf('tazapayReturn=1') >= 0
+        || !!queryParam('rt')) {
+      /* opaque rt= 복귀(대행사 3ds-callback 후 success_url) 포함 */
+      finishReturn(false);
       return;
     }
 

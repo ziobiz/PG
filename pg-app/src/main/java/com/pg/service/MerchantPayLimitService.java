@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -70,6 +71,7 @@ public class MerchantPayLimitService {
             created.setOrgUnitId(orgUnitId);
             return created;
         });
+        OrgUnit ou = orgUnitRepository.findById(orgUnitId).orElse(null);
         if (dist) {
             ss.setPayLmtTxMax(parseAmt(request.getParameter("payLmtTxMax")));
             ss.setPayLmtTxMin(parseAmt(request.getParameter("payLmtTxMin")));
@@ -78,6 +80,11 @@ public class MerchantPayLimitService {
             ss.setPayLmtYearCorp(parseAmt(request.getParameter("payLmtYearCorp")));
             ss.setPayLmtYearInd(parseAmt(request.getParameter("payLmtYearInd")));
             ss.setPayLmtUiMode(normalizeUiMode(request.getParameter("payLmtUiMode"), false));
+            String picked = normalizeCcy(request.getParameter("payLmtCurrency"));
+            List<String> allowed = currencyList(ou);
+            if (!picked.isBlank() && (allowed.isEmpty() || allowed.contains(picked) || requestContainsCurrency(request, picked))) {
+                ss.setPayLmtCurrency(picked);
+            }
         } else {
             applyMerchant(ss, request, "payLmtTxMax");
             applyMerchant(ss, request, "payLmtTxMin");
@@ -86,6 +93,15 @@ public class MerchantPayLimitService {
             applyMerchant(ss, request, "payLmtYearCorp");
             applyMerchant(ss, request, "payLmtYearInd");
             ss.setPayLmtUiMode(normalizeUiMode(request.getParameter("payLmtUiMode"), true));
+            String mode = modeOrFollow(request.getParameter("payLmtCurrencyMode"));
+            ss.setPayLmtCurrencyMode(mode);
+            if ("DIRECT".equals(mode)) {
+                String picked = normalizeCcy(request.getParameter("payLmtCurrency"));
+                OrgUnit distOu = findMasterDist(ou);
+                if (!picked.isBlank() && (merchantChoices(ou, distOu).contains(picked) || requestContainsCurrency(request, picked))) {
+                    ss.setPayLmtCurrency(picked);
+                }
+            }
         }
         settlementSettingRepository.save(ss);
     }
@@ -105,8 +121,24 @@ public class MerchantPayLimitService {
             SettlementSetting ss = settlementSettingRepository.findByOrgUnitId(ou.getId()).orElse(null);
             boolean merchant = ou.getOrgLevel() == OrgLevel.MERCHANT;
             OrgUnit dist = findMasterDist(ou);
-            String ccy = baseCurrency(dist != null ? dist : ou);
-            detail.put("payLmtCurrency", ccy);
+            SettlementSetting distSs = dist != null
+                    ? settlementSettingRepository.findByOrgUnitId(dist.getId()).orElse(null)
+                    : null;
+            String distDefault = distributorLimitCurrency(dist, distSs);
+            detail.put("payLmtDistCurrency", distDefault);
+            detail.put("payLmtDistCurrencies", String.join(",", currencyList(dist)));
+            if (merchant) {
+                String mode = modeOrFollow(ss != null ? ss.getPayLmtCurrencyMode() : null);
+                detail.put("payLmtCurrencyMode", mode);
+                detail.put("payLmtCurrency", normalizeCcy(ss != null ? ss.getPayLmtCurrency() : null));
+                detail.put("payLmtAppliedCurrency", appliedLimitCurrency(ou, dist, ss, distSs));
+                detail.put("payLmtCurrencyChoices", String.join(",", merchantChoices(ou, dist)));
+            } else if (ou.getOrgLevel() == OrgLevel.MASTER_DIST) {
+                detail.put("payLmtCurrency", distributorLimitCurrency(ou, ss));
+                detail.put("payLmtCurrencyChoices", String.join(",", currencyList(ou)));
+            } else {
+                detail.put("payLmtCurrency", distDefault);
+            }
             putAmt(detail, "payLmtTxMax", ss != null ? ss.getPayLmtTxMax() : null);
             putAmt(detail, "payLmtTxMin", ss != null ? ss.getPayLmtTxMin() : null);
             putAmt(detail, "payLmtDay", ss != null ? ss.getPayLmtDay() : null);
@@ -142,9 +174,9 @@ public class MerchantPayLimitService {
         if (dist == null) {
             return;
         }
-        String limitCcy = baseCurrency(dist);
         SettlementSetting own = settlementSettingRepository.findByOrgUnitId(merchant.getId()).orElse(null);
         SettlementSetting parent = settlementSettingRepository.findByOrgUnitId(dist.getId()).orElse(null);
+        String limitCcy = appliedLimitCurrency(merchant, dist, own, parent);
         BigDecimal txMax = effective(own, parent, Slot.TX_MAX);
         BigDecimal txMin = effective(own, parent, Slot.TX_MIN);
         String uiMode = effectiveUiMode(own, parent);
@@ -171,12 +203,12 @@ public class MerchantPayLimitService {
         if (dist == null) {
             return Optional.empty();
         }
-        String limitCcy = baseCurrency(dist);
+        SettlementSetting own = settlementSettingRepository.findByOrgUnitId(merchant.getId()).orElse(null);
+        SettlementSetting parent = settlementSettingRepository.findByOrgUnitId(dist.getId()).orElse(null);
+        String limitCcy = appliedLimitCurrency(merchant, dist, own, parent);
         if (limitCcy.isBlank()) {
             return Optional.empty();
         }
-        SettlementSetting own = settlementSettingRepository.findByOrgUnitId(merchant.getId()).orElse(null);
-        SettlementSetting parent = settlementSettingRepository.findByOrgUnitId(dist.getId()).orElse(null);
         boolean personal = isPersonal(merchant.getId());
         BigDecimal txMax = effective(own, parent, Slot.TX_MAX);
         BigDecimal txMin = effective(own, parent, Slot.TX_MIN);
@@ -326,16 +358,83 @@ public class MerchantPayLimitService {
         return null;
     }
 
-    private String baseCurrency(OrgUnit ou) {
+    private String appliedLimitCurrency(OrgUnit merchant, OrgUnit dist, SettlementSetting own, SettlementSetting parent) {
+        if (own != null && "DIRECT".equals(modeOrFollow(own.getPayLmtCurrencyMode()))) {
+            String picked = normalizeCcy(own.getPayLmtCurrency());
+            if (!picked.isBlank()) {
+                return picked;
+            }
+        }
+        return distributorLimitCurrency(dist, parent);
+    }
+
+    private String distributorLimitCurrency(OrgUnit dist, SettlementSetting ss) {
+        String stored = normalizeCcy(ss != null ? ss.getPayLmtCurrency() : null);
+        if (!stored.isBlank()) {
+            return stored;
+        }
+        return legacyFirstCurrency(dist);
+    }
+
+    /** 저장값이 없을 때만 기존 한도 금액의 단위를 유지합니다. */
+    private String legacyFirstCurrency(OrgUnit ou) {
+        List<String> list = currencyList(ou);
+        return list.isEmpty() ? "" : list.get(0);
+    }
+
+    private List<String> currencyList(OrgUnit ou) {
+        List<String> out = new ArrayList<>();
         if (ou == null) {
-            return "";
+            return out;
         }
         String raw = merchantProfileRepository.findByOrgUnitId(ou.getId()).map(MerchantProfile::getBaseCurrency).orElse("");
         if (raw == null || raw.isBlank()) {
+            return out;
+        }
+        for (String part : raw.split(",")) {
+            String c = normalizeCcy(part);
+            if (!c.isBlank() && !out.contains(c)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private List<String> merchantChoices(OrgUnit merchant, OrgUnit dist) {
+        List<String> out = new ArrayList<>(currencyList(dist));
+        for (String c : currencyList(merchant)) {
+            if (!out.contains(c)) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    private static boolean requestContainsCurrency(HttpServletRequest request, String picked) {
+        if (request == null || picked == null || picked.isBlank()) {
+            return false;
+        }
+        String raw = request.getParameter("baseCurrency");
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        for (String part : raw.split(",")) {
+            if (picked.equals(normalizeCcy(part))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalizeCcy(String raw) {
+        if (raw == null) {
             return "";
         }
-        String first = raw.split(",")[0].trim().toUpperCase(Locale.ROOT);
-        return first.length() > 8 ? first.substring(0, 8) : first;
+        String c = raw.trim().toUpperCase(Locale.ROOT);
+        if (c.length() > 8) {
+            c = c.substring(0, 8);
+        }
+        return c.matches("[A-Z]{3,8}") ? c : "";
     }
 
     private static void putAmt(Map<String, Object> detail, String key, BigDecimal amt) {

@@ -140,6 +140,8 @@ public class MerchantUnifiedRedirectCheckoutService {
         } else if (PgVendor.isKsnetFamily(opPg)) {
             result = ksnetInlineCheckoutService.prepare(orgUnitId, enriched, request);
         } else if (PgVendor.isTazapayFamily(opPg)) {
+            enriched.put("checkoutChannel", "REDIRECT");
+            enriched.put("preferredIntegrationMode", "HOSTED");
             result = tazapayInlineCheckoutService.prepare(orgUnitId, enriched, request);
         } else if (PgVendor.isChillPayFamily(opPg)) {
             result = chillpayRedirectCheckoutService.prepare(orgUnitId, enriched, request);
@@ -237,7 +239,15 @@ public class MerchantUnifiedRedirectCheckoutService {
                                 + "PC=/pay-simple QR만 · 모바일=/pay-simple 확인 후 「결제하기」→ chargePayUrl(/checkout). "
                                 + "간편결제 미사용이면 payUrl 은 일반 /checkout(PC·모바일 동일·QR 아님).");
             } else {
-                data.put("payUrl", chargeUrl);
+                String payOut = chargeUrl;
+                if (Boolean.TRUE.equals(data.get("tazapayHostedCard"))
+                        || "HOSTED".equalsIgnoreCase(str(data.get("tazapayCardMode")))
+                        || "HOSTED".equalsIgnoreCase(str(data.get("integrationMode")))) {
+                    payOut = chargeUrl + (chargeUrl.contains("?") ? "&" : "?") + "tzFlow=HOSTED";
+                    data.put("tazapayHostedCard", true);
+                    data.put("tazapayCardMode", "HOSTED");
+                }
+                data.put("payUrl", payOut);
                 data.put("integrationMode", "REDIRECT_UNIFIED");
                 data.put("redirectUsageHint",
                         "ICOPAY 통합 REDIRECT(간편결제 미사용): payUrl=/checkout — PC·모바일 모두 ICOPAY 확인창에 정지 후 "

@@ -46,6 +46,9 @@ public final class PgVendor {
     /** Tazapay 카드 인라인(embed). {@code TAZAPAY} 또는 {@code TAZAPAY_…} 접두. 가맹 노출은 ICOPAY 중립. */
     public static final String TAZAPAY = "TAZAPAY";
 
+    /** Omise(Opn) THB 카드 인라인. {@code OMISE} 또는 {@code OMISE_…} 접두. 가맹 노출은 ICOPAY 중립. */
+    public static final String OMISE = "OMISE";
+
     /** 크립토(USDT/USDC/EURC 수탁 결제). {@code CRYPTO} 또는 {@code CRYPTO_…} 접두. 가맹 노출은 ICOPAY 중립. */
     public static final String CRYPTO = "CRYPTO";
 
@@ -267,6 +270,23 @@ public final class PgVendor {
         }
         String u = vendorCode.trim().toUpperCase(Locale.ROOT);
         return TAZAPAY.equals(u) || u.startsWith(TAZAPAY + "_");
+    }
+
+    /** {@code pg_cd}·노티 벤더 코드가 Omise 계열인지 — {@code OMISE} 또는 {@code OMISE_…} / {@code OPN}. */
+    public static boolean isOmiseFamily(String pgCd) {
+        if (pgCd == null) {
+            return false;
+        }
+        String u = normalizePgCdKey(pgCd);
+        return OMISE.equals(u) || u.startsWith(OMISE + "_") || u.startsWith("OPN");
+    }
+
+    public static boolean isOmiseVendorCode(String vendorCode) {
+        if (vendorCode == null || vendorCode.isBlank()) {
+            return false;
+        }
+        String u = vendorCode.trim().toUpperCase(Locale.ROOT);
+        return OMISE.equals(u) || u.startsWith(OMISE + "_") || u.startsWith("OPN");
     }
 
     /** {@code pg_cd}·노티 벤더 코드가 CRYPTO 계열인지 — {@code CRYPTO} 또는 {@code CRYPTO_…} 접두. */

@@ -2029,10 +2029,27 @@
       return get('/api/hq/pgAgencyCostPolicy/history/' + encodeURIComponent(policyId || '')).then(function (r) { return r.data; });
     },
     hqPgAgencyCostPolicySave: function (body) {
-      return post('/api/hq/pgAgencyCostPolicy/save', body || {}).then(function (r) { return r.data; });
+      return post('/api/hq/pgAgencyCostPolicy/save', body || {}).then(function (r) {
+        var d = r && r.data != null ? r.data : r;
+        /* 서버가 실패를 data 안에 넣거나 message만 남긴 경우에도 「저장되었습니다」로 보이지 않게 */
+        if (d && d.success === false) {
+          var err = new Error((d.message != null && String(d.message).trim()) ? String(d.message).trim() : '저장 실패');
+          if (d.errorCode) err.errorCode = d.errorCode;
+          throw err;
+        }
+        return d;
+      });
     },
     hqPgAgencyCostPolicyDelete: function (id) {
-      return post('/api/hq/pgAgencyCostPolicy/delete', { id: id }).then(function (r) { return r.data; });
+      return post('/api/hq/pgAgencyCostPolicy/delete', { id: id }).then(function (r) {
+        var d = r && r.data != null ? r.data : r;
+        if (d && d.success === false) {
+          var err = new Error((d.message != null && String(d.message).trim()) ? String(d.message).trim() : '삭제 실패');
+          if (d.errorCode) err.errorCode = d.errorCode;
+          throw err;
+        }
+        return d;
+      });
     },
     hqApiConfig: function () {
       return get('/api/hq/apiConfig').then(function (r) { return r.data; });

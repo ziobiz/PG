@@ -81,6 +81,9 @@ public class SecurityConfig {
                 AntPathRequestMatcher.antMatcher("/tazapay-pay"),
                 AntPathRequestMatcher.antMatcher("/tazapay-pay/**"),
                 AntPathRequestMatcher.antMatcher("/tazapay-pay.html"),
+                AntPathRequestMatcher.antMatcher("/omise-pay"),
+                AntPathRequestMatcher.antMatcher("/omise-pay/**"),
+                AntPathRequestMatcher.antMatcher("/omise-pay.html"),
                 AntPathRequestMatcher.antMatcher("/qbang-pay"),
                 AntPathRequestMatcher.antMatcher("/qbang-pay/**"),
                 AntPathRequestMatcher.antMatcher("/qbang-pay.html"),
@@ -149,6 +152,7 @@ public class SecurityConfig {
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/payso/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/ksnet/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/tazapay/**")).permitAll()
+                .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/omise/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/qbang/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/url/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/pay/crypto/**")).permitAll()
@@ -159,6 +163,8 @@ public class SecurityConfig {
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/middleware/notify/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/middleware/v1/pg/**")).permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/middleware/v1/merchant/**")).permitAll()
+                /* ON(on.icopay.net) 본사정산 Ops Export — Bearer app.ops.syncToken (컨트롤러 검증) */
+                .requestMatchers(AntPathRequestMatcher.antMatcher("/api/ops/export/v1/**")).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/**")).authenticated());
         http.exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));

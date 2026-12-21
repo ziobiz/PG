@@ -59,6 +59,9 @@ public class UrlPayVendorCapabilityRegistry {
         if (PgVendor.isTazapayFamily(pg)) {
             return tazapayCapability(pg, urlPay, urlRepayAgency);
         }
+        if (PgVendor.isOmiseFamily(pg)) {
+            return omiseCapability(pg, urlPay, urlRepayAgency);
+        }
         if (PgVendor.isQbangFamily(pg)) {
             return qbangCapability(pg, urlPay, urlRepayAgency);
         }
@@ -103,6 +106,9 @@ public class UrlPayVendorCapabilityRegistry {
         }
         if (PgVendor.isTazapayFamily(pg)) {
             return UrlPayInlineWidgetKind.TAZAPAY_EMBED;
+        }
+        if (PgVendor.isOmiseFamily(pg)) {
+            return UrlPayInlineWidgetKind.OMISE_INLINE;
         }
         if (PgVendor.isQbangFamily(pg)) {
             return UrlPayInlineWidgetKind.QBANG_QR;
@@ -252,6 +258,20 @@ public class UrlPayVendorCapabilityRegistry {
                 "/checkout/",
                 NeutralCheckoutRoute.EMBED_SCRIPT_PATH,
                 UrlPaySaleChannel.TAZAPAY_EMBED_SALE,
+                urlPay,
+                urlRepayAgency,
+                false);
+    }
+
+    /** Omise — Omise.js token + Charge(+3DS). 재결제 URL 미지원. */
+    private UrlPayVendorCapability omiseCapability(String pg, boolean urlPay, boolean urlRepayAgency) {
+        return new UrlPayVendorCapability(
+                PgVendor.OMISE,
+                pg,
+                UrlPayInlineWidgetKind.OMISE_INLINE,
+                "/checkout/",
+                NeutralCheckoutRoute.EMBED_SCRIPT_PATH,
+                UrlPaySaleChannel.OMISE_INLINE_SALE,
                 urlPay,
                 urlRepayAgency,
                 false);

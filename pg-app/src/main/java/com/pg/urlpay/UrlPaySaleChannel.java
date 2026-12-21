@@ -29,6 +29,8 @@ public enum UrlPaySaleChannel {
     KSNET_SDK_SALE,
     /** Tazapay Create Payin → client_token + embed ({@code /api/pay/url/sale}) */
     TAZAPAY_EMBED_SALE,
+    /** Omise Omise.js token + Charge ({@code /api/pay/url/sale} 또는 {@code /api/pay/omise/sale}) */
+    OMISE_INLINE_SALE,
     /** QBANG(큐뱅) QR — TK/QR/PL/OKAY */
     QBANG_QR_SALE,
     /** 아직 ICOPAY URL 승인 어댑터 미등록 */

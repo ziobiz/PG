@@ -22,6 +22,7 @@ public final class MerchantPgBrokerVendor {
     public static final String PAYSO = PgVendor.PAYSO;
     public static final String KSNET = PgVendor.KSNET;
     public static final String TAZAPAY = PgVendor.TAZAPAY;
+    public static final String OMISE = PgVendor.OMISE;
     public static final String QBANG = PgVendor.QBANG;
     public static final String CRYPTO = PgVendor.CRYPTO;
 
@@ -43,6 +44,7 @@ public final class MerchantPgBrokerVendor {
                 || PgVendor.isQxipayFamily(s) || PgVendor.isOmspayFamily(s)
                 || PgVendor.isPaysoFamily(s) || PgVendor.isKsnetFamily(s)
                 || PgVendor.isTazapayFamily(s)
+                || PgVendor.isOmiseFamily(s)
                 || PgVendor.isQbangFamily(s)
                 || PgVendor.isCryptoFamily(s);
     }
@@ -85,6 +87,9 @@ public final class MerchantPgBrokerVendor {
         }
         if ("tazapay".equals(u) || "taza".equals(u)) {
             return TAZAPAY;
+        }
+        if ("omise".equals(u) || "opn".equals(u)) {
+            return OMISE;
         }
         if ("qbang".equals(u) || "qbank".equals(u) || "qrbank".equals(u)) {
             return QBANG;

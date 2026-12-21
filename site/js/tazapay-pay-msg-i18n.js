@@ -4,6 +4,8 @@
     KOR: {
       lead: '카드 정보를 입력한 뒤 결제를 진행합니다.',
       leadApm: '선택한 간편결제로 이동합니다.',
+      leadHosted: '결제 페이지로 이동해 카드를 입력합니다.',
+      waitHosted: '결제 페이지로 이동 중…',
       pay: '결제하기',
       wait: '결제 준비 중…',
       wait3ds: '카드 인증 페이지로 이동 중입니다…',
@@ -45,6 +47,8 @@
     ENG: {
       lead: 'Enter card details to pay.',
       leadApm: 'You will be redirected to the selected wallet.',
+      leadHosted: 'You will be redirected to enter your card on the payment page.',
+      waitHosted: 'Redirecting to the payment page…',
       pay: 'Pay',
       wait: 'Preparing payment…',
       wait3ds: 'Redirecting to card authentication…',
@@ -86,6 +90,8 @@
     JPN: {
       lead: 'カード情報を入力してお支払いください。',
       leadApm: '選択したウォレットへ移動します。',
+      leadHosted: '決済ページへ移動してカードを入力します。',
+      waitHosted: '決済ページへ移動しています…',
       pay: '支払う',
       wait: '決済準備中…',
       wait3ds: 'カード認証ページへ移動しています…',
@@ -127,6 +133,8 @@
     CHN: {
       lead: '请输入卡信息并付款。',
       leadApm: '将跳转到所选钱包完成付款。',
+      leadHosted: '将跳转到支付页输入银行卡信息。',
+      waitHosted: '正在跳转到支付页…',
       pay: '付款',
       wait: '正在准备付款…',
       wait3ds: '正在跳转到银行卡认证页面…',
@@ -168,6 +176,8 @@
     THA: {
       lead: 'กรอกข้อมูลบัตรแล้วชำระเงิน',
       leadApm: 'จะพาไปยังวอลเล็ตที่เลือก',
+      leadHosted: 'จะพาไปหน้าชำระเพื่อกรอกบัตร',
+      waitHosted: 'กำลังไปหน้าชำระ…',
       pay: 'ชำระเงิน',
       wait: 'กำลังเตรียมชำระ…',
       wait3ds: 'กำลังไปหน้ายืนยันบัตร…',

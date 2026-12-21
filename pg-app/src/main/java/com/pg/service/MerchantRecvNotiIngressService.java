@@ -242,6 +242,9 @@ public class MerchantRecvNotiIngressService {
         if (PgVendor.isTazapayFamily(pgCd)) {
             return "tazapay";
         }
+        if (PgVendor.isOmiseFamily(pgCd)) {
+            return "omise";
+        }
         if (PgVendor.isQxipayFamily(pgCd)) {
             return "qxipay";
         }
@@ -274,6 +277,7 @@ public class MerchantRecvNotiIngressService {
             case "payso" -> "PAYSO";
             case "ksnet" -> "KSNET";
             case "tazapay" -> "TAZAPAY";
+            case "omise" -> "OMISE";
             case "qbang" -> "QBANG";
             case "crypto" -> "CRYPTO";
             case "jpay" -> "JPAY";

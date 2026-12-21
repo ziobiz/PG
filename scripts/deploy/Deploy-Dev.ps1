@@ -19,6 +19,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($ScriptDir)) {
+    $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
+$RepoRoot = [System.IO.Path]::GetFullPath((Join-Path $ScriptDir "..\.."))
 
 $DevCred = Join-Path $env:USERPROFILE ".pg-deploy\credentials-dev.env"
 if (-not (Test-Path $DevCred)) {
@@ -43,10 +47,9 @@ Write-Host "=== PG 개발 서버 배포 (credentials-dev.env) ===" -ForegroundCo
 & (Join-Path $ScriptDir "Deploy-Prod.ps1") @prodParams
 if ($LASTEXITCODE -ne 0) { throw "Deploy-Dev 실패 exit=$LASTEXITCODE" }
 
-# DEV 공개 URL·NOTI IP 재적용
-$RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..\..")).Path
+# DEV 공개 URL·NOTI IP 재적용 (RepoRoot는 Deploy-Prod 호출 전에 고정 — 자식 스코프가 $RepoRoot를 비워도 안전)
 $fin = Join-Path $RepoRoot "tmp\icopay-dev-finalize.sh"
-if (Test-Path $fin) {
+if (Test-Path -LiteralPath $fin) {
     $key = "$env:USERPROFILE\.ssh\id_ed25519"
     & scp -i $key -o BatchMode=yes $fin "root@162.35.57.221:/tmp/icopay-dev-finalize.sh" | Out-Null
     & ssh -i $key -o BatchMode=yes root@162.35.57.221 "bash /tmp/icopay-dev-finalize.sh >/tmp/icopay-dev-finalize.log 2>&1; touch /home/ftpuser/pg-app/pg-app.log; systemctl restart pg-app.service; sleep 3; systemctl is-active pg-app"

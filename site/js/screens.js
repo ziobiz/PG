@@ -3315,6 +3315,7 @@
     '<option value="payso">PAYSO</option>' +
     '<option value="ksnet">KSNET</option>' +
     '<option value="tazapay">Tazapay</option>' +
+    '<option value="omise">OMISE</option>' +
     '<option value="qbang">QBANG</option></select></div>' +
     '<div class="col-12 col-md-3"><label class="form-label mb-1" for="opsNpCompId" data-pg-ui-t="가맹 업체코드">가맹 업체코드</label>' +
     '<input type="text" class="form-control form-control-sm" id="opsNpCompId" autocomplete="off"></div>' +
@@ -3447,6 +3448,7 @@
     '<option value="payso">PAYSO</option>' +
     '<option value="ksnet">KSNET</option>' +
     '<option value="tazapay">Tazapay</option>' +
+    '<option value="omise">OMISE</option>' +
     '<option value="qbang">QBANG</option></select></div></div>' +
     '<div class="mb-2"><span class="text-muted" data-pg-ui-t="NOTI 슬롯">NOTI 슬롯</span><div id="opsNpLogEditSlot" class="fw-semibold">—</div>' +
     '<div class="small text-muted mt-1" data-pg-ui-t="수정 시 PG를 바꾸면 NOTI 가맹·고정 Callback/Result 입구가 해당 PG로 다시 맞춰집니다. JPAY로 바꾸려면 기존 슬롯이 있어야 합니다.">수정 시 PG를 바꾸면 NOTI 가맹·고정 Callback/Result 입구가 해당 PG로 다시 맞춰집니다. JPAY로 바꾸려면 기존 슬롯이 있어야 합니다.</div></div>' +
@@ -3847,10 +3849,33 @@
       ]
     };
   }
+  function payLimitCurrencyField(merchant) {
+    if (merchant) {
+      return {
+        type: 'customHtml',
+        col: 3,
+        html: function () {
+          return '<div class="form-field-block"><label class="form-label"><span data-pg-ui-t="한도 기준통화">한도 기준통화</span></label>' +
+            '<select class="form-control form-control-sm mb-1" name="payLmtCurrencyMode">' +
+            '<option value="FOLLOW" data-pg-ui-t="총판설정 따름">총판설정 따름</option>' +
+            '<option value="DIRECT" data-pg-ui-t="직접선택">직접선택</option></select>' +
+            '<select class="form-control form-control-sm required-input" name="payLmtCurrency"></select></div>';
+        }
+      };
+    }
+    return {
+      type: 'customHtml',
+      col: 2,
+      html: function () {
+        return '<div class="form-field-block"><label class="form-label"><span data-pg-ui-t="한도 기준통화">한도 기준통화</span></label>' +
+          '<select class="form-control form-control-sm required-input" name="payLmtCurrency"></select></div>';
+      }
+    };
+  }
   function payLimitCard(merchant) {
     var notice = merchant
-      ? '기본값은 총판설정따름입니다. 가맹에서 직접 고른 표시 방식·금액은 총판 설정보다 우선합니다. 금액 단위는 소속 총판의 기준 통화입니다. 「결제창 한도 표시」: 경고만·항상 표시·비활성. 비활성은 결제창에서 미리 안내·제약을 하지 않고, Pay 시에만 서버 경고가 납니다.'
-      : '금액 단위는 이 총판의 기준 통화입니다. 칸을 비우면 그 항목은 제한하지 않습니다. 「결제창 한도 표시」: 경고만(한도 밖일 때)·항상 표시·비활성. 비활성은 URL·챗봇 결제창에서 미리 표시·제약을 하지 않고, Pay 시에만 서버 경고가 납니다.';
+      ? '한도 기준통화의 기본은 총판설정 따름입니다. 총판설정 따름이면 총판 기본값을 쓰고, 직접선택하면 가맹이 고른 통화가 우선합니다. 선택지는 가맹이 쓰는 기준통화와 총판이 허용한 통화입니다. 통화를 바꿔도 기존 한도 금액은 자동 환산하지 않습니다. 가맹에서 직접 고른 표시 방식·금액은 총판 설정보다 우선합니다. 「결제창 한도 표시」: 경고만·항상 표시·비활성. 비활성은 결제창에서 미리 안내·제약을 하지 않고, Pay 시에만 서버 경고가 납니다.'
+      : '여러 기준 화폐는 그대로 두고, 결제한도는 이 총판의 기본값입니다. 한도 기준통화도 총판 기본값으로 고릅니다. 칸을 비우면 그 항목은 제한하지 않습니다. 통화를 바꿔도 기존 한도 금액은 자동 환산하지 않습니다. 「결제창 한도 표시」: 경고만(한도 밖일 때)·항상 표시·비활성. 비활성은 URL·챗봇 결제창에서 미리 표시·제약을 하지 않고, Pay 시에만 서버 경고가 납니다.';
     return {
       title: '기본 결제한도 설정',
       id: merchant ? 'merchantPayLimitCard' : 'masterDistPayLimitCard',
@@ -3859,7 +3884,7 @@
       notice: notice,
       rows: [
         [
-          { label: '기준 통화*', type: 'text', name: 'payLmtCurrency', col: merchant ? 3 : 2, readonly: true, placeholder: '총판 기준 통화' },
+          payLimitCurrencyField(merchant),
           payLimitAmountField('1회 최대 한도', 'payLmtTxMax', merchant),
           payLimitAmountField('1회 최소 한도', 'payLmtTxMin', merchant)
         ],

@@ -182,13 +182,14 @@ public class PgAgencyCostPolicyService {
             if (!pgCd.equalsIgnoreCase(p.getPgCd())) {
                 Optional<PgAgencyCostPolicy> other = policyRepository.findByPgCd(pgCd);
                 if (other.isPresent() && !other.get().getId().equals(p.getId())) {
-                    throw new IllegalArgumentException("이미 등록된 결제코드입니다.");
+                    throw new IllegalArgumentException(duplicatePgCdMessage(other.get(), pgCd));
                 }
                 p.setPgCd(pgCd);
             }
         } else {
-            if (policyRepository.findByPgCd(pgCd).isPresent()) {
-                throw new IllegalArgumentException("이미 등록된 결제코드입니다.");
+            Optional<PgAgencyCostPolicy> dup = policyRepository.findByPgCd(pgCd);
+            if (dup.isPresent()) {
+                throw new IllegalArgumentException(duplicatePgCdMessage(dup.get(), pgCd));
             }
             p = new PgAgencyCostPolicy();
             p.setPgCd(pgCd);
@@ -712,6 +713,18 @@ public class PgAgencyCostPolicyService {
             return null;
         }
         return VoidRefundSettlementModeUtil.normalize(s);
+    }
+
+    private static String duplicatePgCdMessage(PgAgencyCostPolicy existing, String pgCd) {
+        String nm = existing.getCostNm() != null && !existing.getCostNm().isBlank()
+                ? existing.getCostNm().trim()
+                : (existing.getVendorNm() != null ? existing.getVendorNm().trim() : "");
+        if (nm.isEmpty()) {
+            return "동일한 결제코드가 있습니다. 결제코드를 수정하세요. (" + pgCd + ")";
+        }
+        return "동일한 결제코드가 있습니다. 결제코드를 수정하세요. "
+                + pgCd + " → " + nm
+                + " (다른 대행사명으로 쓰려면 새 결제코드를 입력하세요. 예: OMISE)";
     }
 
     private static Long parseOptionalLong(Object o) {

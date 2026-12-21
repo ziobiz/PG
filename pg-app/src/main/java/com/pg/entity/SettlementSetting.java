@@ -347,6 +347,12 @@ public class SettlementSetting {
     /** WARN_ONLY / ALWAYS / DISABLED. 가맹은 FOLLOW(총판설정따름) 가능. */
     @Column(name = "pay_lmt_ui_mode", length = 16)
     private String payLmtUiMode;
+    /** 한도 기준통화. 총판은 기본 통화, 가맹은 직접선택 값. */
+    @Column(name = "pay_lmt_currency", length = 8)
+    private String payLmtCurrency;
+    /** 가맹: FOLLOW(총판설정 따름) / DIRECT(직접선택). 총판 행은 사용하지 않음. */
+    @Column(name = "pay_lmt_currency_mode", length = 8)
+    private String payLmtCurrencyMode;
 
     public BigDecimal getPayLmtTxMax() { return payLmtTxMax; }
     public void setPayLmtTxMax(BigDecimal payLmtTxMax) { this.payLmtTxMax = payLmtTxMax; }
@@ -374,4 +380,8 @@ public class SettlementSetting {
     public void setPayLmtYearIndMode(String payLmtYearIndMode) { this.payLmtYearIndMode = payLmtYearIndMode; }
     public String getPayLmtUiMode() { return payLmtUiMode; }
     public void setPayLmtUiMode(String payLmtUiMode) { this.payLmtUiMode = payLmtUiMode; }
+    public String getPayLmtCurrency() { return payLmtCurrency; }
+    public void setPayLmtCurrency(String payLmtCurrency) { this.payLmtCurrency = payLmtCurrency; }
+    public String getPayLmtCurrencyMode() { return payLmtCurrencyMode; }
+    public void setPayLmtCurrencyMode(String payLmtCurrencyMode) { this.payLmtCurrencyMode = payLmtCurrencyMode; }
 }

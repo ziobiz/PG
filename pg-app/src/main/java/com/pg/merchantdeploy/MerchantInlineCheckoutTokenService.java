@@ -300,6 +300,9 @@ public class MerchantInlineCheckoutTokenService {
         if (com.pg.integration.pg.PgVendor.isTazapayFamily(u)) {
             return MerchantPgBrokerVendor.TAZAPAY;
         }
+        if (com.pg.integration.pg.PgVendor.isOmiseFamily(u)) {
+            return MerchantPgBrokerVendor.OMISE;
+        }
         if (com.pg.integration.pg.PgVendor.isQbangFamily(u)) {
             return MerchantPgBrokerVendor.QBANG;
         }

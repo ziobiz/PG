@@ -76,6 +76,8 @@ public class TazapayCallbackService {
         String checkoutId = text(data, "payin", "payin_id", "id");
         boolean failed = TazapayApiClient.isFailedStatus(root);
         boolean paid = TazapayApiClient.isPaidStatus(root);
+        boolean unsettled = TazapayApiClient.isUnsettledStatus(root)
+                || text(root, "type", "event").toLowerCase(Locale.ROOT).contains("requires_action");
 
         Optional<PgTrnsctn> matched = tazapaySaleRecordService.resolveTxnForWebhook(payinId, referenceId, "");
         if (matched.isEmpty() && !checkoutId.isBlank() && !checkoutId.equals(payinId)) {
@@ -86,7 +88,9 @@ public class TazapayCallbackService {
 
         if (!orderNo.isBlank() && !compId.isBlank()) {
             Optional<PgTrnsctn> confirmed = tazapayPaymentService.confirmPaidViaGetPayin(compId, orderNo);
-            if (confirmed.isEmpty() && failed && !paid) {
+            if (confirmed.isEmpty() && unsettled && !paid) {
+                tazapaySaleRecordService.reopenFalsePaid(orderNo, compId);
+            } else if (confirmed.isEmpty() && failed && !paid) {
                 tazapaySaleRecordService.applyFailedOutcome(
                         orderNo, compId, payinId, "TAZAPAY_WEBHOOK_FAIL", "결제에 실패했습니다.");
             }
