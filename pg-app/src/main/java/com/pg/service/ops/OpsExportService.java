@@ -194,13 +194,15 @@ public class OpsExportService {
         q.setParameter("toEx", toExclusive);
         List<Object[]> rows = q.getResultList();
 
-        Map<String, String> remittanceByMerchant = buildRemittanceByMerchantCode(
-                rows.stream().map(r -> str(r[3])).filter(StringUtils::hasText).collect(Collectors.toSet()));
+        Set<String> merchantIds = rows.stream().map(r -> str(r[3])).filter(StringUtils::hasText)
+                .collect(Collectors.toSet());
+        Map<String, String> remittanceByMerchant = buildRemittanceByMerchantCode(merchantIds);
+        Map<String, String> merchantNameByCode = buildMerchantNameByCode(merchantIds);
 
         String pspWant = pspFilter != null ? PgVendor.normalizePgCdKey(pspFilter) : "";
         String curWant = currencyFilter != null ? currencyFilter.trim().toUpperCase(Locale.ROOT) : "";
 
-        /* date|psp|remit|currency → aggregate */
+        /* date|psp|merchant|currency — 가맹점 단위. 총판 합산은 ON 정산·리포트에서 수행 */
         Map<String, Map<String, Object>> merged = new LinkedHashMap<>();
         for (Object[] r : rows) {
             final String paymentDate = Objects.toString(r[0], "");
@@ -213,6 +215,7 @@ public class OpsExportService {
             final String currency = curRaw.isBlank() ? "KRW" : curRaw;
             String merchantId = str(r[3]);
             final String remittance = remittanceByMerchant.getOrDefault(merchantId, "UNASSIGNED");
+            final String merchantName = merchantNameByCode.getOrDefault(merchantId, merchantId);
 
             if (!pspWant.isBlank() && !pspWant.equals(PgVendor.normalizePgCdKey(pspCode))
                     && !PgVendor.normalizePgCdKey(str(r[1])).startsWith(pspWant)) {
@@ -222,11 +225,13 @@ public class OpsExportService {
                 continue;
             }
 
-            String key = paymentDate + "|" + pspCode + "|" + remittance + "|" + currency;
+            String key = paymentDate + "|" + pspCode + "|" + merchantId + "|" + currency;
             Map<String, Object> item = merged.computeIfAbsent(key, k -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("paymentDate", paymentDate);
                 m.put("pspCode", pspCode);
+                m.put("merchantCode", merchantId);
+                m.put("merchantName", merchantName);
                 m.put("remittanceCode", remittance);
                 m.put("currency", currency);
                 m.put("amountGross", 0d);
@@ -237,7 +242,8 @@ public class OpsExportService {
                 m.put("chargebackProcessingCount", 0L);
                 m.put("chargebackWarningCount", 0L);
                 m.put("settlementMerchantCount", 0L);
-                m.put("sourceRef", "icopay:daily:" + paymentDate + ":" + pspCode + ":" + remittance + ":" + currency);
+                m.put("sourceRef", "icopay:daily:" + paymentDate + ":" + pspCode + ":" + remittance + ":"
+                        + merchantId + ":" + currency);
                 return m;
             });
             item.put("amountGross", toDouble(item.get("amountGross")) + toDouble(r[4]));
@@ -652,6 +658,24 @@ public class OpsExportService {
             if (!cur.isBlank()) {
                 out.put(mp.getOrgUnitId(), cur);
             }
+        }
+        return out;
+    }
+
+    private Map<String, String> buildMerchantNameByCode(Set<String> merchantCodes) {
+        Map<String, String> out = new HashMap<>();
+        if (merchantCodes == null || merchantCodes.isEmpty()) {
+            return out;
+        }
+        Map<String, OrgUnit> byCode = orgUnitRepository.findAll().stream()
+                .filter(o -> o.getCode() != null && !o.getCode().isBlank())
+                .collect(Collectors.toMap(
+                        o -> o.getCode().trim().toUpperCase(Locale.ROOT),
+                        o -> o,
+                        (a, b) -> a));
+        for (String mid : merchantCodes) {
+            OrgUnit ou = byCode.get(mid.trim().toUpperCase(Locale.ROOT));
+            out.put(mid, ou != null && StringUtils.hasText(ou.getName()) ? ou.getName().trim() : mid);
         }
         return out;
     }
