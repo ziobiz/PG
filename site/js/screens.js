@@ -4243,6 +4243,12 @@
       ],
       buttons: [{ id: 'hqRiskCardPolicySaveBtn', label: '저장', cls: 'btn-primary' }]
     },
+    '/hq/hqIssuedApi': {
+      hideListGrid: true,
+      summary: [],
+      buttons: [],
+      staticHtml: '<div id="hqIssuedApiRoot"><p class="text-muted small" data-pg-ui-t="불러오는 중…">불러오는 중…</p></div>'
+    },
     '/hq/pgAgencyCostPolicy': {
       isForm: true,
       formSections: [{
@@ -11972,6 +11978,27 @@
     return out;
   }
 
+  /** Grab: 헬로 오른쪽. 가로 스크롤이 필요할 때만 pg-table-grab.js 가 표시한다. */
+  function injectViewSettingGrabAfterHello(btns, cfg) {
+    if (!cfg || cfg.hideListGrid) return btns || [];
+    if (!btns || !btns.length) return btns || [];
+    var out = btns.slice();
+    var helloIdx = -1;
+    var i;
+    for (i = 0; i < out.length; i++) {
+      if (out[i] && out[i]._viewSettingHello) { helloIdx = i; break; }
+    }
+    var grab = {
+      id: 'viewSettingGrabBtn',
+      label: 'Grab',
+      cls: 'btn-outline-secondary btn-view-setting-grab d-none',
+      _viewSettingGrab: true
+    };
+    if (helloIdx >= 0) out.splice(helloIdx + 1, 0, grab);
+    else out.push(grab);
+    return out;
+  }
+
   /** 엑셀다운로드 옆 — [검색] 조건 전체 xlsx(하단 한 번에 보기·페이지 무관) */
   function injectExcelAllDownloadButton(btns, cfg, screenUrl) {
     if (!cfg || cfg.hideListGrid || !btns || !btns.length) return btns || [];
@@ -11999,7 +12026,7 @@
   /** 총합(요약) 왼쪽 + 액션 버튼 오른쪽 한 줄 배치 (모든 목록 화면 공통) */
   function renderSummaryAndActions(cfg, tabId, screenUrl) {
     var items = cfg.summary || [];
-    var btns = injectExcelAllDownloadButton(injectViewSettingHelloIntoButtons(cfg.buttons || [], cfg, screenUrl), cfg, screenUrl);
+    var btns = injectExcelAllDownloadButton(injectViewSettingGrabAfterHello(injectViewSettingHelloIntoButtons(cfg.buttons || [], cfg, screenUrl), cfg), cfg, screenUrl);
     var fmt = cfg.summaryFormat !== undefined ? cfg.summaryFormat : '0';
     var payAggInline = !!(cfg && cfg.payListFinancialInline);
     var payStatusInline = !!(cfg && cfg.payListStatusBar && !payAggInline);
@@ -12067,7 +12094,7 @@
               buttonsHtml += viewTzToolbarHtml();
               tzPlaced = true;
             }
-            var bidRf = (b && b._viewSettingHello) ? ('viewSettingHelloBtn_' + tid) : (b.id || '');
+            var bidRf = (b && b._viewSettingHello) ? ('viewSettingHelloBtn_' + tid) : ((b && b._viewSettingGrab) ? ('viewSettingGrabBtn_' + tid) : (b.id || ''));
             var labRf = String(b.label || '');
             buttonsHtml += '<button type="button" class="btn ' + (b.cls || 'btn-secondary') + ' btn-sm" id="' + bidRf + '">' + (labRf ? '<span data-pg-ui-t="' + escUi(labRf) + '">' + escUi(L(labRf)) + '</span>' : '') + '</button>';
             if (cfg.listToolbarBetweenRefreshAndSort && cfg.listToolbarBetweenRefreshAndSort.length) {
@@ -12091,7 +12118,7 @@
             sortPlaced = true;
           }
         }
-        var bid = (b && b._viewSettingHello) ? ('viewSettingHelloBtn_' + tid) : (b.id || '');
+        var bid = (b && b._viewSettingHello) ? ('viewSettingHelloBtn_' + tid) : ((b && b._viewSettingGrab) ? ('viewSettingGrabBtn_' + tid) : (b.id || ''));
         var labB = String(b.label || '');
         var isListSearchBtn = bid === 'searchBtn';
         if (showViewTz && !tzPlaced && (bid === 'payListRefreshBtn' || (screenUrl === '/ops/remittance' && bid === 'searchBtn'))) {

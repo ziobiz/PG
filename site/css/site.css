@@ -1180,7 +1180,7 @@ body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, Bl
   -webkit-overflow-scrolling: touch;
 }
 #contentsMain .screen-calc-gm-list .table-responsive > .table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   table-layout: auto;
   margin-bottom: 0;
@@ -2062,10 +2062,15 @@ html[lang="th"] .pg-outcome-reason-preview {
   -webkit-overflow-scrolling: touch;
 }
 #contentsMain .screen-pay-list .table-responsive > .table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   table-layout: auto;
   margin-bottom: 0;
+}
+/* 통합정산: 열이 많아 가로 스크롤·Grab 유지 */
+#contentsMain .screen-chill-pay-settlement-list .table-responsive > .table {
+  width: max-content;
+  min-width: 100%;
 }
 #contentsMain .screen-pay-list .table thead th,
 #contentsMain .screen-pay-list .table tbody td {
@@ -2075,6 +2080,15 @@ html[lang="th"] .pg-outcome-reason-preview {
   padding: 4px 8px;
   vertical-align: middle !important;
   text-align: center !important;
+}
+/* 규정 폭 결제 그리드: 표가 화면 안에 들어가도록 고정 레이아웃 */
+#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table-responsive > .table {
+  table-layout: fixed;
+}
+#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table thead th,
+#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #contentsMain .screen-pay-list .table .empty-state-cell {
   white-space: normal;
@@ -2227,7 +2241,7 @@ table.table.pg-table-col-resize-enabled {
 /* ê²°ì ê´ë¦¬ íµí©Â·ë¶ë¥Â·íµí©ë´ì­Â·íµí©ì ì°: ë¦¬ì¬ì´ì¦ ì col ëë¹ ì ì©ì ìí´ fixed(ê°ë¡ ì¤í¬ë¡¤ì ì ì§) */
 #contentsMain .screen-pay-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
-  width: max-content;
+  width: 100%;
   min-width: 100%;
 }
 /* íµí©ë´ì­Â·íµí©ì ì°: ë¤ë¥¸ ê²°ì  ê·¸ë¦¬ëì ëì¼íê² ê°ë¡ ì¤í¬ë¡¤(ì´ ìì¶ ë°©ì§) */
@@ -2238,14 +2252,22 @@ table.table.pg-table-col-resize-enabled {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
-#contentsMain .screen-chill-pay-tr-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled,
+#contentsMain .screen-chill-pay-tr-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 100%;
+}
 #contentsMain .screen-chill-pay-settlement-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
   width: max-content;
   min-width: 100%;
 }
 /* ê°ë§¹ì ì°Â·ììë£ë´ì­ ë± ëì¼ pay-mng ê·¸ë¦¬ë: ë¦¬ì¬ì´ì¦ íì± ì ê²°ì  ê·¸ë¦¬ëì ëì¼íê² fixed + ê°ë¡ ì¤í¬ë¡¤ í­ ì ì§ */
-#contentsMain .screen-calc-gm-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled,
+#contentsMain .screen-calc-gm-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 100%;
+}
 #contentsMain .screen-calc-fee-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
   width: max-content;
@@ -6513,4 +6535,81 @@ html.pg-admin--tablet .pg-tablet-launch-tile {
 #pgDashAcquirerOverview th:first-child,
 #pgDashAcquirerOverview td:first-child {
   width: 11%;
+}
+
+/* ========== 표 가로바 정리 · Grab (헬로 오른쪽) ========== */
+#contentsMain .tab-pane.pg-hscroll-measure .table-responsive,
+#contentsMain .tab-pane.pg-hscroll-measure .hq-pg-api-mng-scroll,
+#contentsMain .tab-pane.pg-hscroll-measure .integrated-report-wrap,
+#contentsMain .tab-pane.pg-hscroll-measure .commission-list-table-wrap,
+#contentsMain .tab-pane.pg-hscroll-measure .hq-default-comm-policy-scroll,
+#contentsMain .tab-pane.pg-hscroll-measure .hq-comm-tier-wrap,
+#contentsMain .tab-pane.pg-hscroll-measure .merchant-deploy-table-wrap,
+#contentsMain .tab-pane.pg-hscroll-measure .chatbot-prod-table-responsive,
+#contentsMain .tab-pane.pg-hscroll-measure .pg-binding-list-wrap,
+#contentsMain .tab-pane.pg-hscroll-measure .attach-table-wrap {
+  overflow-x: auto !important;
+}
+#contentsMain .tab-pane.pg-hscroll-fit .table-responsive,
+#contentsMain .tab-pane.pg-hscroll-fit .table-responsive.table-scrollable,
+#contentsMain .tab-pane.pg-hscroll-fit .hq-pg-api-mng-scroll,
+#contentsMain .tab-pane.pg-hscroll-fit .integrated-report-wrap,
+#contentsMain .tab-pane.pg-hscroll-fit .commission-list-table-wrap,
+#contentsMain .tab-pane.pg-hscroll-fit .hq-default-comm-policy-scroll,
+#contentsMain .tab-pane.pg-hscroll-fit .hq-comm-tier-wrap,
+#contentsMain .tab-pane.pg-hscroll-fit .merchant-deploy-table-wrap,
+#contentsMain .tab-pane.pg-hscroll-fit .pg-binding-list-wrap,
+#contentsMain .tab-pane.pg-hscroll-fit .attach-table-wrap,
+.content-inner.pg-hscroll-fit-inner {
+  overflow-x: hidden !important;
+}
+#contentsMain .tab-pane.pg-hscroll-fit.screen-pay-list .table-responsive > .table,
+#contentsMain .tab-pane.pg-hscroll-fit.screen-chill-pay-tr-list .table-responsive > .table,
+#contentsMain .tab-pane.pg-hscroll-fit.screen-calc-gm-list .table-responsive > .table {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+#contentsMain .tab-pane.pg-hscroll-need .table-responsive,
+#contentsMain .tab-pane.pg-hscroll-need .hq-pg-api-mng-scroll,
+#contentsMain .tab-pane.pg-hscroll-need .integrated-report-wrap,
+#contentsMain .tab-pane.pg-hscroll-need .commission-list-table-wrap {
+  overflow-x: auto !important;
+}
+.btn-view-setting-grab {
+  font-weight: 600;
+}
+.btn-view-setting-grab.on-grab-active,
+.on-grab-active.btn-view-setting-grab {
+  background: #d1e7dd !important;
+  border-color: #a3cfbb !important;
+  color: #0f5132 !important;
+}
+.btn-view-setting-grab.on-grab-active:hover {
+  background: #badbcc !important;
+  border-color: #8fc0a9 !important;
+  color: #0a3622 !important;
+}
+#contentsMain .screen-summary-action-row .screen-action-buttons .btn-view-setting-grab {
+  font-size: var(--app-form-sm-font-size) !important;
+}
+#contentsMain .screen-pay-list .screen-summary-action-row .screen-action-buttons .btn-view-setting-grab,
+#contentsMain .screen-calc-gm-list .screen-summary-action-row .screen-action-buttons .btn-view-setting-grab,
+#contentsMain .screen-calc-fee-list .screen-summary-action-row .screen-action-buttons .btn-view-setting-grab,
+#contentsMain .screen-comp-mng-tree .screen-summary-action-row .screen-action-buttons .btn-view-setting-grab {
+  font-size: var(--pay-mng-dense-font-size) !important;
+}
+body.pg-grab-on .pg-grab-scroll,
+body.pg-grab-on .pg-hscroll-need-wrap,
+body.on-grab-on .pg-grab-scroll {
+  cursor: grab;
+}
+body.pg-grab-on .pg-grabbing,
+body.pg-grab-on .on-grabbing,
+body.on-grab-on .on-grabbing {
+  cursor: grabbing !important;
+  user-select: none;
+}
+body.pg-grab-on .pg-grabbing * {
+  user-select: none !important;
 }

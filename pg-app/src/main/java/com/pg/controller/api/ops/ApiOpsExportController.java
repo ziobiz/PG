@@ -1,7 +1,7 @@
 package com.pg.controller.api.ops;
 
+import com.pg.service.HqIssuedApiService;
 import com.pg.service.ops.OpsExportService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * ON(on.icopay.net) 본사정산 사이트용 읽기 전용 Export API.
- * 세션 HQ API와 분리. Bearer {@code app.ops.syncToken} ({@code OPS_SYNC_TOKEN}).
+ * 세션 HQ API와 분리. Bearer 토큰은 본사 발급 API(DB) 우선, 없으면 {@code OPS_SYNC_TOKEN}.
  * additive — NOTI 무관.
  */
 @RestController
@@ -26,23 +26,19 @@ import java.util.Map;
 public class ApiOpsExportController {
 
     private final OpsExportService opsExportService;
+    private final HqIssuedApiService hqIssuedApiService;
 
-    @Value("${app.ops.syncToken:}")
-    private String opsSyncToken;
-
-    public ApiOpsExportController(OpsExportService opsExportService) {
+    public ApiOpsExportController(OpsExportService opsExportService, HqIssuedApiService hqIssuedApiService) {
         this.opsExportService = opsExportService;
+        this.hqIssuedApiService = hqIssuedApiService;
     }
 
     private boolean authorized(String authorization) {
-        if (!StringUtils.hasText(opsSyncToken)) {
-            return false;
-        }
         if (!StringUtils.hasText(authorization) || !authorization.startsWith("Bearer ")) {
             return false;
         }
         String token = authorization.substring("Bearer ".length()).trim();
-        return opsSyncToken.equals(token);
+        return hqIssuedApiService.matchesOpsExportToken(token);
     }
 
     private ResponseEntity<Map<String, Object>> unauthorized() {
@@ -109,12 +105,27 @@ public class ApiOpsExportController {
             @RequestParam("from") String from,
             @RequestParam("to") String to,
             @RequestParam(value = "psp", required = false) String psp,
-            @RequestParam(value = "currency", required = false) String currency) {
+            @RequestParam(value = "currency", required = false) String currency,
+            @RequestParam(value = "customerNames", required = false) String customerNames) {
         if (!authorized(authorization)) {
             return unauthorized();
         }
         return ResponseEntity.ok(envelope(
-                opsExportService.listDailyTransactions(from, to, psp, currency)));
+                opsExportService.listDailyTransactions(from, to, psp, currency, customerNames)));
+    }
+
+    /** 샌드박스·테스트 고객명 거래. 정산 집계에서 제외하고 ON 예외 거래 등록에 쓴다. */
+    @GetMapping("/transactions/excluded")
+    public ResponseEntity<Map<String, Object>> excludedTxns(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam("from") String from,
+            @RequestParam("to") String to,
+            @RequestParam(value = "customerNames", required = false) String customerNames) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(
+                opsExportService.listExcludedTransactions(from, to, customerNames)));
     }
 
     @GetMapping("/fee-schedules")

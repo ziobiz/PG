@@ -6,13 +6,47 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '9.23';
+  var CURRENT_LIVE = '9.25';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.25', kind: 'minor', date: '2026-12-22',
+      items: {
+        KO: ['규정된 표는 가로바를 숨기고, 넓은 표 화면에는 헬로 오른쪽 Grab으로 표를 끌어 스크롤합니다'],
+        EN: ['Fitted tables hide the horizontal bar; wide tables get Grab to the right of Hello for drag-scroll'],
+        JP: ['規定幅の表は横バーを隠し、広い表ではHello右のGrabでドラッグスクロールします'],
+        CH: ['已规范的表格隐藏横向滚动条；较宽表格在提示右侧提供 Grab 拖动滚动'],
+        TH: ['ตารางที่พอดีจะซ่อนแถบเลื่อนแนวนอน ตารางกว้างมี Grab ทางขวาของ Hello ให้ลากเลื่อน']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제관리 → 통합내역에서 표 아래 가로바가 없는지 봅니다', '검수관리의 넓은 표에서 헬로 오른쪽 Grab을 켭니다', 'Grab이 켜진 뒤 표를 드래그하면 좌우로 이동합니다'] }],
+        EN: [{ title: 'Check', steps: ['Open Payments → Integrated list and confirm no table horizontal bar', 'Open Audit → Agency fees and turn on Grab to the right of Hello', 'With Grab on, drag the table to scroll sideways'] }],
+        JP: [{ title: '確認', steps: ['決済管理 → 統合内訳で表下の横バーがないことを確認', '検収管理 → 代行手数料でHello右のGrabをオン', 'Grabオン後、表をドラッグして左右移動'] }],
+        CH: [{ title: '确认', steps: ['打开 支付管理 → 综合明细，确认表格下方无横向滚动条', '打开 审核管理 → 代理手续费，打开提示右侧的 Grab', '开启 Grab 后拖动表格左右滚动'] }],
+        TH: [{ title: 'ตรวจ', steps: ['เปิด จัดการชำระเงิน → รายการรวม แล้วยืนยันว่าไม่มีแถบเลื่อนใต้ตาราง', 'เปิด จัดการตรวจ → ค่าธรรมเนียมตัวแทน แล้วเปิด Grab ทางขวาของ Hello', 'เมื่อเปิด Grab แล้วลากตารางเพื่อเลื่อนซ้ายขวา'] }]
+      }
+    },
+    {
+      version: '9.24', kind: 'minor', date: '2026-12-22',
+      items: {
+        KO: ['연동·배포에 본사 발급 API 화면을 추가했습니다', 'OPS Export 토큰을 본사에서 발급·재발급하고 Base URL·헬스·엔드포인트를 확인합니다'],
+        EN: ['Added HQ issued API under Integration & deploy', 'Issue or rotate the OPS Export token and check Base URL, health, and endpoints'],
+        JP: ['連携・配布に本社発行API画面を追加', 'OPS Exportトークンの発行・再発行とBase URL・ヘルス・エンドポイント確認'],
+        CH: ['在对接·部署增加总部签发 API 页面', '可签发/重签 OPS Export 令牌，并查看 Base URL、健康检查与接口'],
+        TH: ['เพิ่มหน้า API ที่สำนักงานใหญ่ออกในเชื่อมต่อ·ปรับใช้', 'ออก/ออกใหม่โทเคน OPS Export และตรวจ Base URL สุขภาพ และปลายทาง']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['연동·배포 → 본사 발급 API를 엽니다', '토큰이 서버 설정에서 이관되어 있으면 마스킹되어 보입니다', '헬스 확인을 누르면 Export API 응답이 표시됩니다', '재발급은 ON 동기화 토큰도 함께 바꿔야 합니다'] }],
+        EN: [{ title: 'Check', steps: ['Open Integration & deploy → HQ issued API', 'If the server token was imported, it appears masked', 'Health check shows the Export API response', 'After rotate, also update the ON sync token'] }],
+        JP: [{ title: '確認', steps: ['連携・配布 → 本社発行APIを開く', 'サーバ設定から移行済みならマスク表示', 'ヘルス確認でExport API応答を表示', '再発行後はON同期トークンも更新'] }],
+        CH: [{ title: '确认', steps: ['打开 对接·部署 → 总部签发 API', '若已从服务器配置导入，令牌以掩码显示', '健康检查显示 Export API 响应', '重签后请同时更新 ON 同步令牌'] }],
+        TH: [{ title: 'ตรวจ', steps: ['เปิด เชื่อมต่อ·ปรับใช้ → API ที่สำนักงานใหญ่ออก', 'ถ้าโทเคนถูกนำเข้าจากเซิร์ฟเวอร์ จะแสดงแบบปิดบัง', 'ตรวจสุขภาพจะแสดงการตอบของ Export API', 'หลังออกใหม่ ให้อัปเดตโทเคนซิงก์ของ ON ด้วย'] }]
+      }
+    },
     {
       version: '9.23', kind: 'minor', date: '2026-12-21',
       items: {

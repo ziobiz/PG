@@ -2016,6 +2016,18 @@
     hqChargebackPolicyDelete: function (id) {
       return post('/api/hq/chargebackPolicy/delete', { id: id }).then(function (r) { return r.data; });
     },
+    hqIssuedApi: function () {
+      return get('/api/hq/issuedApi').then(function (r) { return r.data; });
+    },
+    hqIssuedApiReveal: function (body) {
+      return post('/api/hq/issuedApi/reveal', body || {}).then(function (r) { return r.data; });
+    },
+    hqIssuedApiIssue: function (body) {
+      return post('/api/hq/issuedApi/issue', body || {}).then(function (r) { return r.data; });
+    },
+    hqIssuedApiHealth: function () {
+      return post('/api/hq/issuedApi/health', {}).then(function (r) { return r.data; });
+    },
     hqPgAgencyCostPolicy: function () {
       return get('/api/hq/pgAgencyCostPolicy').then(function (r) { return r.data; });
     },

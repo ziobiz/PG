@@ -9,7 +9,7 @@ ICOPAY가 ON 본사정산에 **읽기 전용**으로 제공하는 pull API.
 | DV (개발) | `https://api-dev.icopay.co.kr` |
 | ICOPAY (라이브) | `https://api.icopay.co.kr` |
 
-라이브·DV 토큰은 서버 `pg-app.env` 의 `OPS_SYNC_TOKEN` (채팅·배포 시 발급값 사용).
+토큰은 **연동·배포 → 본사 발급 API** 에서 확인·발급·재발급합니다. 기존 서버 `pg-app.env` 의 `OPS_SYNC_TOKEN` 은 화면 기동 시 DB로 이관되며, 이후 검증은 DB 토큰을 우선합니다.
 
 Prefix: `/api/ops/export/v1`
 
@@ -19,10 +19,11 @@ Prefix: `/api/ops/export/v1`
 Authorization: Bearer <OPS_SYNC_TOKEN>
 ```
 
-- ICOPAY 설정: `app.ops.syncToken` ← 환경변수 `OPS_SYNC_TOKEN`
-- 서버: `/home/ftpuser/pg-app/pg-app.env` 에 `OPS_SYNC_TOKEN=...` (systemd `EnvironmentFile`)
+- ICOPAY 관리: **연동·배포 → 본사 발급 API** (`tb_hq_issued_api`)
+- 폴백: `app.ops.syncToken` ← 환경변수 `OPS_SYNC_TOKEN` (`/home/ftpuser/pg-app/pg-app.env`)
 - ON `.env`: `ICOPAY_OPS_API_BASE`, `ICOPAY_OPS_SYNC_TOKEN`
 - 토큰이 비어 있으면 모든 Export 엔드포인트는 **401**
+- 재발급하면 이전 토큰은 즉시 무효. ON 동기화 화면도 갱신
 
 ## 엔드포인트
 
@@ -32,7 +33,8 @@ Authorization: Bearer <OPS_SYNC_TOKEN>
 | GET | `/psps` | 활성 결제사(벤더 패밀리) |
 | GET | `/orgs?updatedSince=` | 조직 스냅샷 |
 | GET | `/users?updatedSince=` | 사용자(비밀번호 제외) |
-| GET | `/transactions/daily?from=&to=&psp=&currency=` | 일별 집계 |
+| GET | `/transactions/daily?from=&to=&psp=&currency=&customerNames=` | 일별 집계. 샌드박스 결제대행사 거래와 테스트 고객명 거래는 제외. `customerNames`는 쉼표 구분. 생략하면 TEST, SANDBOX, RICK JAMES. 빈 값이면 고객명 필터 없음. `pg_cd`가 비어 있어도 같은 벤더에서 샌드박스 대행사만 쓰는 Route면 샌드박스로 본다 |
+| GET | `/transactions/excluded?from=&to=&customerNames=` | 샌드박스·테스트 고객명 거래. ON 예외 거래 등록용 |
 | GET | `/fee-schedules?psp=&asOf=` | 수수료율표 스냅샷 (`kind=psp_cost` 근원원가 + `kind=sell` 판매수수료). 퍼센트는 % 단위 |
 
 공통 응답: `{ ok, exportedAt, cursor, items }`

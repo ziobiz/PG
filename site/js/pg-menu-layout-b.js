@@ -286,6 +286,11 @@
       menuId: MERCHANT_API_HUB.menuId,
       sidebarLabel: MERCHANT_API_HUB.sidebarLabel,
       label: MERCHANT_API_HUB.sidebarLabel
+    }]).concat([{
+      url: '/hq/hqIssuedApi',
+      menuId: 'M0133',
+      sidebarLabel: '본사 발급 API',
+      label: '본사 발급 API'
     }]);
 
     var hqNav = buildNavGroup('본사정책', 'bi-gear-wide-connected', hqItems);
@@ -358,6 +363,7 @@
     leafUrlsForHub(PLATFORM_HUB.hubUrl).forEach(add);
     DEPLOY_STANDALONE.forEach(function (s) { add(s.url); });
     leafUrlsForHub(MERCHANT_API_HUB.hubUrl).forEach(add);
+    add('/hq/hqIssuedApi');
     return list;
   }
 
@@ -378,6 +384,9 @@
       if (DEPLOY_STANDALONE[i].url === path) {
         return { kind: 'standalone', labelKo: DEPLOY_STANDALONE[i].label, hubUrl: null, hubLabelKo: null };
       }
+    }
+    if (path === '/hq/hqIssuedApi') {
+      return { kind: 'standalone', labelKo: '본사 발급 API', hubUrl: null, hubLabelKo: null };
     }
     var leaf = leafToHub[path];
     if (leaf && leaf.hub) {
@@ -469,6 +478,7 @@
     STANDALONE_HQ.concat(DEPLOY_STANDALONE).forEach(function (s) {
       if (s.url === path) standalone = s;
     });
+    if (path === '/hq/hqIssuedApi') return '연동·배포';
     if (standalone && standalone.parent) return standalone.parent;
     if (path === MERCHANT_API_HUB.hubUrl) return MERCHANT_API_HUB.parent;
     var leaf = leafToHub[path];

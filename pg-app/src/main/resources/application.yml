@@ -75,7 +75,8 @@ pg:
 # SPA( site ) 연동 시 CORS 허용 오리진 (쉼표 구분)
 app:
   # ON(on.icopay.net) Ops Export — Authorization: Bearer <token>
-  # 환경변수 OPS_SYNC_TOKEN 또는 pg-app.env 의 OPS_SYNC_TOKEN. 비우면 Export API 전부 401.
+  # 환경변수 OPS_SYNC_TOKEN 또는 pg-app.env. 본사 발급 API DB 토큰이 있으면 그쪽을 우선.
+  # 둘 다 비우면 Export API 전부 401.
   ops:
     syncToken: ${OPS_SYNC_TOKEN:}
   # Open Graph 이미지 절대 URL (업로드는 API 호스트)

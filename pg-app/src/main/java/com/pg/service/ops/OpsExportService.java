@@ -6,6 +6,7 @@ import com.pg.entity.AppUser;
 import com.pg.entity.ChargebackFeePolicy;
 import com.pg.entity.ChargebackFeeTier;
 import com.pg.entity.CommissionPolicy;
+import com.pg.entity.MerchantPgBinding;
 import com.pg.entity.MerchantProfile;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgUnit;
@@ -14,6 +15,7 @@ import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.integration.pg.PgVendor;
 import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
+import com.pg.repository.MerchantPgBindingRepository;
 import com.pg.repository.MerchantProfileRepository;
 import com.pg.repository.OrgUnitRepository;
 import com.pg.repository.PgAgencyCostPolicyRepository;
@@ -53,6 +55,7 @@ public class OpsExportService {
     private final PgAgencyRepository pgAgencyRepository;
     private final OrgUnitRepository orgUnitRepository;
     private final MerchantProfileRepository merchantProfileRepository;
+    private final MerchantPgBindingRepository merchantPgBindingRepository;
     private final UserRepository userRepository;
     private final PgAgencyCostPolicyRepository costPolicyRepository;
     private final CommissionPolicyRepository commissionPolicyRepository;
@@ -63,6 +66,7 @@ public class OpsExportService {
     public OpsExportService(PgAgencyRepository pgAgencyRepository,
                             OrgUnitRepository orgUnitRepository,
                             MerchantProfileRepository merchantProfileRepository,
+                            MerchantPgBindingRepository merchantPgBindingRepository,
                             UserRepository userRepository,
                             PgAgencyCostPolicyRepository costPolicyRepository,
                             CommissionPolicyRepository commissionPolicyRepository,
@@ -71,6 +75,7 @@ public class OpsExportService {
         this.pgAgencyRepository = pgAgencyRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
+        this.merchantPgBindingRepository = merchantPgBindingRepository;
         this.userRepository = userRepository;
         this.costPolicyRepository = costPolicyRepository;
         this.commissionPolicyRepository = commissionPolicyRepository;
@@ -158,6 +163,12 @@ public class OpsExportService {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> listDailyTransactions(String fromRaw, String toRaw,
                                                            String pspFilter, String currencyFilter) {
+        return listDailyTransactions(fromRaw, toRaw, pspFilter, currencyFilter, null);
+    }
+
+    public List<Map<String, Object>> listDailyTransactions(String fromRaw, String toRaw,
+                                                           String pspFilter, String currencyFilter,
+                                                           String customerNamesRaw) {
         LocalDate from = parseDate(fromRaw);
         LocalDate to = parseDate(toRaw);
         if (from == null || to == null || to.isBefore(from)) {
@@ -166,35 +177,11 @@ public class OpsExportService {
         LocalDateTime fromTs = from.atStartOfDay();
         LocalDateTime toExclusive = to.plusDays(1).atStartOfDay();
 
-        String sql = """
-                SELECT CAST(COALESCE(t.paid_at, t.created_at) AS date) AS payment_date,
-                       UPPER(TRIM(COALESCE(t.van, ''))) AS van_raw,
-                       UPPER(TRIM(COALESCE(NULLIF(t.cur_type, ''), 'KRW'))) AS currency,
-                       TRIM(t.merchant_id) AS merchant_id,
-                       COALESCE(SUM(CASE WHEN t.status = '10' THEN t.amt_krw ELSE 0 END), 0) AS amount_gross,
-                       COALESCE(SUM(CASE WHEN t.status IN ('30','42','31') THEN t.amt_krw ELSE 0 END), 0) AS amount_refund,
-                       COALESCE(SUM(CASE WHEN t.status = '10' THEN 1 ELSE 0 END), 0) AS txn_success,
-                       COALESCE(SUM(CASE WHEN t.status IN ('99','F0','f0') THEN 1 ELSE 0 END), 0) AS txn_fail,
-                       COALESCE(SUM(CASE WHEN t.status IN ('30','42') THEN 1 ELSE 0 END), 0) AS refund_count,
-                       COALESCE(SUM(CASE WHEN t.status = '31' THEN 1 ELSE 0 END), 0) AS cb_processing,
-                       COALESCE(SUM(CASE WHEN t.status IN ('40','41') THEN 1 ELSE 0 END), 0) AS cb_warning,
-                       COUNT(DISTINCT CASE WHEN t.status = '10' THEN t.merchant_id END) AS settle_merchants
-                FROM pg_trnsctn t
-                WHERE COALESCE(t.paid_at, t.created_at) >= :fromTs
-                  AND COALESCE(t.paid_at, t.created_at) < :toEx
-                GROUP BY CAST(COALESCE(t.paid_at, t.created_at) AS date),
-                         UPPER(TRIM(COALESCE(t.van, ''))),
-                         UPPER(TRIM(COALESCE(NULLIF(t.cur_type, ''), 'KRW'))),
-                         TRIM(t.merchant_id)
-                ORDER BY 1, 2, 3, 4
-                """;
+        List<TxnExportRow> rows = loadTxnExportRows(fromTs, toExclusive);
+        SandboxIndex sandboxIndex = loadSandboxIndex();
+        List<String> customerKeywords = parseCustomerNameKeywords(customerNamesRaw);
 
-        Query q = entityManager.createNativeQuery(sql);
-        q.setParameter("fromTs", fromTs);
-        q.setParameter("toEx", toExclusive);
-        List<Object[]> rows = q.getResultList();
-
-        Set<String> merchantIds = rows.stream().map(r -> str(r[3])).filter(StringUtils::hasText)
+        Set<String> merchantIds = rows.stream().map(r -> r.merchantId).filter(StringUtils::hasText)
                 .collect(Collectors.toSet());
         Map<String, String> remittanceByMerchant = buildRemittanceByMerchantCode(merchantIds);
         Map<String, String> merchantNameByCode = buildMerchantNameByCode(merchantIds);
@@ -202,23 +189,25 @@ public class OpsExportService {
         String pspWant = pspFilter != null ? PgVendor.normalizePgCdKey(pspFilter) : "";
         String curWant = currencyFilter != null ? currencyFilter.trim().toUpperCase(Locale.ROOT) : "";
 
-        /* date|psp|merchant|currency — 가맹점 단위. 총판 합산은 ON 정산·리포트에서 수행 */
+        /* date|psp|merchant|currency — 가맹점 단위. 샌드박스·테스트 고객 거래는 정산 집계에서 제외 */
         Map<String, Map<String, Object>> merged = new LinkedHashMap<>();
-        for (Object[] r : rows) {
-            final String paymentDate = Objects.toString(r[0], "");
-            String pspFamily = vendorFamily(str(r[1]));
+        for (TxnExportRow r : rows) {
+            if (excludeReason(r, sandboxIndex, customerKeywords) != null) {
+                continue;
+            }
+            final String paymentDate = r.paymentDate;
+            String pspFamily = vendorFamily(r.van);
             if (pspFamily.isBlank()) {
                 pspFamily = "UNKNOWN";
             }
             final String pspCode = pspFamily;
-            String curRaw = str(r[2]);
-            final String currency = curRaw.isBlank() ? "KRW" : curRaw;
-            String merchantId = str(r[3]);
+            final String currency = r.currency.isBlank() ? "KRW" : r.currency;
+            String merchantId = r.merchantId;
             final String remittance = remittanceByMerchant.getOrDefault(merchantId, "UNASSIGNED");
             final String merchantName = merchantNameByCode.getOrDefault(merchantId, merchantId);
 
             if (!pspWant.isBlank() && !pspWant.equals(PgVendor.normalizePgCdKey(pspCode))
-                    && !PgVendor.normalizePgCdKey(str(r[1])).startsWith(pspWant)) {
+                    && !PgVendor.normalizePgCdKey(r.van).startsWith(pspWant)) {
                 continue;
             }
             if (!curWant.isBlank() && !curWant.equals(currency)) {
@@ -246,17 +235,87 @@ public class OpsExportService {
                         + merchantId + ":" + currency);
                 return m;
             });
-            item.put("amountGross", toDouble(item.get("amountGross")) + toDouble(r[4]));
-            item.put("amountRefund", toDouble(item.get("amountRefund")) + toDouble(r[5]));
-            item.put("txnSuccessCount", toLong(item.get("txnSuccessCount")) + toLong(r[6]));
-            item.put("txnFailCount", toLong(item.get("txnFailCount")) + toLong(r[7]));
-            item.put("refundCount", toLong(item.get("refundCount")) + toLong(r[8]));
-            item.put("chargebackProcessingCount", toLong(item.get("chargebackProcessingCount")) + toLong(r[9]));
-            item.put("chargebackWarningCount", toLong(item.get("chargebackWarningCount")) + toLong(r[10]));
-            item.put("settlementMerchantCount",
-                    toLong(item.get("settlementMerchantCount")) + toLong(r[11]));
+            String status = r.status;
+            if ("10".equals(status)) {
+                item.put("amountGross", toDouble(item.get("amountGross")) + r.amount);
+                item.put("txnSuccessCount", toLong(item.get("txnSuccessCount")) + 1L);
+                item.put("settlementMerchantCount", 1L);
+            } else if ("30".equals(status) || "42".equals(status) || "31".equals(status)) {
+                item.put("amountRefund", toDouble(item.get("amountRefund")) + r.amount);
+            }
+            if ("99".equals(status) || "F0".equals(status) || "f0".equals(status)) {
+                item.put("txnFailCount", toLong(item.get("txnFailCount")) + 1L);
+            }
+            if ("30".equals(status) || "42".equals(status)) {
+                item.put("refundCount", toLong(item.get("refundCount")) + 1L);
+            }
+            if ("31".equals(status)) {
+                item.put("chargebackProcessingCount", toLong(item.get("chargebackProcessingCount")) + 1L);
+            }
+            if ("40".equals(status) || "41".equals(status)) {
+                item.put("chargebackWarningCount", toLong(item.get("chargebackWarningCount")) + 1L);
+            }
         }
         return new ArrayList<>(merged.values());
+    }
+
+    /**
+     * 샌드박스 결제대행사 거래와 테스트 고객명 거래.
+     * ON 필터링관리가 예외 거래로 등록한다. 일별 정산 집계에는 넣지 않는다.
+     */
+    public List<Map<String, Object>> listExcludedTransactions(String fromRaw, String toRaw) {
+        return listExcludedTransactions(fromRaw, toRaw, null);
+    }
+
+    public List<Map<String, Object>> listExcludedTransactions(String fromRaw, String toRaw,
+                                                             String customerNamesRaw) {
+        LocalDate from = parseDate(fromRaw);
+        LocalDate to = parseDate(toRaw);
+        if (from == null || to == null || to.isBefore(from)) {
+            return List.of();
+        }
+        LocalDateTime fromTs = from.atStartOfDay();
+        LocalDateTime toExclusive = to.plusDays(1).atStartOfDay();
+        List<TxnExportRow> rows = loadTxnExportRows(fromTs, toExclusive);
+        SandboxIndex sandboxIndex = loadSandboxIndex();
+        List<String> customerKeywords = parseCustomerNameKeywords(customerNamesRaw);
+
+        Set<String> merchantIds = rows.stream().map(r -> r.merchantId).filter(StringUtils::hasText)
+                .collect(Collectors.toSet());
+        Map<String, String> remittanceByMerchant = buildRemittanceByMerchantCode(merchantIds);
+        Map<String, String> merchantNameByCode = buildMerchantNameByCode(merchantIds);
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (TxnExportRow r : rows) {
+            String reason = excludeReason(r, sandboxIndex, customerKeywords);
+            if (reason == null) {
+                continue;
+            }
+            String pspFamily = vendorFamily(r.van);
+            if (pspFamily.isBlank()) {
+                pspFamily = "UNKNOWN";
+            }
+            String merchantId = r.merchantId;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("paymentDate", r.paymentDate);
+            item.put("pspCode", pspFamily);
+            item.put("pgCd", r.pgCd);
+            item.put("merchantCode", merchantId);
+            item.put("merchantName", merchantNameByCode.getOrDefault(merchantId, merchantId));
+            item.put("remittanceCode", remittanceByMerchant.getOrDefault(merchantId, "UNASSIGNED"));
+            item.put("currency", r.currency.isBlank() ? "KRW" : r.currency);
+            item.put("customerName", r.customerName);
+            item.put("amountGross", "10".equals(r.status) ? r.amount : 0d);
+            item.put("amountRefund",
+                    ("30".equals(r.status) || "42".equals(r.status) || "31".equals(r.status))
+                            ? r.amount : 0d);
+            item.put("status", r.status);
+            item.put("excludeReason", reason);
+            item.put("sandbox", "sandbox".equals(reason));
+            item.put("sourceRef", "icopay:txn:" + r.trnId);
+            items.add(item);
+        }
+        return items;
     }
 
     /**
@@ -775,6 +834,253 @@ public class OpsExportService {
             return true;
         }
         return "ACTIVE".equalsIgnoreCase(st.trim());
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<TxnExportRow> loadTxnExportRows(LocalDateTime fromTs, LocalDateTime toExclusive) {
+        String sql = """
+                SELECT t.trn_id,
+                       CAST(COALESCE(t.paid_at, t.created_at) AS date) AS payment_date,
+                       UPPER(TRIM(COALESCE(t.van, ''))) AS van_raw,
+                       TRIM(COALESCE(t.pg_cd, '')) AS pg_cd,
+                       UPPER(TRIM(COALESCE(NULLIF(t.cur_type, ''), 'KRW'))) AS currency,
+                       TRIM(t.merchant_id) AS merchant_id,
+                       TRIM(COALESCE(t.status, '')) AS status,
+                       COALESCE(t.amt_krw, 0) AS amt,
+                       TRIM(COALESCE(t.customer_nm, '')) AS customer_nm,
+                       TRIM(COALESCE(t.route_no, '')) AS route_no
+                FROM pg_trnsctn t
+                WHERE COALESCE(t.paid_at, t.created_at) >= :fromTs
+                  AND COALESCE(t.paid_at, t.created_at) < :toEx
+                ORDER BY 2, 3, 6, 1
+                """;
+        Query q = entityManager.createNativeQuery(sql);
+        q.setParameter("fromTs", fromTs);
+        q.setParameter("toEx", toExclusive);
+        List<Object[]> raw = q.getResultList();
+        List<TxnExportRow> rows = new ArrayList<>();
+        for (Object[] r : raw) {
+            TxnExportRow row = new TxnExportRow();
+            row.trnId = str(r[0]);
+            row.paymentDate = Objects.toString(r[1], "");
+            row.van = str(r[2]);
+            row.pgCd = str(r[3]);
+            row.currency = str(r[4]);
+            row.merchantId = str(r[5]);
+            row.status = str(r[6]);
+            row.amount = toDouble(r[7]);
+            row.customerName = str(r[8]);
+            row.routeNo = str(r[9]);
+            if (!StringUtils.hasText(row.trnId)) {
+                continue;
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private SandboxIndex loadSandboxIndex() {
+        SandboxIndex idx = new SandboxIndex();
+        for (PgAgency a : pgAgencyRepository.findAll()) {
+            String pgCd = PgVendor.normalizePgCdKey(a.getPgCd());
+            if (pgCd.isBlank()) {
+                continue;
+            }
+            idx.agencyByPgCd.put(pgCd, a);
+            String family = vendorFamily(a.getPgCd());
+            if (!family.isBlank()) {
+                idx.agenciesByFamily.computeIfAbsent(family, k -> new ArrayList<>()).add(a);
+            }
+            String route = agencyRoute(a);
+            if (!family.isBlank() && !route.isBlank()) {
+                if (isSandboxAgency(a)) {
+                    idx.sandboxRoutesByFamily.computeIfAbsent(family, k -> new HashSet<>()).add(route);
+                } else {
+                    idx.liveRoutesByFamily.computeIfAbsent(family, k -> new HashSet<>()).add(route);
+                }
+            }
+        }
+        Map<Long, String> merchantCodeByOrgId = new HashMap<>();
+        for (OrgUnit ou : orgUnitRepository.findAll()) {
+            if (ou.getId() != null && StringUtils.hasText(ou.getCode())) {
+                merchantCodeByOrgId.put(ou.getId(), ou.getCode().trim());
+            }
+        }
+        for (MerchantPgBinding b : merchantPgBindingRepository.findAll()) {
+            String merchant = merchantCodeByOrgId.get(b.getOrgUnitId());
+            String pgCd = PgVendor.normalizePgCdKey(b.getPgCd());
+            if (!StringUtils.hasText(merchant) || pgCd.isBlank()) {
+                continue;
+            }
+            idx.bindingsByMerchant.computeIfAbsent(merchant, k -> new ArrayList<>()).add(pgCd);
+        }
+        return idx;
+    }
+
+    /** sandbox | test_customer | null */
+    private String excludeReason(TxnExportRow row, SandboxIndex idx, List<String> customerKeywords) {
+        if (isSandboxTxn(row, idx)) {
+            return "sandbox";
+        }
+        if (isTestCustomerName(row.customerName, customerKeywords)) {
+            return "test_customer";
+        }
+        return null;
+    }
+
+    private boolean isSandboxTxn(TxnExportRow row, SandboxIndex idx) {
+        PgAgency agency = resolveAgency(row, idx);
+        if (agency != null && isSandboxAgency(agency)) {
+            return true;
+        }
+        /* pg_cd가 비었거나 기본 코드로만 남은 거래: 같은 벤더에서 샌드박스 대행사만 쓰는 Route면 샌드박스 */
+        return isSandboxOnlyRoute(row, idx);
+    }
+
+    private boolean isSandboxOnlyRoute(TxnExportRow row, SandboxIndex idx) {
+        String route = normalizeRoute(row.routeNo);
+        if (route.isBlank()) {
+            return false;
+        }
+        String family = vendorFamily(StringUtils.hasText(row.pgCd) ? row.pgCd : row.van);
+        if (family.isBlank()) {
+            family = vendorFamily(row.van);
+        }
+        if (family.isBlank()) {
+            return false;
+        }
+        Set<String> sandboxRoutes = idx.sandboxRoutesByFamily.getOrDefault(family, Set.of());
+        Set<String> liveRoutes = idx.liveRoutesByFamily.getOrDefault(family, Set.of());
+        return sandboxRoutes.contains(route) && !liveRoutes.contains(route);
+    }
+
+    private static String agencyRoute(PgAgency agency) {
+        return agency.getRouteNo() == null ? "" : normalizeRoute(String.valueOf(agency.getRouteNo()));
+    }
+
+    private static String normalizeRoute(String route) {
+        if (route == null) {
+            return "";
+        }
+        String t = route.trim();
+        if (t.isEmpty()) {
+            return "";
+        }
+        try {
+            return String.valueOf(Integer.parseInt(t));
+        } catch (NumberFormatException ignored) {
+            return t;
+        }
+    }
+
+    private PgAgency resolveAgency(TxnExportRow row, SandboxIndex idx) {
+        String pgCd = PgVendor.normalizePgCdKey(row.pgCd);
+        if (!pgCd.isBlank()) {
+            PgAgency direct = idx.agencyByPgCd.get(pgCd);
+            if (direct != null) {
+                return direct;
+            }
+        }
+        String family = vendorFamily(StringUtils.hasText(row.pgCd) ? row.pgCd : row.van);
+        if (family.isBlank()) {
+            return null;
+        }
+        List<String> bound = idx.bindingsByMerchant.getOrDefault(row.merchantId, List.of());
+        List<PgAgency> matched = new ArrayList<>();
+        for (String boundCd : bound) {
+            PgAgency a = idx.agencyByPgCd.get(boundCd);
+            if (a != null && family.equals(vendorFamily(a.getPgCd()))) {
+                matched.add(a);
+            }
+        }
+        if (matched.size() == 1) {
+            return matched.get(0);
+        }
+        if (!matched.isEmpty() && matched.stream().allMatch(OpsExportService::isSandboxAgency)) {
+            return matched.get(0);
+        }
+        if (!matched.isEmpty() && matched.stream().noneMatch(OpsExportService::isSandboxAgency)) {
+            return matched.get(0);
+        }
+        List<PgAgency> familyAgencies = idx.agenciesByFamily.getOrDefault(family, List.of());
+        if (familyAgencies.size() == 1) {
+            return familyAgencies.get(0);
+        }
+        return null;
+    }
+
+    private static boolean isSandboxAgency(PgAgency agency) {
+        String yn = agency.getSandboxYn();
+        return yn == null || !"N".equalsIgnoreCase(yn.trim());
+    }
+
+    static boolean isTestCustomerName(String name) {
+        return isTestCustomerName(name, defaultCustomerNameKeywords());
+    }
+
+    static boolean isTestCustomerName(String name, List<String> keywords) {
+        String u = name == null ? "" : name.trim().toUpperCase(Locale.ROOT);
+        if (u.isEmpty() || keywords == null || keywords.isEmpty()) {
+            return false;
+        }
+        for (String keyword : keywords) {
+            if (keyword != null && !keyword.isBlank() && u.contains(keyword.trim().toUpperCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** customerNames 파라미터가 없으면 기본 문구. 빈 값이면 고객명 필터를 쓰지 않는다. */
+    static List<String> parseCustomerNameKeywords(String raw) {
+        if (raw == null) {
+            return defaultCustomerNameKeywords();
+        }
+        List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String part : raw.split(",", -1)) {
+            String value = part == null ? "" : part.trim().replaceAll("\\s+", " ");
+            if (value.isEmpty()) {
+                continue;
+            }
+            if (value.length() > 40) {
+                value = value.substring(0, 40);
+            }
+            String key = value.toUpperCase(Locale.ROOT);
+            if (!seen.add(key)) {
+                continue;
+            }
+            out.add(key);
+            if (out.size() >= 50) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    static List<String> defaultCustomerNameKeywords() {
+        return List.of("TEST", "SANDBOX", "RICK JAMES");
+    }
+
+    private static final class TxnExportRow {
+        String trnId = "";
+        String paymentDate = "";
+        String van = "";
+        String pgCd = "";
+        String currency = "";
+        String merchantId = "";
+        String status = "";
+        double amount;
+        String customerName = "";
+        String routeNo = "";
+    }
+
+    private static final class SandboxIndex {
+        final Map<String, PgAgency> agencyByPgCd = new HashMap<>();
+        final Map<String, List<PgAgency>> agenciesByFamily = new HashMap<>();
+        final Map<String, List<String>> bindingsByMerchant = new HashMap<>();
+        final Map<String, Set<String>> sandboxRoutesByFamily = new HashMap<>();
+        final Map<String, Set<String>> liveRoutesByFamily = new HashMap<>();
     }
 
     /** van/pg_cd → 벤더 패밀리 코드 (TAZAPAY, KSNET, …). */

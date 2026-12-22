@@ -191,11 +191,21 @@ if [[ "$USE_SYSTEMD" -eq 1 ]]; then
   # OPS_SYNC_TOKEN 등 기존 값 보존(덮어쓰기 전 백업)
   ENV_FILE="$PG_APP_DIR/pg-app.env"
   OPS_SYNC_TOKEN_KEEP=""
+  ICOPAY_PUBLIC_SITE_URL_KEEP=""
+  APP_PUBLIC_BASE_URL_KEEP=""
   if [[ -f "$ENV_FILE" ]]; then
     OPS_SYNC_TOKEN_KEEP=$(grep -E '^OPS_SYNC_TOKEN=' "$ENV_FILE" 2>/dev/null | tail -n1 | sed 's/^OPS_SYNC_TOKEN=//' || true)
+    ICOPAY_PUBLIC_SITE_URL_KEEP=$(grep -E '^ICOPAY_PUBLIC_SITE_URL=' "$ENV_FILE" 2>/dev/null | tail -n1 | sed 's/^ICOPAY_PUBLIC_SITE_URL=//' || true)
+    APP_PUBLIC_BASE_URL_KEEP=$(grep -E '^APP_PUBLIC_BASE_URL=' "$ENV_FILE" 2>/dev/null | tail -n1 | sed 's/^APP_PUBLIC_BASE_URL=//' || true)
   fi
   if [[ -z "${OPS_SYNC_TOKEN_KEEP}" && -n "${OPS_SYNC_TOKEN:-}" ]]; then
     OPS_SYNC_TOKEN_KEEP="$OPS_SYNC_TOKEN"
+  fi
+  if [[ -z "${ICOPAY_PUBLIC_SITE_URL_KEEP}" && -n "${ICOPAY_PUBLIC_SITE_URL:-}" ]]; then
+    ICOPAY_PUBLIC_SITE_URL_KEEP="$ICOPAY_PUBLIC_SITE_URL"
+  fi
+  if [[ -z "${APP_PUBLIC_BASE_URL_KEEP}" && -n "${APP_PUBLIC_BASE_URL:-}" ]]; then
+    APP_PUBLIC_BASE_URL_KEEP="$APP_PUBLIC_BASE_URL"
   fi
   umask 077
   cat >"$ENV_FILE" <<EOF
@@ -209,6 +219,12 @@ APP_SETTLEMENT_AUTO_RUN=${APP_SETTLEMENT_AUTO_RUN:-true}
 EOF
   if [[ -n "${OPS_SYNC_TOKEN_KEEP}" ]]; then
     printf 'OPS_SYNC_TOKEN=%s\n' "$OPS_SYNC_TOKEN_KEEP" >>"$ENV_FILE"
+  fi
+  if [[ -n "${ICOPAY_PUBLIC_SITE_URL_KEEP}" ]]; then
+    printf 'ICOPAY_PUBLIC_SITE_URL=%s\n' "$ICOPAY_PUBLIC_SITE_URL_KEEP" >>"$ENV_FILE"
+  fi
+  if [[ -n "${APP_PUBLIC_BASE_URL_KEEP}" ]]; then
+    printf 'APP_PUBLIC_BASE_URL=%s\n' "$APP_PUBLIC_BASE_URL_KEEP" >>"$ENV_FILE"
   fi
   chmod 600 "$ENV_FILE" 2>/dev/null || true
   systemctl start pg-app.service

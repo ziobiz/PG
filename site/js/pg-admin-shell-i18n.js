@@ -169,6 +169,7 @@
     '/hq/pgApiMng': T('PG integration', 'PG連携', '支付机构联动', 'เชื่อมต่อ PG'),
     '/hq/defaultCommission': T('Commission', '手数料', '手续费', 'ค่าธรรมเนียม'),
     '/hq/pgAgencyCostPolicy': T('PG cost register', '決済代行 登録', '收单方成本登记', 'ลงทะเบียนต้นทุน PG'),
+    '/hq/hqIssuedApi': T('HQ issued API', '本社発行 API', '总部签发 API', 'API ที่สำนักงานใหญ่ออก'),
     '/hq/chargebackPolicy': T('Chargeback', 'チャージバック', '拒付/退单', 'Chargeback'),
     '/hq/riskCardPolicy': T('Risk', 'リスク', '风险', 'ความเสี่ยง'),
     '/hq/businessDaySetting': T('Business days', '営業日', '营业日', 'วันทำการ'),

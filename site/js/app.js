@@ -5310,6 +5310,7 @@
   var MENU_INFO = {
     '/hq/pgAgencyCostPolicy': { label: '결제대행사 등록', parent: '연동·배포' },
     '/hq/pgApiMng': { label: '결제대행사 설정', parent: '연동·배포' },
+    '/hq/hqIssuedApi': { label: '본사 발급 API', parent: '연동·배포' },
     '/hq/defaultCommission': { label: '수수료', parent: '본사정책' },
     '/hq/chargebackPolicy': { label: '차지백', parent: '본사정책' },
     '/hq/riskCardPolicy': { label: '리스크', parent: '본사정책' },
@@ -23275,6 +23276,9 @@
         if (window.PG_TABLE_COL_RESIZE && typeof window.PG_TABLE_COL_RESIZE.refreshIn === 'function') {
           window.PG_TABLE_COL_RESIZE.refreshIn(p);
         }
+        if (window.PG_TABLE_GRAB && typeof window.PG_TABLE_GRAB.refresh === 'function') {
+          try { window.PG_TABLE_GRAB.refresh(p); } catch (eGrabSearch) { /* ignore */ }
+        }
       });
     }
     function asNum(v) {
@@ -32141,6 +32145,11 @@
     if (url === '/hq/pgAgencyCostPolicy') {
       if (window.PG_AGENCY_COST_REGISTER && typeof window.PG_AGENCY_COST_REGISTER.bind === 'function') {
         window.PG_AGENCY_COST_REGISTER.bind(pane);
+      }
+    }
+    if (url === '/hq/hqIssuedApi') {
+      if (window.PG_HQ_ISSUED_API && typeof window.PG_HQ_ISSUED_API.bind === 'function') {
+        window.PG_HQ_ISSUED_API.bind(pane);
       }
     }
     if (url === '/hq/notifyEnv') {
@@ -46431,9 +46440,12 @@
           }
           if (typeof window.PG_TABLE_COL_RESIZE.refreshInSync === 'function') {
             window.PG_TABLE_COL_RESIZE.refreshInSync(pane);
-          } else if (typeof window.PG_TABLE_COL_RESIZE.refreshIn === 'function') {
+          } else           if (typeof window.PG_TABLE_COL_RESIZE.refreshIn === 'function') {
             window.PG_TABLE_COL_RESIZE.refreshIn(pane);
           }
+        }
+        if (window.PG_TABLE_GRAB && typeof window.PG_TABLE_GRAB.refresh === 'function') {
+          try { window.PG_TABLE_GRAB.refresh(pane); } catch (eGrabLoad) { /* ignore */ }
         }
         }
       }

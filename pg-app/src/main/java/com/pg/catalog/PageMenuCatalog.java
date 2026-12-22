@@ -136,6 +136,7 @@ public final class PageMenuCatalog {
         add(list, "/deploy/integrationPlan", "M0901", "연동 진행안", "연동·배포");
         add(list, "/deploy/jpayWorkPlan", "M0902", "JPAY 전용 연동", "연동·배포");
         add(list, "/deploy/merchantApiPolicy", "M0903", "API 배포 정책", "연동·배포");
+        add(list, "/hq/hqIssuedApi", "M0133", "본사 발급 API", "연동·배포");
         return Collections.unmodifiableList(list);
     }
 
