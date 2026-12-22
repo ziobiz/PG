@@ -13,22 +13,23 @@ alwaysApply: true
 - 사용자에게 **「배포할까요?」를 묻지 않는다**
 - 자격증명: `%USERPROFILE%\.pg-deploy\credentials-dev.env`
 
-## 라이브 (운영) — 에이전트가 직접 수정하지 않음
+## 라이브 (운영) — 명시 요청만
 
-라이브 ICOPAY는 사용자가 개발 서버 기준으로 직접 반영한다.
+사용자가 「라이브로 배포」「운영 배포」라고 하면:
 
-- 에이전트는 `Deploy-Prod.ps1` 를 실행하지 않는다.
-- 에이전트는 라이브 JAR 업로드, env·SQL·nginx 변경, `pg-app` 재시작을 하지 않는다.
-- 상세: `pg-no-direct-live.mdc`
+1. `%USERPROFILE%\.pg-deploy\credentials.env` 확인
+2. ```powershell
+   .\scripts\deploy\Deploy-Prod.ps1
+   ```
+3. 성공 시 답변 맨 끝: `**운영 배포 완료.** JAR 반영·서버 재시작됨.`
 
 ## 수동 「배포해」
 
 - 단독 「배포해」= **개발** (`Deploy-Dev.ps1`)
-- 라이브 반영은 사용자가 직접 진행한다.
+- 「라이브로 배포」만 운영
 
 ## 금지
 
 - credentials / 비밀번호를 Git·채팅·규칙 파일에 넣지 않는다.
 - 확인 질문으로 자동 배포를 되돌리지 않는다.
 - 라이브를 자동 배포 기본으로 되돌리지 않는다.
-- 라이브 ICOPAY 서버를 직접 수정하지 않는다.

@@ -1,36 +1,24 @@
 ---
-description: ICOPAY 라이브 서버는 직접 수정하지 않는다. 변경은 DV에만 반영한다.
+description: PG 채팅은 기존과 같다. DV에서 개발·자동 배포하고, 「라이브로 배포」명령 시에만 Deploy-Prod.
 alwaysApply: true
 ---
 
-# ICOPAY 라이브 직접 수정 금지
+# PG 개발·배포 (기존 유지)
 
-이 원칙을 작업 시작과 답변에 명시하고 지킨다.
+이 PG 채팅의 개발·배포는 **바뀌지 않았다.**
 
-## 원칙
+## 평소 개발
 
-- ICOPAY 코드·설정 변경은 **DV(개발 서버)** 에만 반영한다.
-- 대상: `https://dev.icopay.co.kr`, `https://api-dev.icopay.co.kr`, `162.35.57.221`
-- 배포 스크립트: `.\scripts\deploy\Deploy-Dev.ps1`
-- 라이브 ICOPAY는 사용자가 개발 서버 기준으로 직접 반영한다.
+- 이 채팅에서 **DV** (`dev.icopay.co.kr` / `api-dev.icopay.co.kr`) 기준으로 개발한다.
+- 파일을 바꾸면 `bootJar` 후 **`Deploy-Dev.ps1`로 DV에만** 자동 배포한다.
+- 라이브는 자동으로 올리지 않는다.
 
-## 라이브에서 하지 않는 일
+## 라이브 배포
 
-라이브 ICOPAY(`icopay.co.kr`, `api.icopay.co.kr`, `1.234.65.25`)에 대해 아래를 실행하지 않는다.
+- **「라이브로 배포」라고 명령할 때만** `Deploy-Prod.ps1`로 라이브에 배포한다.
+- 2026-12-10 합의: 기본 배포는 DV, 「라이브로 배포」할 때만 라이브.
 
-- 코드 수정 반영
-- JAR 업로드
-- `Deploy-Prod.ps1`
-- env·SQL·nginx 변경
-- `pg-app` 재시작
-- SSH/SCP로 파일 쓰기
+## OPS와의 구분
 
-## 이유
-
-ICOPAY는 DV에서 개발한 뒤 라이브로 배포한다. 라이브에만 반영한 내용은 이후 DV 기준 라이브 배포 때 덮어써진다.
-
-## 기존 배포 규칙과의 관계
-
-- 평소 자동 배포 대상은 DV다. `deploy-on-request.mdc`의 개발 배포는 유지한다.
-- 라이브 반영은 사용자가 직접 진행한다. 에이전트는 라이브 서버를 직접 수정하지 않는다.
-- 답변 끝에 `라이브 ICOPAY 직접 수정 안 함`을 적는다.
+- OPS에서 라이브 ICOPAY에 직접 접근·수정하지 않는다는 제한은 **OPS 작업용**이다.
+- **이 PG 채팅에는 적용하지 않는다.** PG는 위 기존 절차 그대로다.
