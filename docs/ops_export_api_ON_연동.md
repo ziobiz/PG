@@ -34,6 +34,7 @@ Authorization: Bearer <OPS_SYNC_TOKEN>
 | GET | `/orgs?updatedSince=` | 조직 스냅샷 |
 | GET | `/users?updatedSince=` | 사용자(비밀번호 제외) |
 | GET | `/transactions/daily?from=&to=&psp=&currency=&customerNames=` | 일별 집계. 샌드박스 결제대행사 거래와 테스트 고객명 거래는 제외. `customerNames`는 쉼표 구분. 생략하면 TEST, SANDBOX, RICK JAMES. 빈 값이면 고객명 필터 없음. `pg_cd`가 비어 있어도 같은 벤더에서 샌드박스 대행사만 쓰는 Route면 샌드박스로 본다 |
+| GET | `/transactions/payments?paymentDate=&psp=&remittanceCode=&merchantCode=&currency=&customerNames=&page=&size=` | **건별** 결제 내역. `paymentDate`(YYYY-MM-DD)·`psp` 필수. daily와 동일 제외 규칙. 응답에 `totalCount` + `items`. `page`는 0부터, 기본 `size=500`(최대 2000) |
 | GET | `/transactions/excluded?from=&to=&customerNames=` | 샌드박스·테스트 고객명 거래. ON 예외 거래 등록용 |
 | GET | `/fee-schedules?psp=&asOf=` | 수수료율표 스냅샷 (`kind=psp_cost` 근원원가 + `kind=sell` 판매수수료). 퍼센트는 % 단위 |
 | GET | `/merchant-fees` | 가맹점별 적용 수수료 |
@@ -42,7 +43,7 @@ Authorization: Bearer <OPS_SYNC_TOKEN>
 | GET | `/merchant-non-business-dates?from=&to=&merchantCode=&masterDistCode=` | 기간별 가맹 비영업일 |
 | GET | `/business-day-profiles` | 본사 영업일 프로필 참조 목록 |
 
-공통 응답: `{ ok, exportedAt, cursor, items }`
+공통 응답: `{ ok, exportedAt, cursor, items }` (`/transactions/payments` 는 `totalCount` 추가)
 
 정산주기·영업일 상세: `docs/ops_export_settlement_meta_ON.md`
 
@@ -58,6 +59,8 @@ curl -sS -H "Authorization: Bearer $TOK" "$BASE/api/ops/export/v1/orgs"
 curl -sS -H "Authorization: Bearer $TOK" "$BASE/api/ops/export/v1/users"
 curl -sS -H "Authorization: Bearer $TOK" \
   "$BASE/api/ops/export/v1/transactions/daily?from=2026-12-01&to=2026-12-21"
+curl -sS -H "Authorization: Bearer $TOK" \
+  "$BASE/api/ops/export/v1/transactions/payments?paymentDate=2026-12-28&psp=KSNET&merchantCode=6000000071&size=100"
 ```
 
 ## 제약

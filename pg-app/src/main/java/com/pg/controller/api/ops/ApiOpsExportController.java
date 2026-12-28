@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +47,13 @@ public class ApiOpsExportController {
         body.put("ok", false);
         body.put("error", "unauthorized");
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+    }
+
+    private ResponseEntity<Map<String, Object>> badRequest(String code) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", false);
+        body.put("error", code);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     private Map<String, Object> envelope(List<?> items) {
@@ -112,6 +120,38 @@ public class ApiOpsExportController {
         }
         return ResponseEntity.ok(envelope(
                 opsExportService.listDailyTransactions(from, to, psp, currency, customerNames)));
+    }
+
+    /**
+     * 결제일·PSP 등 조건의 건별 결제 내역(읽기 전용). ON 정산내역 더블클릭 상세용.
+     * {@code totalCount}는 필터 적용 후 전체 건수, {@code items}는 page·size 페이지.
+     */
+    @GetMapping("/transactions/payments")
+    public ResponseEntity<Map<String, Object>> paymentTxns(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam("paymentDate") String paymentDate,
+            @RequestParam("psp") String psp,
+            @RequestParam(value = "remittanceCode", required = false) String remittanceCode,
+            @RequestParam(value = "merchantCode", required = false) String merchantCode,
+            @RequestParam(value = "currency", required = false) String currency,
+            @RequestParam(value = "customerNames", required = false) String customerNames,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "500") int size) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        LocalDate day = OpsExportService.parseDateOrNull(paymentDate);
+        if (day == null) {
+            return badRequest("invalid_payment_date");
+        }
+        if (!StringUtils.hasText(psp)) {
+            return badRequest("psp_required");
+        }
+        OpsExportService.PaymentTxnPage result = opsExportService.listPaymentTransactions(
+                day, psp, remittanceCode, merchantCode, currency, customerNames, page, size);
+        Map<String, Object> body = envelope(result.items());
+        body.put("totalCount", result.totalCount());
+        return ResponseEntity.ok(body);
     }
 
     /** 샌드박스·테스트 고객명 거래. 정산 집계에서 제외하고 ON 예외 거래 등록에 쓴다. */

@@ -15,6 +15,8 @@ import com.pg.entity.PgAgency;
 import com.pg.entity.PgAgencyCostPolicy;
 import com.pg.entity.SettlementSetting;
 import com.pg.integration.pg.PgVendor;
+import com.pg.util.IcopayPgOrderRef;
+import com.pg.util.PayListStatusBarBuckets;
 import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
 import com.pg.repository.HqApiConfigRepository;
@@ -276,6 +278,170 @@ public class OpsExportService {
             }
         }
         return new ArrayList<>(merged.values());
+    }
+
+    public record PaymentTxnPage(List<Map<String, Object>> items, long totalCount) {
+    }
+
+    /**
+     * 건별 결제 내역 — 일별 집계와 동일 제외 규칙(샌드박스·테스트 고객명).
+     * PSP 필수. remittanceCode·merchantCode·currency로 추가 필터.
+     */
+    public PaymentTxnPage listPaymentTransactions(LocalDate paymentDate, String pspFilter,
+                                                  String remittanceFilter, String merchantCodeFilter,
+                                                  String currencyFilter, String customerNamesRaw,
+                                                  int page, int size) {
+        if (paymentDate == null) {
+            return new PaymentTxnPage(List.of(), 0L);
+        }
+        int pageIndex = Math.max(0, page);
+        int pageSize = Math.min(2000, Math.max(1, size <= 0 ? 500 : size));
+
+        LocalDateTime fromTs = paymentDate.atStartOfDay();
+        LocalDateTime toExclusive = paymentDate.plusDays(1).atStartOfDay();
+        String merchantWant = merchantCodeFilter != null ? merchantCodeFilter.trim() : "";
+        String currencyWant = currencyFilter != null ? currencyFilter.trim().toUpperCase(Locale.ROOT) : "";
+
+        List<PaymentTxnRow> rows = loadPaymentTxnRows(fromTs, toExclusive, merchantWant, currencyWant);
+        SandboxIndex sandboxIndex = loadSandboxIndex();
+        List<String> customerKeywords = parseCustomerNameKeywords(customerNamesRaw);
+
+        Set<String> merchantIds = rows.stream().map(r -> r.merchantId).filter(StringUtils::hasText)
+                .collect(Collectors.toSet());
+        Map<String, String> remittanceByMerchant = buildRemittanceByMerchantCode(merchantIds);
+        Map<String, String> merchantNameByCode = buildMerchantNameByCode(merchantIds);
+
+        String pspWant = pspFilter != null ? PgVendor.normalizePgCdKey(pspFilter) : "";
+        String remitWant = remittanceFilter != null ? remittanceFilter.trim() : "";
+
+        List<Map<String, Object>> mapped = new ArrayList<>();
+        for (PaymentTxnRow r : rows) {
+            if (excludeReason(r, sandboxIndex, customerKeywords) != null) {
+                continue;
+            }
+            String pspCode = vendorFamily(r.van);
+            if (pspCode.isBlank()) {
+                pspCode = "UNKNOWN";
+            }
+            if (!pspWant.isBlank() && !pspWant.equals(PgVendor.normalizePgCdKey(pspCode))
+                    && !PgVendor.normalizePgCdKey(r.van).startsWith(pspWant)
+                    && !PgVendor.normalizePgCdKey(r.pgCd).startsWith(pspWant)) {
+                continue;
+            }
+            String remittance = remittanceByMerchant.getOrDefault(r.merchantId, "UNASSIGNED");
+            if (!remitWant.isEmpty() && !remitWant.equalsIgnoreCase(remittance)) {
+                continue;
+            }
+            mapped.add(toPaymentTxnExportItem(r, pspCode, remittance,
+                    merchantNameByCode.getOrDefault(r.merchantId, r.merchantId)));
+        }
+
+        long total = mapped.size();
+        int from = Math.min(pageIndex * pageSize, mapped.size());
+        int to = Math.min(from + pageSize, mapped.size());
+        return new PaymentTxnPage(mapped.subList(from, to), total);
+    }
+
+    private Map<String, Object> toPaymentTxnExportItem(PaymentTxnRow r, String pspCode,
+                                                       String remittanceCode, String merchantName) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        String currency = r.currency.isBlank() ? "KRW" : r.currency;
+        item.put("sourceRef", "icopay:txn:" + r.trnId);
+        item.put("paymentDate", r.paymentDate);
+        if (r.paymentTs != null) {
+            item.put("paymentDateTime", r.paymentTs.toString());
+            item.put("paidAt", r.paymentTs.toString());
+        } else {
+            item.put("paymentDateTime", "");
+            item.put("paidAt", "");
+        }
+        item.put("pspCode", pspCode);
+        item.put("remittanceCode", remittanceCode);
+        item.put("merchantCode", r.merchantId);
+        item.put("merchantName", merchantName);
+        item.put("currency", currency);
+        item.put("amount", r.amount);
+        item.put("amountGross", "10".equals(r.status) ? r.amount : 0d);
+        item.put("amountRefund",
+                ("30".equals(r.status) || "42".equals(r.status) || "31".equals(r.status)) ? r.amount : 0d);
+        item.put("status", r.status);
+        item.put("payStatus", PayListStatusBarBuckets.pgStatusDisplayLabel(r.status));
+        item.put("approvalNo", resolveOpsApprovalNo(r));
+        item.put("orderId", r.orderNo);
+        item.put("trnId", r.trnId);
+        item.put("customerName", maskOpsCustomerLabel(r.customerName, r.customerId));
+        item.put("pgCd", r.pgCd);
+        return item;
+    }
+
+    static String resolveOpsApprovalNo(PaymentTxnRow r) {
+        if (r == null) {
+            return "";
+        }
+        if (PgVendor.isKsnetFamily(r.van)) {
+            String pay = r.payNo != null ? r.payNo.trim() : "";
+            String apr = r.approvalNo != null ? r.approvalNo.trim() : "";
+            if (IcopayPgOrderRef.looksLikeIcopayRef(pay, IcopayPgOrderRef.Profile.DIGITS_12)) {
+                return pay;
+            }
+            if (IcopayPgOrderRef.looksLikeIcopayRef(apr, IcopayPgOrderRef.Profile.DIGITS_12)) {
+                return apr;
+            }
+            if (!pay.isEmpty()) {
+                return pay;
+            }
+            if (!apr.isEmpty()) {
+                return apr;
+            }
+        }
+        String chill = r.chillTxnId != null ? r.chillTxnId.trim() : "";
+        if (!chill.isEmpty() && !"-".equals(chill)) {
+            return chill;
+        }
+        String pay = r.payNo != null ? r.payNo.trim() : "";
+        if (!pay.isEmpty()) {
+            return pay;
+        }
+        String apr = r.approvalNo != null ? r.approvalNo.trim() : "";
+        return apr;
+    }
+
+    static String maskOpsCustomerLabel(String name, String emailOrId) {
+        String nm = maskOpsCustomerToken(name);
+        String em = maskOpsEmailToken(emailOrId);
+        if (!nm.isEmpty() && !em.isEmpty()) {
+            return nm + " | " + em;
+        }
+        if (!nm.isEmpty()) {
+            return nm;
+        }
+        return em;
+    }
+
+    static String maskOpsCustomerToken(String name) {
+        String n = name == null ? "" : name.trim();
+        if (n.isEmpty()) {
+            return "";
+        }
+        if (n.length() <= 2) {
+            return n.charAt(0) + "*";
+        }
+        return n.charAt(0) + "**" + n.charAt(n.length() - 1);
+    }
+
+    static String maskOpsEmailToken(String email) {
+        String e = email == null ? "" : email.trim();
+        if (e.isEmpty()) {
+            return "";
+        }
+        int at = e.indexOf('@');
+        if (at > 1) {
+            return e.charAt(0) + "***" + e.substring(at);
+        }
+        if (e.length() <= 3) {
+            return e.charAt(0) + "**";
+        }
+        return e.substring(0, 2) + "***";
     }
 
     /**
@@ -1096,6 +1262,76 @@ public class OpsExportService {
     }
 
     @SuppressWarnings("unchecked")
+    private List<PaymentTxnRow> loadPaymentTxnRows(LocalDateTime fromTs, LocalDateTime toExclusive,
+                                                   String merchantCode, String currency) {
+        String sql = """
+                SELECT t.trn_id,
+                       CAST(COALESCE(t.paid_at, t.created_at) AS date) AS payment_date,
+                       COALESCE(t.paid_at, t.created_at) AS payment_ts,
+                       UPPER(TRIM(COALESCE(t.van, ''))) AS van_raw,
+                       TRIM(COALESCE(t.pg_cd, '')) AS pg_cd,
+                       UPPER(TRIM(COALESCE(NULLIF(t.cur_type, ''), 'KRW'))) AS currency,
+                       TRIM(t.merchant_id) AS merchant_id,
+                       TRIM(COALESCE(t.status, '')) AS status,
+                       COALESCE(t.amt_krw, 0) AS amt,
+                       TRIM(COALESCE(t.customer_nm, '')) AS customer_nm,
+                       TRIM(COALESCE(t.route_no, '')) AS route_no,
+                       TRIM(COALESCE(t.order_no, '')) AS order_no,
+                       TRIM(COALESCE(t.pay_no, '')) AS pay_no,
+                       TRIM(COALESCE(t.approval_no, '')) AS approval_no,
+                       TRIM(COALESCE(t.chill_transaction_id, '')) AS chill_txn_id,
+                       TRIM(COALESCE(t.customer_id, '')) AS customer_id
+                FROM pg_trnsctn t
+                WHERE COALESCE(t.paid_at, t.created_at) >= :fromTs
+                  AND COALESCE(t.paid_at, t.created_at) < :toEx
+                ORDER BY COALESCE(t.paid_at, t.created_at) DESC, t.trn_id DESC
+                """;
+        Query q = entityManager.createNativeQuery(sql);
+        q.setParameter("fromTs", fromTs);
+        q.setParameter("toEx", toExclusive);
+        List<Object[]> raw = q.getResultList();
+        List<PaymentTxnRow> rows = new ArrayList<>();
+        String merchantWant = merchantCode != null ? merchantCode.trim() : "";
+        String curWant = currency != null ? currency.trim().toUpperCase(Locale.ROOT) : "";
+        for (Object[] r : raw) {
+            PaymentTxnRow row = new PaymentTxnRow();
+            row.trnId = str(r[0]);
+            row.paymentDate = Objects.toString(r[1], "");
+            if (r[2] instanceof LocalDateTime ldt) {
+                row.paymentTs = ldt;
+            } else if (r[2] instanceof java.sql.Timestamp ts) {
+                row.paymentTs = ts.toLocalDateTime();
+            } else if (r[2] != null) {
+                row.paymentTs = LocalDateTime.parse(r[2].toString().replace(' ', 'T').substring(0, 19));
+            }
+            row.van = str(r[3]);
+            row.pgCd = str(r[4]);
+            row.currency = str(r[5]);
+            row.merchantId = str(r[6]);
+            row.status = str(r[7]);
+            row.amount = toDouble(r[8]);
+            row.customerName = str(r[9]);
+            row.routeNo = str(r[10]);
+            row.orderNo = str(r[11]);
+            row.payNo = str(r[12]);
+            row.approvalNo = str(r[13]);
+            row.chillTxnId = str(r[14]);
+            row.customerId = str(r[15]);
+            if (!StringUtils.hasText(row.trnId)) {
+                continue;
+            }
+            if (!merchantWant.isEmpty() && !merchantWant.equals(row.merchantId)) {
+                continue;
+            }
+            if (!curWant.isEmpty() && !curWant.equals(row.currency)) {
+                continue;
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    @SuppressWarnings("unchecked")
     private List<TxnExportRow> loadTxnExportRows(LocalDateTime fromTs, LocalDateTime toExclusive) {
         String sql = """
                 SELECT t.trn_id,
@@ -1176,8 +1412,16 @@ public class OpsExportService {
         return idx;
     }
 
-    /** sandbox | test_customer | null */
+  /** sandbox | test_customer | null */
     private String excludeReason(TxnExportRow row, SandboxIndex idx, List<String> customerKeywords) {
+        return excludeReasonRow(row, idx, customerKeywords);
+    }
+
+    private String excludeReason(PaymentTxnRow row, SandboxIndex idx, List<String> customerKeywords) {
+        return excludeReasonRow(row, idx, customerKeywords);
+    }
+
+    private String excludeReasonRow(TxnExportRow row, SandboxIndex idx, List<String> customerKeywords) {
         if (isSandboxTxn(row, idx)) {
             return "sandbox";
         }
@@ -1187,7 +1431,15 @@ public class OpsExportService {
         return null;
     }
 
+    private boolean isSandboxTxn(PaymentTxnRow row, SandboxIndex idx) {
+        return isSandboxTxnRow(row, idx);
+    }
+
     private boolean isSandboxTxn(TxnExportRow row, SandboxIndex idx) {
+        return isSandboxTxnRow(row, idx);
+    }
+
+    private boolean isSandboxTxnRow(TxnExportRow row, SandboxIndex idx) {
         PgAgency agency = resolveAgency(row, idx);
         if (agency != null && isSandboxAgency(agency)) {
             return true;
@@ -1196,7 +1448,15 @@ public class OpsExportService {
         return isSandboxOnlyRoute(row, idx);
     }
 
+    private boolean isSandboxOnlyRoute(PaymentTxnRow row, SandboxIndex idx) {
+        return isSandboxOnlyRouteRow(row, idx);
+    }
+
     private boolean isSandboxOnlyRoute(TxnExportRow row, SandboxIndex idx) {
+        return isSandboxOnlyRouteRow(row, idx);
+    }
+
+    private boolean isSandboxOnlyRouteRow(TxnExportRow row, SandboxIndex idx) {
         String route = normalizeRoute(row.routeNo);
         if (route.isBlank()) {
             return false;
@@ -1232,7 +1492,15 @@ public class OpsExportService {
         }
     }
 
+    private PgAgency resolveAgency(PaymentTxnRow row, SandboxIndex idx) {
+        return resolveAgencyRow(row, idx);
+    }
+
     private PgAgency resolveAgency(TxnExportRow row, SandboxIndex idx) {
+        return resolveAgencyRow(row, idx);
+    }
+
+    private PgAgency resolveAgencyRow(TxnExportRow row, SandboxIndex idx) {
         String pgCd = PgVendor.normalizePgCdKey(row.pgCd);
         if (!pgCd.isBlank()) {
             PgAgency direct = idx.agencyByPgCd.get(pgCd);
@@ -1321,7 +1589,7 @@ public class OpsExportService {
         return List.of("TEST", "SANDBOX", "RICK JAMES");
     }
 
-    private static final class TxnExportRow {
+    static class TxnExportRow {
         String trnId = "";
         String paymentDate = "";
         String van = "";
@@ -1332,6 +1600,15 @@ public class OpsExportService {
         double amount;
         String customerName = "";
         String routeNo = "";
+    }
+
+    static final class PaymentTxnRow extends TxnExportRow {
+        LocalDateTime paymentTs;
+        String orderNo = "";
+        String payNo = "";
+        String approvalNo = "";
+        String chillTxnId = "";
+        String customerId = "";
     }
 
     private static final class SandboxIndex {
@@ -1411,6 +1688,10 @@ public class OpsExportService {
                 }
             }
         }
+    }
+
+    public static LocalDate parseDateOrNull(String raw) {
+        return parseDate(raw);
     }
 
     private static LocalDate parseDate(String raw) {
