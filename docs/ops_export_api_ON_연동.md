@@ -37,7 +37,7 @@ Authorization: Bearer <OPS_SYNC_TOKEN>
 | GET | `/transactions/payments?paymentDate=&psp=&remittanceCode=&merchantCode=&currency=&customerNames=&page=&size=` | **건별** 결제 내역. `paymentDate`(YYYY-MM-DD)·`psp` 필수. daily와 동일 제외 규칙. 응답에 `totalCount` + `items`. `page`는 0부터, 기본 `size=500`(최대 2000) |
 | GET | `/transactions/excluded?from=&to=&customerNames=` | 샌드박스·테스트 고객명 거래. ON 예외 거래 등록용 |
 | GET | `/fee-schedules?psp=&asOf=` | 수수료율표 스냅샷 (`kind=psp_cost` 근원원가 + `kind=sell` 판매수수료). 퍼센트는 % 단위 |
-| GET | `/merchant-fees` | 가맹점별 적용 수수료 |
+| GET | `/merchant-fees` | 가맹점별 적용 수수료 + 본사(sell) 템플릿 스냅샷 필드 `hqPolicyScope`·`hqPolicyName`·`hqPayRatePct`·`hqPerTxFee` (additive) |
 | GET | `/hq-fee-policies` | 본사 가맹점수수료 정책 |
 | GET | `/merchant-settlement-meta` | 가맹별 정산주기·영업일 프로필 |
 | GET | `/merchant-non-business-dates?from=&to=&merchantCode=&masterDistCode=` | 기간별 가맹 비영업일 |
@@ -61,7 +61,25 @@ curl -sS -H "Authorization: Bearer $TOK" \
   "$BASE/api/ops/export/v1/transactions/daily?from=2026-12-01&to=2026-12-21"
 curl -sS -H "Authorization: Bearer $TOK" \
   "$BASE/api/ops/export/v1/transactions/payments?paymentDate=2026-12-28&psp=KSNET&merchantCode=6000000071&size=100"
+curl -sS -H "Authorization: Bearer $TOK" "$BASE/api/ops/export/v1/merchant-fees"
+curl -sS -H "Authorization: Bearer $TOK" "$BASE/api/ops/export/v1/merchant-settlement-meta"
 ```
+
+### `merchant-fees` item (additive HQ 템플릿)
+
+| 필드 | 의미 |
+|------|------|
+| `payRatePct`, `perTxFee`, … | **가맹 적용** 합계 (`followHq=Y`면 본사 템플릿, `N`이면 가맹 scope 정책) |
+| `hqPolicyScope` | `regionalSettings.hqPolicyScope` (비면 `DEFAULT`). `followHq=N`이어도 항상 채움 |
+| `hqPolicyName` | 본사 sell 템플릿 `policyName` (없으면 scope) |
+| `hqPayRatePct`, `hqPerTxFee` | 본사 sell 템플릿 건당·% (`mapCommissionFees` 기준). ON **건당=총본사** 계산용 |
+
+### `merchant-settlement-meta` item (additive VAT)
+
+| 필드 | 의미 |
+|------|------|
+| `feeVatApplyYn` | 가맹 정산 VAT 적용 Y/N |
+| `feeVatRatePct` | VAT 요율(%) |
 
 ## 제약
 

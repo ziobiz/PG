@@ -27,7 +27,11 @@ import com.pg.repository.PgAgencyCostPolicyRepository;
 import com.pg.repository.PgAgencyRepository;
 import com.pg.repository.SettlementSettingRepository;
 import com.pg.repository.UserRepository;
+import com.pg.service.HqLedgerSysSettingsService;
 import com.pg.service.MasterDistSettlementCronZoneService;
+import com.pg.util.ViewDisplayTimezoneResolver;
+import java.time.Instant;
+import java.time.ZoneId;
 import com.pg.service.settlement.SettlementBusinessHolidayService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -73,6 +77,7 @@ public class OpsExportService {
     private final SettlementSettingRepository settlementSettingRepository;
     private final SettlementBusinessHolidayService settlementBusinessHolidayService;
     private final MasterDistSettlementCronZoneService masterDistSettlementCronZoneService;
+    private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
     private final HqApiConfigRepository hqApiConfigRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -88,6 +93,7 @@ public class OpsExportService {
                             SettlementSettingRepository settlementSettingRepository,
                             SettlementBusinessHolidayService settlementBusinessHolidayService,
                             MasterDistSettlementCronZoneService masterDistSettlementCronZoneService,
+                            HqLedgerSysSettingsService hqLedgerSysSettingsService,
                             HqApiConfigRepository hqApiConfigRepository) {
         this.pgAgencyRepository = pgAgencyRepository;
         this.orgUnitRepository = orgUnitRepository;
@@ -101,7 +107,23 @@ public class OpsExportService {
         this.settlementSettingRepository = settlementSettingRepository;
         this.settlementBusinessHolidayService = settlementBusinessHolidayService;
         this.masterDistSettlementCronZoneService = masterDistSettlementCronZoneService;
+        this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
         this.hqApiConfigRepository = hqApiConfigRepository;
+    }
+
+    /** ICOPAY 결제목록 거래일과 동일 — 표준 Zone 해석 후 운영 달력 일자 */
+    private String formatPaymentDateForExport(LocalDateTime txnClock) {
+        if (txnClock == null) {
+            return "";
+        }
+        ZoneId standard = hqLedgerSysSettingsService != null
+                ? hqLedgerSysSettingsService.resolveLedgerDisplayZoneId()
+                : ViewDisplayTimezoneResolver.resolveStandardFromService(null);
+        ZoneId operational = hqLedgerSysSettingsService != null
+                ? hqLedgerSysSettingsService.resolveOperationalDisplayZoneId()
+                : ViewDisplayTimezoneResolver.resolveOperationalFromService(null);
+        Instant instant = txnClock.atZone(standard).toInstant();
+        return instant.atZone(operational).toLocalDate().toString();
     }
 
     public List<Map<String, Object>> listPsps() {
@@ -706,6 +728,18 @@ public class OpsExportService {
             row.put("selectedPolicyName", selectedPolicyName);
             row.put("feeChannel", applied != null ? firstNonBlank(applied.getFeeChannel(), "FIAT") : "FIAT");
             row.put("hasAppliedPolicy", applied != null);
+            row.put("hqPolicyScope", hqScope);
+            row.put("hqPolicyName", hqTemplate != null
+                    ? firstNonBlank(hqTemplate.getPolicyName(), hqTemplate.getScope(), hqScope)
+                    : hqScope);
+            if (hqTemplate != null) {
+                Map<String, Object> hqFeeSnap = mapCommissionFees(hqTemplate);
+                row.put("hqPayRatePct", hqFeeSnap.get("payRatePct"));
+                row.put("hqPerTxFee", hqFeeSnap.get("perTxFee"));
+            } else {
+                row.put("hqPayRatePct", 0d);
+                row.put("hqPerTxFee", 0d);
+            }
             if (applied != null) {
                 row.putAll(mapCommissionFees(applied));
             } else {
@@ -785,6 +819,13 @@ public class OpsExportService {
             row.put("holidayCountryCode", meta.countryCode());
             row.put("holidaySource", meta.source());
             row.put("holidayManagedByHeadquartersYn", meta.managedByHq() ? "Y" : "N");
+            if (ss != null) {
+                row.put("feeVatApplyYn", isYes(ss.getFeeVatApplyYn()) ? "Y" : "N");
+                row.put("feeVatRatePct", toDouble(ss.getFeeVatRatePct()));
+            } else {
+                row.put("feeVatApplyYn", "N");
+                row.put("feeVatRatePct", 0d);
+            }
             items.add(row);
         }
         return items;
@@ -1266,7 +1307,6 @@ public class OpsExportService {
                                                    String merchantCode, String currency) {
         String sql = """
                 SELECT t.trn_id,
-                       CAST(COALESCE(t.paid_at, t.created_at) AS date) AS payment_date,
                        COALESCE(t.paid_at, t.created_at) AS payment_ts,
                        UPPER(TRIM(COALESCE(t.van, ''))) AS van_raw,
                        TRIM(COALESCE(t.pg_cd, '')) AS pg_cd,
@@ -1296,27 +1336,27 @@ public class OpsExportService {
         for (Object[] r : raw) {
             PaymentTxnRow row = new PaymentTxnRow();
             row.trnId = str(r[0]);
-            row.paymentDate = Objects.toString(r[1], "");
-            if (r[2] instanceof LocalDateTime ldt) {
+            if (r[1] instanceof LocalDateTime ldt) {
                 row.paymentTs = ldt;
-            } else if (r[2] instanceof java.sql.Timestamp ts) {
+            } else if (r[1] instanceof java.sql.Timestamp ts) {
                 row.paymentTs = ts.toLocalDateTime();
-            } else if (r[2] != null) {
-                row.paymentTs = LocalDateTime.parse(r[2].toString().replace(' ', 'T').substring(0, 19));
+            } else if (r[1] != null) {
+                row.paymentTs = LocalDateTime.parse(r[1].toString().replace(' ', 'T').substring(0, 19));
             }
-            row.van = str(r[3]);
-            row.pgCd = str(r[4]);
-            row.currency = str(r[5]);
-            row.merchantId = str(r[6]);
-            row.status = str(r[7]);
-            row.amount = toDouble(r[8]);
-            row.customerName = str(r[9]);
-            row.routeNo = str(r[10]);
-            row.orderNo = str(r[11]);
-            row.payNo = str(r[12]);
-            row.approvalNo = str(r[13]);
-            row.chillTxnId = str(r[14]);
-            row.customerId = str(r[15]);
+            row.paymentDate = formatPaymentDateForExport(row.paymentTs);
+            row.van = str(r[2]);
+            row.pgCd = str(r[3]);
+            row.currency = str(r[4]);
+            row.merchantId = str(r[5]);
+            row.status = str(r[6]);
+            row.amount = toDouble(r[7]);
+            row.customerName = str(r[8]);
+            row.routeNo = str(r[9]);
+            row.orderNo = str(r[10]);
+            row.payNo = str(r[11]);
+            row.approvalNo = str(r[12]);
+            row.chillTxnId = str(r[13]);
+            row.customerId = str(r[14]);
             if (!StringUtils.hasText(row.trnId)) {
                 continue;
             }
@@ -1335,7 +1375,7 @@ public class OpsExportService {
     private List<TxnExportRow> loadTxnExportRows(LocalDateTime fromTs, LocalDateTime toExclusive) {
         String sql = """
                 SELECT t.trn_id,
-                       CAST(COALESCE(t.paid_at, t.created_at) AS date) AS payment_date,
+                       COALESCE(t.paid_at, t.created_at) AS payment_ts,
                        UPPER(TRIM(COALESCE(t.van, ''))) AS van_raw,
                        TRIM(COALESCE(t.pg_cd, '')) AS pg_cd,
                        UPPER(TRIM(COALESCE(NULLIF(t.cur_type, ''), 'KRW'))) AS currency,
@@ -1357,7 +1397,15 @@ public class OpsExportService {
         for (Object[] r : raw) {
             TxnExportRow row = new TxnExportRow();
             row.trnId = str(r[0]);
-            row.paymentDate = Objects.toString(r[1], "");
+            LocalDateTime paymentTs = null;
+            if (r[1] instanceof LocalDateTime ldt) {
+                paymentTs = ldt;
+            } else if (r[1] instanceof java.sql.Timestamp ts) {
+                paymentTs = ts.toLocalDateTime();
+            } else if (r[1] != null) {
+                paymentTs = LocalDateTime.parse(r[1].toString().replace(' ', 'T').substring(0, 19));
+            }
+            row.paymentDate = formatPaymentDateForExport(paymentTs);
             row.van = str(r[2]);
             row.pgCd = str(r[3]);
             row.currency = str(r[4]);
