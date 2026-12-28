@@ -383,6 +383,32 @@
     return !w || w === 'auto';
   }
 
+  /** 후속조치 열: 저장된 폭이 버튼 한 줄보다 좁으면 메뉴 내용 너비로 맞춤(고정 폭 아님) */
+  function enforcePayActionsColMin(table, cols) {
+    if (!isPayMngDataGrid(table) || !cols || !cols.length) return;
+    var rows = table.querySelectorAll('tbody tr');
+    var r;
+    for (r = 0; r < rows.length; r++) {
+      var tr = rows[r];
+      if (!tr.cells || !tr.cells.length) continue;
+      if (tr.cells[0] && tr.cells[0].classList && tr.cells[0].classList.contains('empty-state-cell')) continue;
+      var i;
+      for (i = 0; i < tr.cells.length && i < cols.length; i++) {
+        var cell = tr.cells[i];
+        if (!cell.classList || !cell.classList.contains('pay-actions-cell')) continue;
+        var pillRow = cell.querySelector('.pay-follow-pill-row');
+        if (!pillRow) continue;
+        var need = Math.max(MIN_COL, Math.round(pillRow.scrollWidth) + 16);
+        var cur = parseFloat(String(cols[i].style.minWidth || '').replace('px', '')) || 0;
+        if (need > cur) {
+          cols[i].style.width = '';
+          cols[i].style.minWidth = need + 'px';
+        }
+      }
+      break;
+    }
+  }
+
   function seedMissingColWidthsFromDom(table, cols, n) {
     var payGrid = isPayMngDataGrid(table);
     var tr = table.querySelector('tbody tr');
@@ -414,6 +440,11 @@
           continue;
         }
         var px = Math.max(MIN_COL, Math.round(cell.getBoundingClientRect().width));
+        if (payGrid && cell.classList && cell.classList.contains('pay-actions-cell')) {
+          var pillRow = cell.querySelector('.pay-follow-pill-row');
+          var needW = pillRow ? pillRow.scrollWidth : cell.scrollWidth;
+          px = Math.max(px, Math.round(needW) + 16);
+        }
         var chatbotProdBody = !payGrid && isChatbotProdGrid(table);
         if (chatbotProdBody && CHATBOT_PROD_MAX_PX[i] != null) {
           px = Math.min(px, CHATBOT_PROD_MAX_PX[i]);
@@ -739,6 +770,7 @@
       applying = true;
       try {
         seedMissingColWidthsFromDom(table, cols, n);
+        enforcePayActionsColMin(table, cols);
         normalizeChatbotProdColsFill(table, cols);
         enforceChatbotProdReadableColMins(table, cols);
         table.classList.add('pg-table-col-resize-enabled');

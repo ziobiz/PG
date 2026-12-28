@@ -158,4 +158,45 @@ public class ApiOpsExportController {
         }
         return ResponseEntity.ok(envelope(opsExportService.listHqFeePolicies()));
     }
+
+    /** 가맹별 정산주기·영업일 프로필 메타 */
+    @GetMapping("/merchant-settlement-meta")
+    public ResponseEntity<Map<String, Object>> merchantSettlementMeta(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listMerchantSettlementMeta()));
+    }
+
+    /** 기간별 가맹 비영업일(공휴·추가휴일, 주말 제외) */
+    @GetMapping("/merchant-non-business-dates")
+    public ResponseEntity<Map<String, Object>> merchantNonBusinessDates(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestParam(value = "from", required = false) String from,
+            @RequestParam(value = "to", required = false) String to,
+            @RequestParam(value = "merchantCode", required = false) String merchantCode,
+            @RequestParam(value = "masterDistCode", required = false) String masterDistCode) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        if (!OpsExportService.isValidDateRange(from, to)) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("ok", false);
+            body.put("error", "invalid_date_range");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+        }
+        return ResponseEntity.ok(envelope(
+                opsExportService.listMerchantNonBusinessDates(from, to, merchantCode, masterDistCode)));
+    }
+
+    /** 본사 영업일 프로필 참조 목록 */
+    @GetMapping("/business-day-profiles")
+    public ResponseEntity<Map<String, Object>> businessDayProfiles(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (!authorized(authorization)) {
+            return unauthorized();
+        }
+        return ResponseEntity.ok(envelope(opsExportService.listBusinessDayProfiles()));
+    }
 }

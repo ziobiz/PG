@@ -6,24 +6,31 @@ import com.pg.entity.AppUser;
 import com.pg.entity.ChargebackFeePolicy;
 import com.pg.entity.ChargebackFeeTier;
 import com.pg.entity.CommissionPolicy;
+import com.pg.entity.HqApiConfig;
 import com.pg.entity.MerchantPgBinding;
 import com.pg.entity.MerchantProfile;
 import com.pg.entity.OrgLevel;
 import com.pg.entity.OrgUnit;
 import com.pg.entity.PgAgency;
 import com.pg.entity.PgAgencyCostPolicy;
+import com.pg.entity.SettlementSetting;
 import com.pg.integration.pg.PgVendor;
 import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
+import com.pg.repository.HqApiConfigRepository;
 import com.pg.repository.MerchantPgBindingRepository;
 import com.pg.repository.MerchantProfileRepository;
 import com.pg.repository.OrgUnitRepository;
 import com.pg.repository.PgAgencyCostPolicyRepository;
 import com.pg.repository.PgAgencyRepository;
+import com.pg.repository.SettlementSettingRepository;
 import com.pg.repository.UserRepository;
+import com.pg.service.MasterDistSettlementCronZoneService;
+import com.pg.service.settlement.SettlementBusinessHolidayService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -61,6 +68,10 @@ public class OpsExportService {
     private final CommissionPolicyRepository commissionPolicyRepository;
     private final ChargebackFeePolicyRepository chargebackFeePolicyRepository;
     private final EntityManager entityManager;
+    private final SettlementSettingRepository settlementSettingRepository;
+    private final SettlementBusinessHolidayService settlementBusinessHolidayService;
+    private final MasterDistSettlementCronZoneService masterDistSettlementCronZoneService;
+    private final HqApiConfigRepository hqApiConfigRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OpsExportService(PgAgencyRepository pgAgencyRepository,
@@ -71,7 +82,11 @@ public class OpsExportService {
                             PgAgencyCostPolicyRepository costPolicyRepository,
                             CommissionPolicyRepository commissionPolicyRepository,
                             ChargebackFeePolicyRepository chargebackFeePolicyRepository,
-                            EntityManager entityManager) {
+                            EntityManager entityManager,
+                            SettlementSettingRepository settlementSettingRepository,
+                            SettlementBusinessHolidayService settlementBusinessHolidayService,
+                            MasterDistSettlementCronZoneService masterDistSettlementCronZoneService,
+                            HqApiConfigRepository hqApiConfigRepository) {
         this.pgAgencyRepository = pgAgencyRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
@@ -81,6 +96,10 @@ public class OpsExportService {
         this.commissionPolicyRepository = commissionPolicyRepository;
         this.chargebackFeePolicyRepository = chargebackFeePolicyRepository;
         this.entityManager = entityManager;
+        this.settlementSettingRepository = settlementSettingRepository;
+        this.settlementBusinessHolidayService = settlementBusinessHolidayService;
+        this.masterDistSettlementCronZoneService = masterDistSettlementCronZoneService;
+        this.hqApiConfigRepository = hqApiConfigRepository;
     }
 
     public List<Map<String, Object>> listPsps() {
@@ -558,6 +577,246 @@ public class OpsExportService {
         }
         items.sort((a, b) -> String.valueOf(a.get("scope")).compareToIgnoreCase(String.valueOf(b.get("scope"))));
         return items;
+    }
+
+    /** 가맹별 정산주기·영업일 프로필 메타. 영업일 해석은 {@link SettlementBusinessHolidayService} 와 동일. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listMerchantSettlementMeta() {
+        Map<Long, OrgUnit> byId = loadOrgUnitsById();
+        List<OrgUnit> merchants = sortedMerchants(byId);
+        List<Long> merchantIds = merchants.stream().map(OrgUnit::getId).toList();
+        Map<Long, SettlementSetting> settingByOrgId = merchantIds.isEmpty()
+                ? Map.of()
+                : settlementSettingRepository.findByOrgUnitIdIn(merchantIds).stream()
+                .filter(s -> s.getOrgUnitId() != null)
+                .collect(Collectors.toMap(SettlementSetting::getOrgUnitId, s -> s, (a, b) -> a));
+
+        Map<Long, Map<String, Object>> regionalCache = new HashMap<>();
+        Map<Long, HolidayMeta> metaByMasterDist = new HashMap<>();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (OrgUnit m : merchants) {
+            Long mdId = masterDistSettlementCronZoneService.findNearestMasterDistOrgId(m.getId()).orElse(null);
+            OrgUnit md = mdId != null ? byId.get(mdId) : null;
+            HolidayMeta meta;
+            if (md != null) {
+                meta = metaByMasterDist.get(mdId);
+                if (meta == null) {
+                    meta = resolveHolidayMeta(m, md, byId, regionalCache);
+                    metaByMasterDist.put(mdId, meta);
+                }
+            } else {
+                meta = resolveHolidayMeta(m, null, byId, regionalCache);
+            }
+            SettlementSetting ss = settingByOrgId.get(m.getId());
+            String cycle = ss != null ? nz(ss.getCalcCycle()) : "";
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("merchantCode", nz(m.getCode()));
+            row.put("merchantName", nz(m.getName()));
+            row.put("masterDistCode", md != null ? nz(md.getCode()) : null);
+            row.put("calcCycle", cycle.isEmpty() ? null : cycle);
+            row.put("holidayProfileName", meta.profileName());
+            row.put("holidayCountryCode", meta.countryCode());
+            row.put("holidaySource", meta.source());
+            row.put("holidayManagedByHeadquartersYn", meta.managedByHq() ? "Y" : "N");
+            items.add(row);
+        }
+        return items;
+    }
+
+    /**
+     * 기간 내 가맹별 비영업일(공휴·추가휴일). 주말은 포함하지 않으며 {@code BusinessDayCalendar} 규칙으로 별도 제외.
+     * merchantCode·masterDistCode 생략 시 전 가맹.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listMerchantNonBusinessDates(String fromRaw, String toRaw,
+                                                                  String merchantCode, String masterDistCode) {
+        LocalDate from = parseDate(fromRaw);
+        LocalDate to = parseDate(toRaw);
+        if (from == null || to == null || to.isBefore(from)) {
+            return List.of();
+        }
+        String wantMerchant = nz(merchantCode);
+        String wantMasterDist = nz(masterDistCode);
+        Map<Long, OrgUnit> byId = loadOrgUnitsById();
+        Map<Long, List<String>> datesByMasterDist = new HashMap<>();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (OrgUnit m : sortedMerchants(byId)) {
+            String code = nz(m.getCode());
+            if (!wantMerchant.isEmpty() && !wantMerchant.equalsIgnoreCase(code)) {
+                continue;
+            }
+            Long mdId = masterDistSettlementCronZoneService.findNearestMasterDistOrgId(m.getId()).orElse(null);
+            OrgUnit md = mdId != null ? byId.get(mdId) : null;
+            String mdCode = md != null ? nz(md.getCode()) : null;
+            if (!wantMasterDist.isEmpty() && (mdCode == null || !wantMasterDist.equalsIgnoreCase(mdCode))) {
+                continue;
+            }
+            List<String> dates;
+            if (mdId != null && datesByMasterDist.containsKey(mdId)) {
+                dates = datesByMasterDist.get(mdId);
+            } else {
+                dates = settlementBusinessHolidayService.resolveNonBusinessDatesForMerchantCode(code).stream()
+                        .filter(d -> !d.isBefore(from) && !d.isAfter(to))
+                        .sorted()
+                        .map(LocalDate::toString)
+                        .toList();
+                if (mdId != null) {
+                    datesByMasterDist.put(mdId, dates);
+                }
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("merchantCode", code);
+            row.put("masterDistCode", mdCode);
+            row.put("dates", dates);
+            items.add(row);
+        }
+        return items;
+    }
+
+    public static boolean isValidDateRange(String fromRaw, String toRaw) {
+        LocalDate from = parseDate(fromRaw);
+        LocalDate to = parseDate(toRaw);
+        return from != null && to != null && !to.isBefore(from);
+    }
+
+    /** 본사 영업일 프로필 참조 목록. 식별·이름·국가·총본사 기준 여부만 노출. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listBusinessDayProfiles() {
+        HqApiConfig c = hqApiConfigRepository.findAll().stream().findFirst().orElse(null);
+        if (c == null || !StringUtils.hasText(c.getBusinessDaySettingsJson())) {
+            return List.of();
+        }
+        List<Map<?, ?>> rows = new ArrayList<>();
+        try {
+            Object parsed = objectMapper.readValue(c.getBusinessDaySettingsJson().trim(), Object.class);
+            if (parsed instanceof List<?> l) {
+                for (Object it : l) {
+                    if (it instanceof Map<?, ?> mm) {
+                        rows.add(mm);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return List.of();
+        }
+        String defId = nz(c.getHqDefaultBusinessDayProfileId());
+        if (defId.isEmpty() && !rows.isEmpty()) {
+            defId = str(rows.get(0).get("id"));
+        }
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Map<?, ?> r : rows) {
+            String id = str(r.get("id"));
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", id);
+            row.put("name", str(r.get("name")));
+            row.put("countryCode", r.get("countryCode") == null ? "KR" : str(r.get("countryCode")));
+            row.put("hqDefaultYn", !defId.isEmpty() && defId.equals(id) ? "Y" : "N");
+            items.add(row);
+        }
+        return items;
+    }
+
+    private Map<Long, OrgUnit> loadOrgUnitsById() {
+        Map<Long, OrgUnit> byId = new LinkedHashMap<>();
+        for (OrgUnit o : orgUnitRepository.findAll()) {
+            if (o.getId() != null) {
+                byId.put(o.getId(), o);
+            }
+        }
+        return byId;
+    }
+
+    private static List<OrgUnit> sortedMerchants(Map<Long, OrgUnit> byId) {
+        return byId.values().stream()
+                .filter(o -> o.getOrgLevel() == OrgLevel.MERCHANT && !nz(o.getCode()).isEmpty())
+                .sorted(Comparator.comparing((OrgUnit o) -> nz(o.getCode()), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private record HolidayMeta(String profileName, String countryCode, String source, boolean managedByHq) {}
+
+    /** {@link SettlementBusinessHolidayService} 의 총판 유효 영업일 선택 순서와 동일하게 출처를 판별. */
+    private HolidayMeta resolveHolidayMeta(OrgUnit merchant, OrgUnit md, Map<Long, OrgUnit> byId,
+                                           Map<Long, Map<String, Object>> regionalCache) {
+        Map<String, String> meta = settlementBusinessHolidayService.resolveHolidayProfileMetaForOrgUnitId(merchant.getId());
+        Long parentId = md != null ? md.getParentId() : merchant.getParentId();
+        boolean managedByHq = isParentRegionalHolidayManagedByHq(parentId, byId, regionalCache);
+        boolean hasInherited = hasInheritedRegionalHoliday(parentId, byId, regionalCache);
+        String source;
+        if (md == null) {
+            source = !hasInherited ? "NONE" : (managedByHq ? "HQ_LOCKED_REGIONAL" : "INHERITED_REGIONAL");
+        } else {
+            Map<String, Object> own = regionalSettingsOf(md.getId(), regionalCache);
+            if (managedByHq && hasInherited) {
+                source = "HQ_LOCKED_REGIONAL";
+            } else if (hasOwnHolidaySetting(own)) {
+                source = "MASTER_DIST_OWN";
+            } else if (hasInherited) {
+                source = "INHERITED_REGIONAL";
+            } else if (hasHolidaySlice(own)) {
+                source = "MASTER_DIST_OWN";
+            } else {
+                source = "NONE";
+            }
+        }
+        return new HolidayMeta(nz(meta.get("profileName")), nz(meta.get("countryCode")), source, managedByHq);
+    }
+
+    private boolean isParentRegionalHolidayManagedByHq(Long parentId, Map<Long, OrgUnit> byId,
+                                                       Map<Long, Map<String, Object>> regionalCache) {
+        Long cur = parentId;
+        Set<Long> seen = new HashSet<>();
+        while (cur != null && seen.add(cur)) {
+            OrgUnit org = byId.get(cur);
+            if (org == null) {
+                break;
+            }
+            if (org.getOrgLevel() == OrgLevel.REGIONAL) {
+                return "Y".equalsIgnoreCase(str(regionalSettingsOf(org.getId(), regionalCache)
+                        .get("holidayManagedByHeadquartersYn")));
+            }
+            cur = org.getParentId();
+        }
+        return false;
+    }
+
+    private boolean hasInheritedRegionalHoliday(Long parentId, Map<Long, OrgUnit> byId,
+                                                Map<Long, Map<String, Object>> regionalCache) {
+        Long cur = parentId;
+        Set<Long> seen = new HashSet<>();
+        while (cur != null && seen.add(cur)) {
+            OrgUnit org = byId.get(cur);
+            if (org == null) {
+                break;
+            }
+            if (org.getOrgLevel() == OrgLevel.REGIONAL
+                    && hasHolidaySlice(regionalSettingsOf(org.getId(), regionalCache))) {
+                return true;
+            }
+            cur = org.getParentId();
+        }
+        return false;
+    }
+
+    private Map<String, Object> regionalSettingsOf(Long orgUnitId, Map<Long, Map<String, Object>> cache) {
+        return cache.computeIfAbsent(orgUnitId, id -> {
+            Map<String, Object> rs = merchantProfileRepository.findByOrgUnitId(id)
+                    .map(mp -> parseRegionalSettings(mp.getRegionalSettings()))
+                    .orElse(null);
+            return rs != null ? rs : Map.of();
+        });
+    }
+
+    private static boolean hasOwnHolidaySetting(Map<String, Object> rs) {
+        return !str(rs.get("holidayProfileName")).isEmpty()
+                || !str(rs.get("holidayCountryCode")).isEmpty()
+                || !str(rs.get("holidayCountryCodes")).isEmpty()
+                || !str(rs.get("businessHolidayExtraDates")).isEmpty();
+    }
+
+    private static boolean hasHolidaySlice(Map<String, Object> rs) {
+        return hasOwnHolidaySetting(rs) || !str(rs.get("holidayProfileCountry")).isEmpty();
     }
 
     private Map<Long, ChargebackFeePolicy> loadChargebackPoliciesWithTiers() {

@@ -1180,7 +1180,7 @@ body { margin: 0; height: 100%; overflow: hidden; font-family: -apple-system, Bl
   -webkit-overflow-scrolling: touch;
 }
 #contentsMain .screen-calc-gm-list .table-responsive > .table {
-  width: 100%;
+  width: max-content;
   min-width: 100%;
   table-layout: auto;
   margin-bottom: 0;
@@ -2062,15 +2062,10 @@ html[lang="th"] .pg-outcome-reason-preview {
   -webkit-overflow-scrolling: touch;
 }
 #contentsMain .screen-pay-list .table-responsive > .table {
-  width: 100%;
+  width: max-content;
   min-width: 100%;
   table-layout: auto;
   margin-bottom: 0;
-}
-/* 통합정산: 열이 많아 가로 스크롤·Grab 유지 */
-#contentsMain .screen-chill-pay-settlement-list .table-responsive > .table {
-  width: max-content;
-  min-width: 100%;
 }
 #contentsMain .screen-pay-list .table thead th,
 #contentsMain .screen-pay-list .table tbody td {
@@ -2081,14 +2076,17 @@ html[lang="th"] .pg-outcome-reason-preview {
   vertical-align: middle !important;
   text-align: center !important;
 }
-/* 규정 폭 결제 그리드: 표가 화면 안에 들어가도록 고정 레이아웃 */
-#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table-responsive > .table {
-  table-layout: fixed;
+/* 후속조치: 메뉴 버튼 한 줄. 열 너비는 고정하지 않고 버튼 수에 따라 늘어남 */
+#contentsMain .screen-pay-list .table td.pay-actions-cell {
+  overflow: visible;
+  white-space: nowrap;
+  width: auto;
+  max-width: none;
 }
-#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table thead th,
-#contentsMain .screen-pay-list:not(.screen-chill-pay-settlement-list) .table tbody td {
-  overflow: hidden;
-  text-overflow: ellipsis;
+#contentsMain .screen-pay-list .table td.pay-actions-cell .pay-follow-pill-row {
+  flex-wrap: nowrap !important;
+  max-width: none;
+  width: max-content;
 }
 #contentsMain .screen-pay-list .table .empty-state-cell {
   white-space: normal;
@@ -2241,7 +2239,7 @@ table.table.pg-table-col-resize-enabled {
 /* ê²°ì ê´ë¦¬ íµí©Â·ë¶ë¥Â·íµí©ë´ì­Â·íµí©ì ì°: ë¦¬ì¬ì´ì¦ ì col ëë¹ ì ì©ì ìí´ fixed(ê°ë¡ ì¤í¬ë¡¤ì ì ì§) */
 #contentsMain .screen-pay-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
-  width: 100%;
+  width: max-content;
   min-width: 100%;
 }
 /* íµí©ë´ì­Â·íµí©ì ì°: ë¤ë¥¸ ê²°ì  ê·¸ë¦¬ëì ëì¼íê² ê°ë¡ ì¤í¬ë¡¤(ì´ ìì¶ ë°©ì§) */
@@ -2252,22 +2250,14 @@ table.table.pg-table-col-resize-enabled {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
-#contentsMain .screen-chill-pay-tr-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
-  table-layout: fixed;
-  width: 100%;
-  min-width: 100%;
-}
+#contentsMain .screen-chill-pay-tr-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled,
 #contentsMain .screen-chill-pay-settlement-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
   width: max-content;
   min-width: 100%;
 }
 /* ê°ë§¹ì ì°Â·ììë£ë´ì­ ë± ëì¼ pay-mng ê·¸ë¦¬ë: ë¦¬ì¬ì´ì¦ íì± ì ê²°ì  ê·¸ë¦¬ëì ëì¼íê² fixed + ê°ë¡ ì¤í¬ë¡¤ í­ ì ì§ */
-#contentsMain .screen-calc-gm-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
-  table-layout: fixed;
-  width: 100%;
-  min-width: 100%;
-}
+#contentsMain .screen-calc-gm-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled,
 #contentsMain .screen-calc-fee-list .table-responsive > .table.pay-mng-data-grid.pg-table-col-resize-enabled {
   table-layout: fixed;
   width: max-content;
@@ -6562,13 +6552,6 @@ html.pg-admin--tablet .pg-tablet-launch-tile {
 #contentsMain .tab-pane.pg-hscroll-fit .attach-table-wrap,
 .content-inner.pg-hscroll-fit-inner {
   overflow-x: hidden !important;
-}
-#contentsMain .tab-pane.pg-hscroll-fit.screen-pay-list .table-responsive > .table,
-#contentsMain .tab-pane.pg-hscroll-fit.screen-chill-pay-tr-list .table-responsive > .table,
-#contentsMain .tab-pane.pg-hscroll-fit.screen-calc-gm-list .table-responsive > .table {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100%;
 }
 #contentsMain .tab-pane.pg-hscroll-need .table-responsive,
 #contentsMain .tab-pane.pg-hscroll-need .hq-pg-api-mng-scroll,

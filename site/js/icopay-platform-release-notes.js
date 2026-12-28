@@ -6,13 +6,47 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '9.25';
+  var CURRENT_LIVE = '9.27';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.27', kind: 'minor', date: '2026-12-28',
+      items: {
+        KO: ['본사 발급 API(OPS Export)에 가맹별 정산주기·영업일 프로필, 기간별 비영업일, 영업일 프로필 목록 조회를 추가했습니다'],
+        EN: ['Added merchant settlement cycle and business-day profile, non-business dates by period, and business-day profile list to the HQ issued API (OPS Export)'],
+        JP: ['本社発行API(OPS Export)に加盟店別の精算周期・営業日プロファイル、期間別の非営業日、営業日プロファイル一覧の照会を追加しました'],
+        CH: ['在总部签发 API(OPS Export)中新增商户结算周期与营业日配置、按期间查询非营业日及营业日配置列表'],
+        TH: ['เพิ่มการดึงรอบชำระบัญชีและโปรไฟล์วันทำการของร้านค้า วันหยุดตามช่วงเวลา และรายการโปรไฟล์วันทำการใน API ที่สำนักงานใหญ่ออก (OPS Export)']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['연동·배포 → 본사 발급 API에서 토큰을 확인합니다', 'GET /api/ops/export/v1/merchant-settlement-meta를 호출합니다', '본사정책 → 정산·영업일 → 영업일의 프로필 이름과 비교합니다'] }],
+        EN: [{ title: 'Check', steps: ['Check the token in Integration & deploy → HQ issued API', 'Call GET /api/ops/export/v1/merchant-settlement-meta', 'Compare with profile names in HQ policy → Settlement & business days → Business days'] }],
+        JP: [{ title: '確認', steps: ['連携・配布 → 本社発行APIでトークンを確認', 'GET /api/ops/export/v1/merchant-settlement-meta を呼び出す', '本社ポリシー → 精算・営業日 → 営業日のプロファイル名と比較'] }],
+        CH: [{ title: '确认', steps: ['在 对接·部署 → 总部签发 API 查看令牌', '调用 GET /api/ops/export/v1/merchant-settlement-meta', '与 总部政策 → 结算·营业日 → 营业日 的配置名称比对'] }],
+        TH: [{ title: 'ตรวจ', steps: ['ตรวจโทเคนที่ เชื่อมต่อ·ปรับใช้ → API ที่สำนักงานใหญ่ออก', 'เรียก GET /api/ops/export/v1/merchant-settlement-meta', 'เทียบกับชื่อโปรไฟล์ใน นโยบายสำนักงานใหญ่ → ชำระบัญชี·วันทำการ → วันทำการ'] }]
+      }
+    },
+    {
+      version: '9.26', kind: 'minor', date: '2026-12-24',
+      items: {
+        KO: ['결제내역 후속조치 열을 메뉴 버튼이 한 줄로 보이도록 기존 너비 방식으로 되돌렸습니다'],
+        EN: ['Restored the payment-list follow-up column so action buttons stay on one line and the width follows the menu'],
+        JP: ['決済内訳の後続措置列を、メニューボタンが1行で並ぶ従来の幅に戻しました'],
+        CH: ['已将支付明细的后续处理列恢复为按钮单行显示，宽度随菜单内容变化'],
+        TH: ['คืนคอลัมน์ดำเนินการต่อในรายการชำระเงิน ให้ปุ่มเรียงแถวเดียวและความกว้างตามเมนู']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['결제관리 → 결제내역을 엽니다', '후속조치 버튼이 한 줄로 보이는지 확인합니다', '후속조치 메뉴가 늘면 열 너비도 함께 늘어납니다'] }],
+        EN: [{ title: 'Check', steps: ['Open Payments → Payment list', 'Confirm follow-up buttons stay on one line', 'If more follow-up actions appear, the column grows with them'] }],
+        JP: [{ title: '確認', steps: ['決済管理 → 決済内訳を開く', '後続措置ボタンが1行で見えることを確認', '後続措置メニューが増えると列幅も広がる'] }],
+        CH: [{ title: '确认', steps: ['打开 支付管理 → 支付明细', '确认后续处理按钮保持单行', '后续处理菜单增加时列宽随之加宽'] }],
+        TH: [{ title: 'ตรวจ', steps: ['เปิด จัดการชำระเงิน → รายการชำระเงิน', 'ยืนยันว่าปุ่มดำเนินการต่อเรียงแถวเดียว', 'ถ้าเมนูดำเนินการต่อเพิ่มขึ้น ความกว้างคอลัมน์จะขยายตาม'] }]
+      }
+    },
     {
       version: '9.25', kind: 'minor', date: '2026-12-22',
       items: {

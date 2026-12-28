@@ -36,8 +36,15 @@ Authorization: Bearer <OPS_SYNC_TOKEN>
 | GET | `/transactions/daily?from=&to=&psp=&currency=&customerNames=` | 일별 집계. 샌드박스 결제대행사 거래와 테스트 고객명 거래는 제외. `customerNames`는 쉼표 구분. 생략하면 TEST, SANDBOX, RICK JAMES. 빈 값이면 고객명 필터 없음. `pg_cd`가 비어 있어도 같은 벤더에서 샌드박스 대행사만 쓰는 Route면 샌드박스로 본다 |
 | GET | `/transactions/excluded?from=&to=&customerNames=` | 샌드박스·테스트 고객명 거래. ON 예외 거래 등록용 |
 | GET | `/fee-schedules?psp=&asOf=` | 수수료율표 스냅샷 (`kind=psp_cost` 근원원가 + `kind=sell` 판매수수료). 퍼센트는 % 단위 |
+| GET | `/merchant-fees` | 가맹점별 적용 수수료 |
+| GET | `/hq-fee-policies` | 본사 가맹점수수료 정책 |
+| GET | `/merchant-settlement-meta` | 가맹별 정산주기·영업일 프로필 |
+| GET | `/merchant-non-business-dates?from=&to=&merchantCode=&masterDistCode=` | 기간별 가맹 비영업일 |
+| GET | `/business-day-profiles` | 본사 영업일 프로필 참조 목록 |
 
 공통 응답: `{ ok, exportedAt, cursor, items }`
+
+정산주기·영업일 상세: `docs/ops_export_settlement_meta_ON.md`
 
 ## curl 예 (DV)
 
