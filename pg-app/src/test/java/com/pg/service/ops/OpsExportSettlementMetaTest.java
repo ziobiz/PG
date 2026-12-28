@@ -71,7 +71,7 @@ class OpsExportSettlementMetaTest {
                 mock(MasterDistSettlementCycleConfigRepository.class), orgRepo, mpRepo);
         holidayService = new SettlementBusinessHolidayService(orgRepo, mpRepo, hqRepo, cron);
         service = new OpsExportService(null, orgRepo, mpRepo, null, null, null, null, null, null,
-                ssRepo, holidayService, cron, null, hqRepo);
+                ssRepo, holidayService, cron, null, hqRepo, mock(com.pg.service.CommissionService.class));
 
         org(1, OrgLevel.HEADQUARTERS, null, "HQ");
         org(2, OrgLevel.REGIONAL, 1L, "R1");

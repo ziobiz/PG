@@ -69,10 +69,10 @@ curl -sS -H "Authorization: Bearer $TOK" "$BASE/api/ops/export/v1/merchant-settl
 
 | 필드 | 의미 |
 |------|------|
-| `payRatePct`, `perTxFee`, … | **가맹 적용** 합계 (`followHq=Y`면 본사 템플릿, `N`이면 가맹 scope 정책) |
+| `payRatePct`, `perTxFee` | 수수료관리 **합계** 열(단계 배분 합산, `CommissionService.resolveCommissionPolicyForSettlement`과 동일) |
 | `hqPolicyScope` | `regionalSettings.hqPolicyScope` (비면 `DEFAULT`). `followHq=N`이어도 항상 채움 |
 | `hqPolicyName` | 본사 sell 템플릿 `policyName` (없으면 scope) |
-| `hqPayRatePct`, `hqPerTxFee` | 본사 sell 템플릿 건당·% (`mapCommissionFees` 기준). ON **건당=총본사** 계산용 |
+| `hqPayRatePct`, `hqPerTxFee` | 수수료관리 **총본사** 열(배분 그리드 `hqRate`·`hqPerTxFee`) |
 
 ### `merchant-settlement-meta` item (additive VAT)
 

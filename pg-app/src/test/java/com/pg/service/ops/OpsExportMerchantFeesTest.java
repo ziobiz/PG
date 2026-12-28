@@ -8,6 +8,7 @@ import com.pg.repository.ChargebackFeePolicyRepository;
 import com.pg.repository.CommissionPolicyRepository;
 import com.pg.repository.MerchantProfileRepository;
 import com.pg.repository.OrgUnitRepository;
+import com.pg.service.CommissionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -56,8 +58,14 @@ class OpsExportMerchantFeesTest {
         when(cpRepo.findAll()).thenAnswer(i -> policies);
         when(cbRepo.findAll()).thenReturn(List.of());
 
+        CommissionService commissionService = mock(CommissionService.class);
+        when(commissionService.merchantFeeRateColumnsForOpsExport(eq(MERCHANT_FOLLOW), any()))
+                .thenReturn(Map.of("hqPayRatePct", 3.6d, "hqPerTxFee", 120.0d, "payRatePct", 3.6d, "perTxFee", 120.0d));
+        when(commissionService.merchantFeeRateColumnsForOpsExport(eq(MERCHANT_CUSTOM), any()))
+                .thenReturn(Map.of("hqPayRatePct", 3.6d, "hqPerTxFee", 120.0d, "payRatePct", 2.5d, "perTxFee", 50.0d));
+
         service = new OpsExportService(null, orgRepo, mpRepo, null, null, null, cpRepo, cbRepo, null,
-                null, null, null, null, null);
+                null, null, null, null, null, commissionService);
 
         policies.add(policy(HQ_SCOPE, "Sell Template A", bd("3.60"), bd("120.0")));
         policies.add(policy(MERCHANT_CUSTOM, "Merchant override", bd("2.50"), bd("50.0")));
@@ -67,7 +75,7 @@ class OpsExportMerchantFeesTest {
     }
 
     @Test
-    void followHqY_hqFieldsMatchApplied() {
+    void followHqY_rateColumnsFromCommissionService() {
         Map<String, Object> row = byCode(service.listMerchantFees()).get(MERCHANT_FOLLOW);
         assertEquals("Y", row.get("followHq"));
         assertEquals(HQ_SCOPE, row.get("selectedPolicyScope"));
@@ -75,8 +83,8 @@ class OpsExportMerchantFeesTest {
         assertEquals("Sell Template A", row.get("hqPolicyName"));
         assertEquals(3.6d, row.get("hqPayRatePct"));
         assertEquals(120.0d, row.get("hqPerTxFee"));
-        assertEquals(row.get("hqPayRatePct"), row.get("payRatePct"));
-        assertEquals(row.get("hqPerTxFee"), row.get("perTxFee"));
+        assertEquals(3.6d, row.get("payRatePct"));
+        assertEquals(120.0d, row.get("perTxFee"));
     }
 
     @Test

@@ -27,6 +27,7 @@ import com.pg.repository.PgAgencyCostPolicyRepository;
 import com.pg.repository.PgAgencyRepository;
 import com.pg.repository.SettlementSettingRepository;
 import com.pg.repository.UserRepository;
+import com.pg.service.CommissionService;
 import com.pg.service.HqLedgerSysSettingsService;
 import com.pg.service.MasterDistSettlementCronZoneService;
 import com.pg.util.ViewDisplayTimezoneResolver;
@@ -79,6 +80,7 @@ public class OpsExportService {
     private final MasterDistSettlementCronZoneService masterDistSettlementCronZoneService;
     private final HqLedgerSysSettingsService hqLedgerSysSettingsService;
     private final HqApiConfigRepository hqApiConfigRepository;
+    private final CommissionService commissionService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public OpsExportService(PgAgencyRepository pgAgencyRepository,
@@ -94,7 +96,8 @@ public class OpsExportService {
                             SettlementBusinessHolidayService settlementBusinessHolidayService,
                             MasterDistSettlementCronZoneService masterDistSettlementCronZoneService,
                             HqLedgerSysSettingsService hqLedgerSysSettingsService,
-                            HqApiConfigRepository hqApiConfigRepository) {
+                            HqApiConfigRepository hqApiConfigRepository,
+                            CommissionService commissionService) {
         this.pgAgencyRepository = pgAgencyRepository;
         this.orgUnitRepository = orgUnitRepository;
         this.merchantProfileRepository = merchantProfileRepository;
@@ -109,6 +112,7 @@ public class OpsExportService {
         this.masterDistSettlementCronZoneService = masterDistSettlementCronZoneService;
         this.hqLedgerSysSettingsService = hqLedgerSysSettingsService;
         this.hqApiConfigRepository = hqApiConfigRepository;
+        this.commissionService = commissionService;
     }
 
     /** ICOPAY 결제목록 거래일과 동일 — 표준 Zone 해석 후 운영 달력 일자 */
@@ -732,14 +736,7 @@ public class OpsExportService {
             row.put("hqPolicyName", hqTemplate != null
                     ? firstNonBlank(hqTemplate.getPolicyName(), hqTemplate.getScope(), hqScope)
                     : hqScope);
-            if (hqTemplate != null) {
-                Map<String, Object> hqFeeSnap = mapCommissionFees(hqTemplate);
-                row.put("hqPayRatePct", hqFeeSnap.get("payRatePct"));
-                row.put("hqPerTxFee", hqFeeSnap.get("perTxFee"));
-            } else {
-                row.put("hqPayRatePct", 0d);
-                row.put("hqPerTxFee", 0d);
-            }
+            String feeCh = applied != null ? firstNonBlank(applied.getFeeChannel(), "FIAT") : "FIAT";
             if (applied != null) {
                 row.putAll(mapCommissionFees(applied));
             } else {
@@ -747,6 +744,11 @@ public class OpsExportService {
                 row.put("perTxFee", 0d);
                 row.put("chargebackFee", 0d);
             }
+            Map<String, Double> rateCols = commissionService.merchantFeeRateColumnsForOpsExport(code, feeCh);
+            row.put("hqPayRatePct", rateCols.getOrDefault("hqPayRatePct", 0d));
+            row.put("hqPerTxFee", rateCols.getOrDefault("hqPerTxFee", 0d));
+            row.put("payRatePct", rateCols.getOrDefault("payRatePct", 0d));
+            row.put("perTxFee", rateCols.getOrDefault("perTxFee", 0d));
             putChargebackFields(row, cbId, chargebackById);
             items.add(row);
         }

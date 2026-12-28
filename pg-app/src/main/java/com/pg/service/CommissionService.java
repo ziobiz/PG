@@ -695,6 +695,51 @@ public class CommissionService {
         return overlayMerchantDistributionRatesOnPolicy(ouOpt.get(), mc, base, ch);
     }
 
+    /**
+     * ON Ops Export — 수수료관리 그리드와 동일한 4개 열.
+     * <ul>
+     *   <li>{@code hqPayRatePct}·{@code hqPerTxFee} — 배분 그리드 「총본사」</li>
+     *   <li>{@code payRatePct}·{@code perTxFee} — 단계 합산 「합계」(정산·수수료내역과 동일)</li>
+     * </ul>
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Double> merchantFeeRateColumnsForOpsExport(String merchantCode, String feeChannel) {
+        String ch = CommissionFeeChannel.normalize(feeChannel);
+        String mc = normCompCode(merchantCode);
+        Map<String, Double> out = new LinkedHashMap<>();
+        out.put("hqPayRatePct", 0d);
+        out.put("hqPerTxFee", 0d);
+        out.put("payRatePct", 0d);
+        out.put("perTxFee", 0d);
+        if (mc.isEmpty()) {
+            return out;
+        }
+        CommissionPolicy effective = resolveCommissionPolicyForSettlement(mc, ch);
+        out.put("payRatePct", effective.getPayRate() != null ? effective.getPayRate().doubleValue() : 0d);
+        out.put("perTxFee", effective.getPerTxFee() != null ? effective.getPerTxFee().doubleValue() : 0d);
+
+        Optional<OrgUnit> ouOpt = resolveOrgByCode(mc);
+        if (ouOpt.isEmpty() || ouOpt.get().getOrgLevel() != OrgLevel.MERCHANT) {
+            out.put("hqPayRatePct", out.get("payRatePct"));
+            out.put("hqPerTxFee", out.get("perTxFee"));
+            return out;
+        }
+        OrgUnit merchant = ouOpt.get();
+        Map<String, Object> dist = resolveEffectiveDistributionMap(merchant, mc, true, ch);
+        if (isDistributionMapEffectivelyEmpty(dist)) {
+            CommissionPolicy base = resolveBaseCommissionPolicyTemplate(mc, ch);
+            out.put("hqPayRatePct", base.getPayRate() != null ? base.getPayRate().doubleValue() : 0d);
+            out.put("hqPerTxFee", base.getPerTxFee() != null ? base.getPerTxFee().doubleValue() : 0d);
+            return out;
+        }
+        putTotals(dist);
+        out.put("hqPayRatePct", bd(dist.get("hqRate")).doubleValue());
+        out.put("hqPerTxFee", bd(dist.get("hqPerTxFee")).doubleValue());
+        out.put("payRatePct", bd(dist.get("totalRate")).doubleValue());
+        out.put("perTxFee", bd(dist.get("totalPerTxFee")).doubleValue());
+        return out;
+    }
+
     /** 본사 템플릿 또는 가맹 직접입력 정책(배분 합계 미반영). FIAT 기본. */
     private CommissionPolicy resolveBaseCommissionPolicyTemplate(String merchantCode) {
         return resolveBaseCommissionPolicyTemplate(merchantCode, CommissionFeeChannel.FIAT);
