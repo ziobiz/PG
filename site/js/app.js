@@ -28475,6 +28475,14 @@
           });
         });
       }
+      function pgCryptoPaintChainStatus(el, kind, text) {
+        if (!el) return;
+        el.textContent = text != null ? String(text) : '';
+        el.classList.remove('text-success', 'text-danger', 'text-muted');
+        if (kind === 'ok') el.classList.add('text-success');
+        else if (kind === 'fail') el.classList.add('text-danger');
+        else el.classList.add('text-muted');
+      }
       function applyHqCryptoData(data) {
         if (data && data.catalog) pgCryptoApplyHqCatalog(data.catalog);
         fillCustodyTables(data && data.custodyAddresses, data && data.custodyByAsset);
@@ -28509,22 +28517,127 @@
         if (trk && data) {
           trk.value = data.trongridApiKey != null ? String(data.trongridApiKey) : '';
         }
-        function chainKeyStatusHtml(configured, source, masked) {
+        var hel = pane.querySelector('[name="heliusApiKey"]');
+        if (hel && data) {
+          hel.value = data.heliusApiKey != null ? String(data.heliusApiKey) : '';
+        }
+        var ton = pane.querySelector('[name="tonapiApiKey"]');
+        if (ton && data) {
+          ton.value = data.tonapiApiKey != null ? String(data.tonapiApiKey) : '';
+        }
+        var near = pane.querySelector('[name="nearblocksApiKey"]');
+        if (near && data) {
+          near.value = data.nearblocksApiKey != null ? String(data.nearblocksApiKey) : '';
+        }
+        var whFast = pane.querySelector('[name="cryptoChainWebhookFastYn"]');
+        if (whFast && data) {
+          whFast.value = String(data.cryptoChainWebhookFastYn || 'Y').toUpperCase() === 'N' ? 'N' : 'Y';
+        }
+        var whAlkUrl = pane.querySelector('#hqCryptoWebhookAlchemyUrl');
+        if (whAlkUrl && data) {
+          var alkWh = data.cryptoChainWebhookAlchemyUrl ? String(data.cryptoChainWebhookAlchemyUrl) : '—';
+          if ('value' in whAlkUrl) whAlkUrl.value = alkWh; else whAlkUrl.textContent = alkWh;
+        }
+        var whHelUrl = pane.querySelector('#hqCryptoWebhookHeliusUrl');
+        if (whHelUrl && data) {
+          var helWh = data.cryptoChainWebhookHeliusUrl ? String(data.cryptoChainWebhookHeliusUrl) : '—';
+          if ('value' in whHelUrl) whHelUrl.value = helWh; else whHelUrl.textContent = helWh;
+        }
+        var whAuth = pane.querySelector('[name="alchemyNotifyAuthToken"]');
+        if (whAuth && data) {
+          whAuth.value = data.alchemyNotifyAuthToken != null ? String(data.alchemyNotifyAuthToken) : '';
+        }
+        var whSign = pane.querySelector('[name="alchemyWebhookSigningKey"]');
+        if (whSign && data) {
+          whSign.value = data.alchemyWebhookSigningKey != null ? String(data.alchemyWebhookSigningKey) : '';
+        }
+        var whIds = pane.querySelector('[name="alchemyWebhookIdsJson"]');
+        if (whIds && data) {
+          whIds.value = data.alchemyWebhookIdsJson != null ? String(data.alchemyWebhookIdsJson) : '';
+        }
+        var whHelSec = pane.querySelector('[name="heliusWebhookAuthSecret"]');
+        if (whHelSec && data) {
+          whHelSec.value = data.heliusWebhookAuthSecret != null ? String(data.heliusWebhookAuthSecret) : '';
+        }
+        function chainKeyStatusApply(el, configured, source, masked) {
+          if (!el) return;
           if (!configured) {
-            return pgAdminUiT('미설정') + ' (' + pgAdminUiT('공개 RPC 폴백') + ')';
+            pgCryptoPaintChainStatus(el, 'fail',
+              pgAdminUiT('미설정') + ' (' + pgAdminUiT('공개 RPC 폴백') + ')');
+            return;
           }
           var src = String(source || '').toUpperCase() === 'HQ'
             ? pgAdminUiT('본사 저장')
             : (String(source || '').toUpperCase() === 'ENV' ? pgAdminUiT('서버 환경변수') : source);
-          return pgAdminUiT('설정됨') + ' · ' + src + (masked ? ' · ' + masked : '');
+          pgCryptoPaintChainStatus(el, 'ok',
+            pgAdminUiT('설정됨') + ' · ' + src + (masked ? ' · ' + masked : ''));
+        }
+        function applyWebhookStatusBlocks(d) {
+          if (!d) return;
+          var fastOn = String(d.cryptoChainWebhookFastYn || 'Y').toUpperCase() !== 'N';
+          var alkWh = pane.querySelector('#hqCryptoAlchemyWebhookStatus');
+          if (alkWh) {
+            if (!fastOn) {
+              pgCryptoPaintChainStatus(alkWh, 'muted', pgAdminUiT('웹훅 푸시 중지'));
+            } else {
+              var sign = (d.alchemyWebhookSigningKey || '').trim();
+              var ids = (d.alchemyWebhookIdsJson || '').trim();
+              if (sign && ids) {
+                var msgA = pgAdminUiT('웹훅 설정됨');
+                if (!(d.alchemyNotifyAuthToken || '').trim()) {
+                  msgA += ' (' + pgAdminUiT('Auth Token 권장') + ')';
+                }
+                pgCryptoPaintChainStatus(alkWh, 'ok', msgA);
+              } else {
+                pgCryptoPaintChainStatus(alkWh, 'fail', pgAdminUiT('웹훅 미완료 (서명키·ID 필요)'));
+              }
+            }
+          }
+          var helWh = pane.querySelector('#hqCryptoHeliusWebhookStatus');
+          if (helWh) {
+            if (!fastOn) {
+              pgCryptoPaintChainStatus(helWh, 'muted', pgAdminUiT('웹훅 푸시 중지'));
+            } else if ((d.heliusWebhookAuthSecret || '').trim()) {
+              pgCryptoPaintChainStatus(helWh, 'ok', pgAdminUiT('웹훅 설정됨'));
+            } else {
+              pgCryptoPaintChainStatus(helWh, 'fail', pgAdminUiT('웹훅 미완료 (인증값 필요)'));
+            }
+          }
         }
         var alkSt = pane.querySelector('#hqCryptoAlchemyKeyStatus');
         if (alkSt && data) {
-          alkSt.textContent = chainKeyStatusHtml(data.alchemyApiKeyConfigured, data.alchemyKeySource, data.alchemyApiKeyMasked);
+          chainKeyStatusApply(alkSt, data.alchemyApiKeyConfigured, data.alchemyKeySource, data.alchemyApiKeyMasked);
         }
         var trkSt = pane.querySelector('#hqCryptoTrongridKeyStatus');
         if (trkSt && data) {
-          trkSt.textContent = chainKeyStatusHtml(data.trongridApiKeyConfigured, data.trongridKeySource, data.trongridApiKeyMasked);
+          chainKeyStatusApply(trkSt, data.trongridApiKeyConfigured, data.trongridKeySource, data.trongridApiKeyMasked);
+        }
+        var helSt = pane.querySelector('#hqCryptoHeliusKeyStatus');
+        if (helSt && data) {
+          chainKeyStatusApply(helSt, data.heliusApiKeyConfigured, data.heliusKeySource, data.heliusApiKeyMasked);
+        }
+        var tonSt = pane.querySelector('#hqCryptoTonapiKeyStatus');
+        if (tonSt && data) {
+          chainKeyStatusApply(tonSt, data.tonapiApiKeyConfigured, data.tonapiKeySource, data.tonapiApiKeyMasked);
+        }
+        var nearSt = pane.querySelector('#hqCryptoNearblocksKeyStatus');
+        if (nearSt && data) {
+          chainKeyStatusApply(nearSt, data.nearblocksApiKeyConfigured, data.nearblocksKeySource, data.nearblocksApiKeyMasked);
+        }
+        applyWebhookStatusBlocks(data);
+        var autoWatchBody = pane.querySelector('#hqCryptoChainAutoWatchBody');
+        if (autoWatchBody && data && Array.isArray(data.chainAutoWatchProviders)) {
+          var rows = data.chainAutoWatchProviders;
+          if (!rows.length) {
+            autoWatchBody.innerHTML = '<tr><td colspan="3" class="text-muted">—</td></tr>';
+          } else {
+            autoWatchBody.innerHTML = rows.map(function (r) {
+              var prov = r && r.provider != null ? String(r.provider) : '';
+              var nets = r && r.networkCodes != null ? String(r.networkCodes) : '';
+              var desc = r && r.description != null ? String(r.description) : '';
+              return '<tr><td>' + prov + '</td><td><code class="small">' + nets + '</code></td><td>' + desc + '</td></tr>';
+            }).join('');
+          }
         }
         if (window.PG_UI_I18N && typeof window.PG_UI_I18N.applyDom === 'function') {
           try { window.PG_UI_I18N.applyDom(pane); } catch (eI) { /* ignore */ }
@@ -28563,15 +28676,29 @@
           });
         });
       }
+      var chainTestStatusId = {
+        ALCHEMY: 'hqCryptoAlchemyKeyStatus',
+        TRONGRID: 'hqCryptoTrongridKeyStatus',
+        HELIUS: 'hqCryptoHeliusKeyStatus',
+        TONAPI: 'hqCryptoTonapiKeyStatus',
+        NEARBLOCKS: 'hqCryptoNearblocksKeyStatus'
+      };
       function runChainApiTest(vendor) {
         var dimm = document.getElementById('dimm');
         if (dimm) dimm.style.display = 'flex';
+        var vUp = vendor ? String(vendor).toUpperCase() : '';
+        var stEl = chainTestStatusId[vUp] ? pane.querySelector('#' + chainTestStatusId[vUp]) : null;
         window.PG_API.hqCryptoChainApiTest({ vendor: vendor }).then(function (data) {
           var ok = data && data.success;
-          var msg = (data && data.message) || (ok ? pgAdminUiT('연결 정상') : pgAdminUiT('연결 실패'));
+          var msg = (data && data.message) || (ok ? pgAdminUiT('연결 성공') : pgAdminUiT('연결 실패'));
+          if (stEl) {
+            pgCryptoPaintChainStatus(stEl, ok ? 'ok' : 'fail', (ok ? '✓ ' : '✗ ') + msg);
+          }
           alert((ok ? 'OK' : 'FAIL') + ' [' + vendor + ']\n' + msg);
         }).catch(function (e) {
-          alert(pgErrMsg(e, '연결 테스트 실패'));
+          var errMsg = pgErrMsg(e, '연결 테스트 실패');
+          if (stEl) pgCryptoPaintChainStatus(stEl, 'fail', '✗ ' + errMsg);
+          alert(errMsg);
         }).finally(function () {
           if (dimm) dimm.style.display = 'none';
         });
@@ -28586,13 +28713,65 @@
         tronTestBtn._bound = true;
         tronTestBtn.addEventListener('click', function () { runChainApiTest('TRONGRID'); });
       }
-      var chainApiSaveBtn = pane.querySelector('#hqCryptoChainApiSaveBtn');
-      if (chainApiSaveBtn && !chainApiSaveBtn._hqCryptoChainApiSaveBound) {
+      var helTestBtn = pane.querySelector('#hqCryptoHeliusTestBtn');
+      if (helTestBtn && !helTestBtn._bound) {
+        helTestBtn._bound = true;
+        helTestBtn.addEventListener('click', function () { runChainApiTest('HELIUS'); });
+      }
+      var tonTestBtn = pane.querySelector('#hqCryptoTonapiTestBtn');
+      if (tonTestBtn && !tonTestBtn._bound) {
+        tonTestBtn._bound = true;
+        tonTestBtn.addEventListener('click', function () { runChainApiTest('TONAPI'); });
+      }
+      var nearTestBtn = pane.querySelector('#hqCryptoNearblocksTestBtn');
+      if (nearTestBtn && !nearTestBtn._bound) {
+        nearTestBtn._bound = true;
+        nearTestBtn.addEventListener('click', function () { runChainApiTest('NEARBLOCKS'); });
+      }
+      function hqCryptoCopyWebhookUrl(url) {
+        var u = url != null ? String(url).trim() : '';
+        if (!u || u === '—') {
+          alert(pgAdminUiT('복사할 URL이 없습니다.'));
+          return;
+        }
+        var fail = function () { alert(pgAdminUiT('복사에 실패했습니다. 주소를 직접 선택해 복사하세요.')); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(u).then(function () { alert(pgAdminUiT('복사되었습니다.')); }).catch(fail);
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = u;
+          document.body.appendChild(ta);
+          ta.select();
+          try { if (!document.execCommand('copy')) fail(); else alert(pgAdminUiT('복사되었습니다.')); } catch (eCp) { fail(); }
+          document.body.removeChild(ta);
+        }
+      }
+      var whAlkCopy = pane.querySelector('#hqCryptoWebhookAlchemyCopyBtn');
+      if (whAlkCopy && !whAlkCopy._bound) {
+        whAlkCopy._bound = true;
+        whAlkCopy.addEventListener('click', function () {
+          var el = pane.querySelector('#hqCryptoWebhookAlchemyUrl');
+          hqCryptoCopyWebhookUrl(el && ('value' in el ? el.value : el.textContent));
+        });
+      }
+      var whHelCopy = pane.querySelector('#hqCryptoWebhookHeliusCopyBtn');
+      if (whHelCopy && !whHelCopy._bound) {
+        whHelCopy._bound = true;
+        whHelCopy.addEventListener('click', function () {
+          var el = pane.querySelector('#hqCryptoWebhookHeliusUrl');
+          hqCryptoCopyWebhookUrl(el && ('value' in el ? el.value : el.textContent));
+        });
+      }
+      pane.querySelectorAll('.hq-crypto-chain-api-save-btn').forEach(function (chainApiSaveBtn) {
+        if (chainApiSaveBtn._hqCryptoChainApiSaveBound) return;
         chainApiSaveBtn._hqCryptoChainApiSaveBound = true;
         chainApiSaveBtn.addEventListener('click', function () {
           var watchEl = pane.querySelector('[name="cryptoChainWatchEnabledYn"]');
           var alkEl = pane.querySelector('[name="alchemyApiKey"]');
           var trkEl = pane.querySelector('[name="trongridApiKey"]');
+          var helEl = pane.querySelector('[name="heliusApiKey"]');
+          var tonEl = pane.querySelector('[name="tonapiApiKey"]');
+          var nearEl = pane.querySelector('[name="nearblocksApiKey"]');
           var askOtp = typeof window.pgPromptGoogleOtpSixDigits === 'function'
             ? window.pgPromptGoogleOtpSixDigits
             : null;
@@ -28601,10 +28780,23 @@
             : Promise.resolve(prompt(pgAdminUiT('Google OTP 코드를 입력하세요.'), '') || '');
           otpP.then(function (otp) {
             if (otp == null || !String(otp).trim()) return;
+            var whFastEl = pane.querySelector('[name="cryptoChainWebhookFastYn"]');
+            var whAuthEl = pane.querySelector('[name="alchemyNotifyAuthToken"]');
+            var whSignEl = pane.querySelector('[name="alchemyWebhookSigningKey"]');
+            var whIdsEl = pane.querySelector('[name="alchemyWebhookIdsJson"]');
+            var whHelSecEl = pane.querySelector('[name="heliusWebhookAuthSecret"]');
             var body = {
               cryptoChainWatchEnabledYn: watchEl ? watchEl.value : 'Y',
+              cryptoChainWebhookFastYn: whFastEl ? whFastEl.value : 'Y',
               alchemyApiKey: alkEl ? String(alkEl.value || '').trim() : '',
               trongridApiKey: trkEl ? String(trkEl.value || '').trim() : '',
+              heliusApiKey: helEl ? String(helEl.value || '').trim() : '',
+              tonapiApiKey: tonEl ? String(tonEl.value || '').trim() : '',
+              nearblocksApiKey: nearEl ? String(nearEl.value || '').trim() : '',
+              alchemyNotifyAuthToken: whAuthEl ? String(whAuthEl.value || '').trim() : '',
+              alchemyWebhookSigningKey: whSignEl ? String(whSignEl.value || '').trim() : '',
+              alchemyWebhookIdsJson: whIdsEl ? String(whIdsEl.value || '').trim() : '',
+              heliusWebhookAuthSecret: whHelSecEl ? String(whHelSecEl.value || '').trim() : '',
               totpCode: String(otp).trim()
             };
             var dimm = document.getElementById('dimm');
@@ -28619,7 +28811,7 @@
             });
           }).catch(function () { /* OTP cancel */ });
         });
-      }
+      });
       pane.addEventListener('dblclick', function (e) {
         var inp = e.target && e.target.closest ? e.target.closest('.crypto-seller-addr') : null;
         if (!inp || !pane.contains(inp)) return;

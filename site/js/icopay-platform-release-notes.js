@@ -6,13 +6,64 @@
 (function (global) {
   'use strict';
 
-  var CURRENT_LIVE = '9.27';
+  var CURRENT_LIVE = '9.30';
 
   /**
    * howTo: { KO|EN|JP|CH|TH: Array<{ title:string, steps:string[] }> }
    * @type {Array<{version:string,kind:string,date:string,items:object,howTo?:object}>}
    */
   var RELEASES = [
+    {
+      version: '9.30', kind: 'minor', date: '2026-12-30',
+      items: {
+        KO: ['크립토 온체인 입금: Alchemy·Helius 무료티어 웹훅 푸시로 확정을 앞당깁니다(30초 폴링 병행)', '본사정책 → 크립토설정 → 온체인 입금 감시 API에 웹훅 URL·Signing Key·webhook_id JSON 등록'],
+        EN: ['Crypto on-chain deposit: Alchemy and Helius free-tier webhooks for faster confirm (30s poll remains)', 'Register webhook URL, signing key, and webhook_id JSON under HQ crypto on-chain watch API'],
+        JP: ['暗号資産オンチェーン入金: Alchemy・Helius無料枠ウェブフックで確定を短縮(30秒ポーリング併用)', '本社ポリシー→暗号設定→オンチェーン入金監視APIにウェブフックURL・Signing Key等を登録'],
+        CH: ['加密货币链上入金：Alchemy·Helius 免费档 Webhook 加速确认（保留30秒轮询）', '总部政策→加密设置→链上入金监视 API 登记 Webhook URL·Signing Key·webhook_id JSON'],
+        TH: ['คริปโตฝากบนเชน: Alchemy·Helius เว็บฮุคฟรีเร่งยืนยัน (ยังโพล 30วิ)', 'ลงทะเบียน URL เว็บฮุค·Signing Key·webhook_id JSON ที่ API เฝ้าเชนคริปโต']
+      },
+      howTo: {
+        KO: [{ title: 'Alchemy', steps: ['Webhooks → Get started → Address Activity', '웹훅 URL = 본사 화면 Alchemy URL 복사', 'BNB_MAINNET 등 사용 네트워크별 웹훅 생성', 'Signing Key·Auth Token·wh_… id를 본사에 저장', '수탁 주소는 6시간마다 Notify API로 자동 동기화(또는 대시보드 수동 추가)'] }],
+        EN: [{ title: 'Alchemy', steps: ['Webhooks → Address Activity', 'Paste HQ Alchemy URL', 'One webhook per network you use', 'Save Signing Key, Auth Token, webhook_id JSON in HQ', 'Custody addresses sync via Notify API every 6h'] }],
+        JP: [{ title: 'Alchemy', steps: ['Webhooks→Address Activity', '本社画面のAlchemy URLを登録', '利用ネットワークごとにウェブフック作成', 'Signing Key・Auth Token・webhook_idを保存'] }],
+        CH: [{ title: 'Alchemy', steps: ['Webhooks→Address Activity', '复制总部画面 Alchemy URL', '按使用的网络各建一个 Webhook', '保存 Signing Key·Auth Token·webhook_id'] }],
+        TH: [{ title: 'Alchemy', steps: ['Webhooks→Address Activity', 'วาง URL จาก HQ', 'สร้างเว็บฮุคต่อเครือข่าย', 'บันทึก Signing Key·Token·webhook_id'] }]
+      }
+    },
+    {
+      version: '9.29', kind: 'minor', date: '2026-12-30',
+      items: {
+        KO: ['크립토(URL·가맹 API) 입금 확정 시 카드와 동일하게 구매자 이메일로 거래명세서(결제성공)를 발송합니다', '결제창에서 선택한 언어(KOR·ENG·JPN·CHN·THA)로 메일 본문·크립토 결제 완료 화면이 표시됩니다'],
+        EN: ['Crypto (URL and merchant API) sends the same customer receipt email on confirmed deposit as card payments', 'Mail body and the crypto completion screen follow the checkout language (5 locales)'],
+        JP: ['暗号資産(URL・加盟店API)の入金確定時にカードと同様、購入者メールへ取引明細(決済成功)を送信', '決済画面の言語(5か国語)でメール本文と完了画面を表示'],
+        CH: ['加密货币(URL·商户 API)入金确认后与卡支付相同向买家邮箱发送交易明细(支付成功)', '邮件正文与完成页跟随结账语言(五种)'],
+        TH: ['คริปโต (URL และ merchant API) เมื่อยืนยันฝากจะส่งใบเสร็จทางอีเมลแบบเดียวกับบัตร', 'เนื้อหาเมลและหน้าเสร็จตามภาษาที่เลือกใน checkout (5 ภาษา)']
+      },
+      howTo: {
+        KO: [{ title: '확인', steps: ['가맹·본사 정책에서 거래명세서 메일 사용(활성)인지 확인', '크립토 결제 완료 후 구매자 이메일·통보관리·메일관리 발송 이력 확인', '결제창 언어를 바꾼 뒤 완료 화면·메일 제목이 해당 언어인지 확인'] }],
+        EN: [{ title: 'Verify', steps: ['Ensure receipt email is enabled for the merchant/HQ policy', 'After crypto confirm, check buyer inbox and Mail management log', 'Switch checkout language and confirm completion UI and mail subject'] }],
+        JP: [{ title: '確認', steps: ['加盟店・本社で取引明細メールが有効か確認', '暗号決済確定後に購入者メールとメール管理履歴を確認', '決済画面言語切替後に完了画面・メール件名を確認'] }],
+        CH: [{ title: '确认', steps: ['确认商户/总部已启用交易明细邮件', '加密支付确认后查看买家邮箱与邮件管理记录', '切换结账语言后确认完成页与邮件主题'] }],
+        TH: [{ title: 'ตรวจสอบ', steps: ['ตรวจว่าเปิดใช้เมลใบเสร็จที่ร้าน/สำนักงานใหญ่', 'หลังยืนยันคริปโต ดูอีเมลผู้ซื้อและประวัติเมล', 'สลับภาษา checkout แล้วตรวจหน้าเสร็จและหัวข้อเมล'] }]
+      }
+    },
+    {
+      version: '9.28', kind: 'minor', date: '2026-12-30',
+      items: {
+        KO: ['크립토 온체인 입금 감시에 TON(TonAPI)·NEAR(NearBlocks) 자동 확인을 추가했습니다', '본사정책 → 결제·URL → 크립토설정 → 온체인 입금 감시 API에서 키 등록·연결 테스트가 가능합니다'],
+        EN: ['Added TON (TonAPI) and NEAR (NearBlocks) auto on-chain deposit watch for crypto', 'Register keys and run connection tests under HQ policy → Payments & URL → Crypto → On-chain deposit watch API'],
+        JP: ['暗号資産のオンチェーン入金監視に TON(TonAPI)・NEAR(NearBlocks) の自動確認を追加', '本社ポリシー → 決済・URL → 暗号設定 → オンチェーン入金監視APIでキー登録・接続テスト'],
+        CH: ['加密货币链上入金监视新增 TON（TonAPI）与 NEAR（NearBlocks）自动确认', '总部政策 → 支付·URL → 加密设置 → 链上入金监视 API 可登记密钥并测试连接'],
+        TH: ['เพิ่มการเฝ้าฝากออนเชน TON (TonAPI) และ NEAR (NearBlocks) สำหรับคริปโต', 'ลงทะเบียนคีย์และทดสอบการเชื่อมต่อที่ นโยบายสำนักงานใหญ่ → ชำระเงิน·URL → คริปโต → API เฝ้าฝากออนเชน']
+      },
+      howTo: {
+        KO: [{ title: '키 등록', steps: ['본사정책 → 결제·URL → 크립토설정 → 온체인 입금 감시 API', 'TonAPI Key·NearBlocks API Key 입력 후 Google OTP로 저장', '각 연결 테스트 버튼으로 OK 확인', '네트워크별 자동 감시 표에서 TON·NEAR 제공자를 확인합니다'] }],
+        EN: [{ title: 'Keys', steps: ['HQ policy → Payments & URL → Crypto → On-chain deposit watch API', 'Enter TonAPI and NearBlocks keys, save with Google OTP', 'Use each Test connection button', 'Confirm TON·NEAR providers in the auto-watch table'] }],
+        JP: [{ title: 'キー', steps: ['本社ポリシー → 決済・URL → 暗号設定 → オンチェーン入金監視API', 'TonAPI・NearBlocksキーを入力しGoogle OTPで保存', '各接続テストでOK確認', 'ネットワーク別自動監視表でTON・NEARを確認'] }],
+        CH: [{ title: '密钥', steps: ['总部政策 → 支付·URL → 加密设置 → 链上入金监视 API', '输入 TonAPI 与 NearBlocks 密钥并用 Google OTP 保存', '点击各连接测试', '在按网络自动监视表中确认 TON·NEAR'] }],
+        TH: [{ title: 'คีย์', steps: ['นโยบายสำนักงานใหญ่ → ชำระเงิน·URL → คริปโต → API เฝ้าฝากออนเชน', 'ใส่ TonAPI และ NearBlocks แล้วบันทึกด้วย Google OTP', 'กดทดสอบการเชื่อมต่อแต่ละรายการ', 'ตรวจผู้ให้บริการ TON·NEAR ในตารางเฝ้าอัตโนมัติ'] }]
+      }
+    },
     {
       version: '9.27', kind: 'minor', date: '2026-12-28',
       items: {

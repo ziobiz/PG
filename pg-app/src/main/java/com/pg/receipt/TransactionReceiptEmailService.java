@@ -519,7 +519,7 @@ public class TransactionReceiptEmailService {
                 .transactionId(firstNonBlank(t.getChillTransactionId(), t.getTrnId()))
                 .customerEmail(resolveCustomerEmail(t))
                 .customerTel(t.getCustomerTel())
-                .serviceItem(firstNonBlank(t.getOrderNo(), t.getPayNo()))
+                .serviceItem(resolveServiceItem(t))
                 .orderNumber(t.getOrderNo())
                 .cardholder(firstNonBlank(t.getCustomerNm(), t.getCustomerId()))
                 .authorizedDateTime(formatEventAt(t, kind))
@@ -711,7 +711,28 @@ public class TransactionReceiptEmailService {
         return yn != null && "Y".equalsIgnoreCase(yn.trim());
     }
 
+    private static String resolveServiceItem(PgTrnsctn t) {
+        if (t == null) {
+            return "";
+        }
+        if (com.pg.crypto.CryptoCommissionChargeService.ORIGIN_CRYPTO.equalsIgnoreCase(
+                t.getOrigin() != null ? t.getOrigin().trim() : "")) {
+            String product = t.getPayNo() != null ? t.getPayNo().trim() : "";
+            if (!product.isBlank()) {
+                return product;
+            }
+        }
+        return firstNonBlank(t.getOrderNo(), t.getPayNo());
+    }
+
     private static String resolvePaymentMethod(PgTrnsctn t) {
+        if (t != null && com.pg.crypto.CryptoCommissionChargeService.ORIGIN_CRYPTO.equalsIgnoreCase(
+                t.getOrigin() != null ? t.getOrigin().trim() : "")) {
+            if (t.getPaymentChannel() != null && !t.getPaymentChannel().isBlank()) {
+                return t.getPaymentChannel().trim();
+            }
+            return "Cryptocurrency";
+        }
         if (t.getPaymentChannel() != null && !t.getPaymentChannel().isBlank()) {
             return t.getPaymentChannel().trim();
         }

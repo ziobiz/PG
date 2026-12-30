@@ -541,9 +541,37 @@ public class HqApiConfig {
     @Column(name = "crypto_trongrid_api_key", length = 512)
     private String cryptoTrongridApiKey;
 
+    /** Helius API Key (Solana SPL). 비우면 HELIUS_API_KEY */
+    @Column(name = "crypto_helius_api_key", length = 512)
+    private String cryptoHeliusApiKey;
+
+    /** TonAPI Bearer (TON Jetton). 비우면 TONAPI_API_KEY */
+    @Column(name = "crypto_tonapi_api_key", length = 512)
+    private String cryptoTonapiApiKey;
+
+    /** NearBlocks Bearer (NEAR FT). 비우면 NEARBLOCKS_API_KEY */
+    @Column(name = "crypto_nearblocks_api_key", length = 512)
+    private String cryptoNearblocksApiKey;
+
     /** 온체인 입금 감시 Y/N. 비우면 yml pg.crypto.chain.enabled */
     @Column(name = "crypto_chain_watch_enabled_yn", length = 1)
     private String cryptoChainWatchEnabledYn = "Y";
+
+    /** Y=Alchemy·Helius 웹훅 푸시(폴링 병행) */
+    @Column(name = "crypto_chain_webhook_fast_yn", length = 1)
+    private String cryptoChainWebhookFastYn = "Y";
+
+    @Column(name = "crypto_alchemy_notify_auth_token", length = 512)
+    private String cryptoAlchemyNotifyAuthToken;
+
+    @Column(name = "crypto_alchemy_webhook_signing_key", length = 512)
+    private String cryptoAlchemyWebhookSigningKey;
+
+    @Column(name = "crypto_alchemy_webhook_ids_json", columnDefinition = "TEXT")
+    private String cryptoAlchemyWebhookIdsJson;
+
+    @Column(name = "crypto_helius_webhook_auth_secret", length = 512)
+    private String cryptoHeliusWebhookAuthSecret;
 
     /** 환수금에서 수수료 포함 여부 (Y/N) */
     @Column(name = "recall_include_fee_yn", length = 1)
@@ -1009,10 +1037,28 @@ public class HqApiConfig {
     public void setCryptoAlchemyApiKey(String cryptoAlchemyApiKey) { this.cryptoAlchemyApiKey = cryptoAlchemyApiKey; }
     public String getCryptoTrongridApiKey() { return cryptoTrongridApiKey; }
     public void setCryptoTrongridApiKey(String cryptoTrongridApiKey) { this.cryptoTrongridApiKey = cryptoTrongridApiKey; }
+    public String getCryptoHeliusApiKey() { return cryptoHeliusApiKey; }
+    public void setCryptoHeliusApiKey(String cryptoHeliusApiKey) { this.cryptoHeliusApiKey = cryptoHeliusApiKey; }
+    public String getCryptoTonapiApiKey() { return cryptoTonapiApiKey; }
+    public void setCryptoTonapiApiKey(String cryptoTonapiApiKey) { this.cryptoTonapiApiKey = cryptoTonapiApiKey; }
+    public String getCryptoNearblocksApiKey() { return cryptoNearblocksApiKey; }
+    public void setCryptoNearblocksApiKey(String cryptoNearblocksApiKey) {
+        this.cryptoNearblocksApiKey = cryptoNearblocksApiKey;
+    }
     public String getCryptoChainWatchEnabledYn() { return cryptoChainWatchEnabledYn; }
     public void setCryptoChainWatchEnabledYn(String cryptoChainWatchEnabledYn) {
         this.cryptoChainWatchEnabledYn = cryptoChainWatchEnabledYn;
     }
+    public String getCryptoChainWebhookFastYn() { return cryptoChainWebhookFastYn; }
+    public void setCryptoChainWebhookFastYn(String cryptoChainWebhookFastYn) { this.cryptoChainWebhookFastYn = cryptoChainWebhookFastYn; }
+    public String getCryptoAlchemyNotifyAuthToken() { return cryptoAlchemyNotifyAuthToken; }
+    public void setCryptoAlchemyNotifyAuthToken(String cryptoAlchemyNotifyAuthToken) { this.cryptoAlchemyNotifyAuthToken = cryptoAlchemyNotifyAuthToken; }
+    public String getCryptoAlchemyWebhookSigningKey() { return cryptoAlchemyWebhookSigningKey; }
+    public void setCryptoAlchemyWebhookSigningKey(String cryptoAlchemyWebhookSigningKey) { this.cryptoAlchemyWebhookSigningKey = cryptoAlchemyWebhookSigningKey; }
+    public String getCryptoAlchemyWebhookIdsJson() { return cryptoAlchemyWebhookIdsJson; }
+    public void setCryptoAlchemyWebhookIdsJson(String cryptoAlchemyWebhookIdsJson) { this.cryptoAlchemyWebhookIdsJson = cryptoAlchemyWebhookIdsJson; }
+    public String getCryptoHeliusWebhookAuthSecret() { return cryptoHeliusWebhookAuthSecret; }
+    public void setCryptoHeliusWebhookAuthSecret(String cryptoHeliusWebhookAuthSecret) { this.cryptoHeliusWebhookAuthSecret = cryptoHeliusWebhookAuthSecret; }
     public String getRecallIncludeFeeYn() { return recallIncludeFeeYn; }
     public void setRecallIncludeFeeYn(String recallIncludeFeeYn) { this.recallIncludeFeeYn = recallIncludeFeeYn; }
     public String getSettlementVatApplyYn() { return settlementVatApplyYn; }

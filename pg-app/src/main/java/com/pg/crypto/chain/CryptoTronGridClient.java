@@ -105,16 +105,16 @@ public class CryptoTronGridClient {
                 ? (credentials.hasTrongridKey() ? "ENV" : "NONE")
                 : "HQ");
         try {
-            /* 공개 헬스: USDT TRC20 컨트랙트 메타 (키가 있으면 헤더 포함) */
-            String url = base + "/v1/contracts/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t";
-            JsonNode root = getJson(url);
-            boolean ok = root != null && (root.has("data") || root.has("name") || root.has("address"));
+            /* /v1/contracts/* 는 404 — wallet/getnowblock 으로 Mainnet·키 검증 */
+            String url = base + "/wallet/getnowblock";
+            JsonNode root = postJson(url, "{}");
+            boolean ok = root != null && (root.has("blockID") || root.has("block_header"));
             out.put("success", ok);
             out.put("httpOk", ok);
             if (!ok) {
                 out.put("message", "TronGrid 응답이 비어 있거나 거부되었습니다. API Key·쿼터를 확인하세요.");
             } else {
-                out.put("message", "TronGrid Mainnet 연결 정상");
+                out.put("message", "TronGrid Mainnet 연결 정상 (wallet/getnowblock)");
             }
         } catch (Exception e) {
             out.put("success", false);
@@ -265,16 +265,34 @@ public class CryptoTronGridClient {
                 1);
     }
 
-    private JsonNode getJson(String url) throws Exception {
+    private HttpHeaders trongridHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         String apiKey = credentials.trongridApiKey();
         if (apiKey != null && !apiKey.isBlank()) {
-            /* TronGrid 공식: TRON-PRO-API-KEY */
             headers.set("TRON-PRO-API-KEY", apiKey.trim());
         }
+        return headers;
+    }
+
+    private JsonNode getJson(String url) throws Exception {
         ResponseEntity<String> resp = restTemplate.exchange(
-                url, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+                url, HttpMethod.GET, new HttpEntity<>(trongridHeaders()), String.class);
+        if (resp.getStatusCode().value() == 429 || resp.getStatusCode().value() == 403) {
+            log.warn("TronGrid rate/auth HTTP {} url={}", resp.getStatusCode().value(), url);
+            return null;
+        }
+        if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
+            return null;
+        }
+        return objectMapper.readTree(resp.getBody());
+    }
+
+    private JsonNode postJson(String url, String jsonBody) throws Exception {
+        HttpHeaders headers = trongridHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<String> resp = restTemplate.exchange(
+                url, HttpMethod.POST, new HttpEntity<>(jsonBody, headers), String.class);
         if (resp.getStatusCode().value() == 429 || resp.getStatusCode().value() == 403) {
             log.warn("TronGrid rate/auth HTTP {} url={}", resp.getStatusCode().value(), url);
             return null;

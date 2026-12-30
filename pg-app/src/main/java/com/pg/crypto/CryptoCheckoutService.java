@@ -242,6 +242,10 @@ public class CryptoCheckoutService {
         txn.setNetworkCode(network);
         txn.setProductName(firstNonBlank(str(body, "productName"), str(body, "item")));
         applyBuyerToTxn(txn, buyer);
+        String checkoutLang = com.pg.merchantdeploy.MerchantCheckoutLangUtil.fromBody(body);
+        if (!checkoutLang.isBlank()) {
+            txn.setCheckoutLang(checkoutLang);
+        }
         txn.setCustodyAddress(custody);
         txn.setSessionToken("cr_" + hex(24));
         txn.setStatus(CryptoDepositTxn.ST_AWAITING);

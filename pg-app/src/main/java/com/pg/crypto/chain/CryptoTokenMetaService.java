@@ -14,6 +14,9 @@ public class CryptoTokenMetaService {
     private static final Set<String> EVM = Set.of(
             "ERC20", "BEP20", "POLYGON", "ARBITRUM", "BASE", "OPTIMISM", "AVAXC", "OPBNB");
     private static final Set<String> TRON = Set.of("TRC20");
+    private static final Set<String> SOLANA = Set.of("SOL");
+    private static final Set<String> TON = Set.of("TON");
+    private static final Set<String> NEAR = Set.of("NEAR");
 
     private final CryptoAssetNetworkRepository assetNetworkRepository;
 
@@ -42,7 +45,10 @@ public class CryptoTokenMetaService {
         int decimals = p.getDecimals() != null && p.getDecimals() > 0 ? p.getDecimals() : 6;
         boolean evm = EVM.contains(network);
         boolean tron = TRON.contains(network);
-        if (!evm && !tron) {
+        boolean solana = SOLANA.contains(network);
+        boolean ton = TON.contains(network);
+        boolean near = NEAR.contains(network);
+        if (!evm && !tron && !solana && !ton && !near) {
             return Optional.empty();
         }
         return Optional.of(new CryptoTokenMeta(
@@ -56,7 +62,7 @@ public class CryptoTokenMetaService {
 
     public static boolean isSupportedNetwork(String networkCode) {
         String n = nz(networkCode).toUpperCase(Locale.ROOT);
-        return EVM.contains(n) || TRON.contains(n);
+        return EVM.contains(n) || TRON.contains(n) || SOLANA.contains(n) || TON.contains(n) || NEAR.contains(n);
     }
 
     private static String nz(String s) {

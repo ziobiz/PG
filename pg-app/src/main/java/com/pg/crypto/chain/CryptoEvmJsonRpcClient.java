@@ -42,21 +42,24 @@ public class CryptoEvmJsonRpcClient {
                                                                 String expectedTo,
                                                                 String expectedContract,
                                                                 int decimals) {
-        String rpc = resolveRpcUrl(networkCode);
-        if (rpc == null || txHash == null || txHash.isBlank()) {
+        if (txHash == null || txHash.isBlank()) {
             return Optional.empty();
         }
         String hash = normalizeTxHash(txHash);
         try {
-            JsonNode receipt = rpc(rpc, "eth_getTransactionReceipt", List.of(hash));
+            JsonNode receipt = fetchReceipt(networkCode, hash);
             if (receipt == null || receipt.isNull()) {
                 return Optional.empty();
+            }
+            String headRpc = publicRpcUrl(networkCode);
+            if (headRpc == null) {
+                headRpc = rpcForReceipt(networkCode);
             }
             String status = text(receipt, "status");
             if ("0x0".equalsIgnoreCase(status)) {
                 return Optional.empty();
             }
-            long head = hexToLong(rpc(rpc, "eth_blockNumber", List.of()));
+            long head = headRpc != null ? hexToLong(rpc(headRpc, "eth_blockNumber", List.of())) : 0;
             long txBlock = hexToLong(receipt.get("blockNumber"));
             long conf = head > 0 && txBlock > 0 ? Math.max(0, head - txBlock + 1) : 0;
             String wantTo = normalizeAddr(expectedTo);
@@ -100,15 +103,23 @@ public class CryptoEvmJsonRpcClient {
                                                              String contractAddress,
                                                              int decimals,
                                                              Instant notBefore) {
-        String rpc = resolveRpcUrl(networkCode);
-        if (rpc == null) {
+        String publicRpc = publicRpcUrl(networkCode);
+        if (publicRpc == null && alchemyRpc(networkCode) == null) {
             return List.of();
         }
-        /* Alchemy 키가 있으면 getAssetTransfers 가 안정적. 없으면 eth_getLogs 룩백. */
+        /* Alchemy getAssetTransfers — BNB 등 네트워크 미활성 시 403 → 공개 RPC eth_getLogs 폴백 */
         if (credentials.hasAlchemyKey() && alchemyNetwork(networkCode) != null) {
-            return alchemyTransfers(networkCode, toAddress, contractAddress, decimals, notBefore);
+            try {
+                return alchemyTransfers(networkCode, toAddress, contractAddress, decimals, notBefore);
+            } catch (Exception e) {
+                log.warn("Alchemy transfers failed network={}, fallback eth_getLogs: {}",
+                        networkCode, e.getMessage());
+            }
         }
-        return ethGetLogs(rpc, toAddress, contractAddress, decimals, notBefore);
+        if (publicRpc == null) {
+            return List.of();
+        }
+        return ethGetLogs(publicRpc, toAddress, contractAddress, decimals, notBefore);
     }
 
     private List<CryptoOnChainTransfer> alchemyTransfers(String networkCode,
@@ -130,7 +141,7 @@ public class CryptoEvmJsonRpcClient {
             params.put("withMetadata", true);
             params.put("maxCount", "0x32");
             params.put("order", "desc");
-            JsonNode result = rpc(rpc, "alchemy_getAssetTransfers", List.of(params));
+            JsonNode result = rpcOrThrow(rpc, "alchemy_getAssetTransfers", List.of(params));
             if (result == null) {
                 return List.of();
             }
@@ -144,6 +155,24 @@ public class CryptoEvmJsonRpcClient {
                 BigDecimal amt = null;
                 if (t.has("value") && !t.get("value").isNull()) {
                     amt = new BigDecimal(t.get("value").asText());
+                }
+                int tokenDecimals = decimals;
+                if (amt == null && t.has("rawContract")) {
+                    JsonNode raw = t.get("rawContract");
+                    String rawVal = text(raw, "value");
+                    if (raw.has("decimal")) {
+                        tokenDecimals = raw.get("decimal").asInt(decimals);
+                    }
+                    if (!rawVal.isEmpty()) {
+                        amt = decodeAmount(rawVal.startsWith("0x") ? rawVal : "0x" + rawVal, tokenDecimals);
+                        if (amt != null && !rawVal.startsWith("0x")) {
+                            try {
+                                amt = new BigDecimal(rawVal).movePointLeft(Math.max(0, tokenDecimals));
+                            } catch (Exception ignored) {
+                                /* decodeAmount 결과 사용 */
+                            }
+                        }
+                    }
                 }
                 if (amt == null) {
                     continue;
@@ -170,9 +199,31 @@ public class CryptoEvmJsonRpcClient {
             }
             return out;
         } catch (Exception e) {
-            log.warn("Alchemy transfers failed network={}: {}", networkCode, e.getMessage());
-            return List.of();
+            throw new IllegalStateException(e.getMessage(), e);
         }
+    }
+
+    private JsonNode fetchReceipt(String networkCode, String hash) throws Exception {
+        String alchemy = alchemyRpc(networkCode);
+        if (alchemy != null) {
+            JsonNode receipt = rpc(alchemy, "eth_getTransactionReceipt", List.of(hash));
+            if (receipt != null && !receipt.isNull()) {
+                return receipt;
+            }
+        }
+        String pub = publicRpcUrl(networkCode);
+        if (pub == null) {
+            return null;
+        }
+        return rpc(pub, "eth_getTransactionReceipt", List.of(hash));
+    }
+
+    private String rpcForReceipt(String networkCode) {
+        String alchemy = alchemyRpc(networkCode);
+        if (alchemy != null) {
+            return alchemy;
+        }
+        return publicRpcUrl(networkCode);
     }
 
     private List<CryptoOnChainTransfer> ethGetLogs(String rpc,
@@ -221,6 +272,15 @@ public class CryptoEvmJsonRpcClient {
     }
 
     private JsonNode rpc(String url, String method, List<Object> params) throws Exception {
+        return rpcInternal(url, method, params, false);
+    }
+
+    private JsonNode rpcOrThrow(String url, String method, List<Object> params) throws Exception {
+        return rpcInternal(url, method, params, true);
+    }
+
+    private JsonNode rpcInternal(String url, String method, List<Object> params, boolean failOnError)
+            throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jsonrpc", "2.0");
         body.put("id", 1);
@@ -231,22 +291,26 @@ public class CryptoEvmJsonRpcClient {
         ResponseEntity<String> resp = restTemplate.exchange(
                 url, HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
         if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
+            if (failOnError) {
+                throw new IllegalStateException(resp.getStatusCode() + " " + resp.getBody());
+            }
             return null;
         }
         JsonNode root = objectMapper.readTree(resp.getBody());
         if (root.has("error") && !root.get("error").isNull()) {
-            log.debug("RPC error {}: {}", method, root.get("error"));
+            String err = root.get("error").toString();
+            if (failOnError) {
+                throw new IllegalStateException(err);
+            }
+            log.debug("RPC error {}: {}", method, err);
             return null;
         }
         return root.get("result");
     }
 
-    String resolveRpcUrl(String networkCode) {
+  /** 표준 JSON-RPC (eth_*). Alchemy 전용 메서드는 사용하지 않음. */
+    String publicRpcUrl(String networkCode) {
         String n = networkCode == null ? "" : networkCode.trim().toUpperCase(Locale.ROOT);
-        String alchemy = alchemyRpc(n);
-        if (alchemy != null) {
-            return alchemy;
-        }
         return switch (n) {
             case "ERC20" -> "https://eth.llamarpc.com";
             case "BEP20" -> "https://bsc-dataseed.binance.org";
@@ -258,6 +322,16 @@ public class CryptoEvmJsonRpcClient {
             case "OPBNB" -> "https://opbnb-mainnet-rpc.bnbchain.org";
             default -> null;
         };
+    }
+
+    /** @deprecated use {@link #publicRpcUrl} or {@link #alchemyRpc} */
+    String resolveRpcUrl(String networkCode) {
+        String n = networkCode == null ? "" : networkCode.trim().toUpperCase(Locale.ROOT);
+        String alchemy = alchemyRpc(n);
+        if (alchemy != null) {
+            return alchemy;
+        }
+        return publicRpcUrl(n);
     }
 
     private String alchemyRpc(String networkCode) {
@@ -281,7 +355,8 @@ public class CryptoEvmJsonRpcClient {
             case "BASE" -> "base-mainnet";
             case "OPTIMISM" -> "opt-mainnet";
             case "AVAXC" -> "avax-mainnet";
-            /* BSC 는 Alchemy 네트워크가 환경마다 다름 — 공개 RPC 사용 */
+            case "BEP20" -> "bnb-mainnet";
+            case "OPBNB" -> "opbnb-mainnet";
             default -> null;
         };
     }

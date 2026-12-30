@@ -297,6 +297,131 @@
     return '미사용 선택 시 WEB 결제 시스템이 중지됩니다. 「결제 URL」은 카드(URL) 전용(/checkout/업체코드). 「URL 재결제 URL」은 해당 PG가 저장 카드 재결제를 지원하고 본사 URL 재결제 기능·URL재결제 PG 바인딩이 있을 때만 표시됩니다. QR 전용 URL은 「QR결제설정」카드, 크립토 URL은 「크립토설정」카드, 통합결제 URL은 「통합결제설정」카드에 표시됩니다. API·챗봇은 각 설정 카드에서 별도 선택합니다.';
   }
 
+  /** 본사 크립토 — 온체인 입금 감시 ICOCORE식 카드 그리드 (name 속성은 app.js·API와 동기) */
+  function hqCryptoChainWatchGridHtml() {
+    function lbl(k) {
+      return '<label class="form-label small mb-1" data-pg-ui-t="' + escUi(k) + '">' + escUi(L(k)) + '</label>';
+    }
+    function status(id) {
+      return '<div id="' + id + '" class="small fw-semibold mt-1 hq-crypto-chain-status text-muted">—</div>';
+    }
+    function testBtn(id, label) {
+      return '<button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="' + id + '" data-pg-ui-t="' + escUi(label) + '">' +
+        escUi(L(label)) + '</button>';
+    }
+    function innerCard(title, sub, body) {
+      return '<div class="col-lg-6"><div class="card h-100 hq-crypto-provider-card">' +
+        '<div class="card-header py-2 small fw-semibold" data-pg-ui-t="' + escUi(title) + '">' + escUi(L(title)) + '</div>' +
+        '<div class="card-body py-2">' +
+        (sub ? '<p class="small text-muted mb-2" data-pg-ui-t="' + escUi(sub) + '">' + escUi(L(sub)) + '</p>' : '') +
+        body + '</div></div></div>';
+    }
+    var top =
+      '<div class="row g-2 mb-3 align-items-end">' +
+      '<div class="col-md-3">' + lbl('입금 감시') +
+      '<select class="form-select form-select-sm" name="cryptoChainWatchEnabledYn">' +
+      '<option value="Y" data-pg-ui-t="사용(Y)">' + escUi(L('사용(Y)')) + '</option>' +
+      '<option value="N" data-pg-ui-t="중지(N)">' + escUi(L('중지(N)')) + '</option></select></div>' +
+      '<div class="col-md-3">' + lbl('웹훅 푸시') +
+      '<select class="form-select form-select-sm" name="cryptoChainWebhookFastYn">' +
+      '<option value="Y" data-pg-ui-t="사용(Y)">' + escUi(L('사용(Y)')) + '</option>' +
+      '<option value="N" data-pg-ui-t="중지(N)">' + escUi(L('중지(N)')) + '</option></select></div>' +
+      '<div class="col-md-6"><p class="small text-muted mb-0" data-pg-ui-t="입금 감시 카드 안내">' +
+      escUi(L('입금 감시 카드 안내')) + '</p></div></div>';
+
+    var alchemyApi = innerCard(
+      'Alchemy API',
+      'Alchemy API 안내 (EVM)',
+      lbl('Alchemy API Key') +
+      '<input type="text" class="form-control form-control-sm" name="alchemyApiKey" autocomplete="off" ' +
+      'placeholder="Alchemy Dashboard API Key">' +
+      status('hqCryptoAlchemyKeyStatus') + testBtn('hqCryptoAlchemyTestBtn', 'Alchemy 연결 테스트')
+    );
+    var alchemyWh = innerCard(
+      'Alchemy Webhook (선택)',
+      'Alchemy Webhook 안내',
+      lbl('ICOPAY 수신 URL (Alchemy)') +
+      '<div class="input-group input-group-sm mb-2">' +
+      '<input type="text" class="form-control font-monospace small" id="hqCryptoWebhookAlchemyUrl" readonly value="—">' +
+      '<button type="button" class="btn btn-outline-secondary" id="hqCryptoWebhookAlchemyCopyBtn" data-pg-ui-t="복사">' +
+      escUi(L('복사')) + '</button></div>' +
+      lbl('Alchemy 서명키') +
+      '<input type="text" class="form-control form-control-sm mb-2" name="alchemyWebhookSigningKey" autocomplete="off">' +
+      lbl('Alchemy Auth Token') +
+      '<input type="text" class="form-control form-control-sm mb-2" name="alchemyNotifyAuthToken" autocomplete="off">' +
+      lbl('Alchemy 웹훅 ID (JSON)') +
+      '<textarea class="form-control form-control-sm mb-1" name="alchemyWebhookIdsJson" rows="2" ' +
+      'placeholder=\'{"BEP20":"wh_..."}\'></textarea>' +
+      status('hqCryptoAlchemyWebhookStatus')
+    );
+    var trongrid = innerCard(
+      'TronGrid',
+      'TronGrid API 안내',
+      lbl('TronGrid API Key') +
+      '<input type="text" class="form-control form-control-sm" name="trongridApiKey" autocomplete="off">' +
+      status('hqCryptoTrongridKeyStatus') + testBtn('hqCryptoTrongridTestBtn', 'TronGrid 연결 테스트')
+    );
+    var helius = innerCard(
+      'Helius',
+      'Helius API 안내',
+      lbl('Helius API Key') +
+      '<input type="text" class="form-control form-control-sm mb-2" name="heliusApiKey" autocomplete="off">' +
+      status('hqCryptoHeliusKeyStatus') + testBtn('hqCryptoHeliusTestBtn', 'Helius 연결 테스트') +
+      '<hr class="my-2">' +
+      '<div class="small fw-semibold mb-1" data-pg-ui-t="Helius Webhook (선택)">' + escUi(L('Helius Webhook (선택)')) + '</div>' +
+      lbl('ICOPAY 수신 URL (Helius)') +
+      '<div class="input-group input-group-sm mb-2">' +
+      '<input type="text" class="form-control font-monospace small" id="hqCryptoWebhookHeliusUrl" readonly value="—">' +
+      '<button type="button" class="btn btn-outline-secondary" id="hqCryptoWebhookHeliusCopyBtn" data-pg-ui-t="복사">' +
+      escUi(L('복사')) + '</button></div>' +
+      lbl('Helius 인증값') +
+      '<input type="text" class="form-control form-control-sm mb-1" name="heliusWebhookAuthSecret" autocomplete="off">' +
+      status('hqCryptoHeliusWebhookStatus')
+    );
+    var tonapi = innerCard(
+      'TonAPI',
+      'TonAPI 안내',
+      lbl('TonAPI Key') +
+      '<input type="text" class="form-control form-control-sm" name="tonapiApiKey" autocomplete="off">' +
+      status('hqCryptoTonapiKeyStatus') + testBtn('hqCryptoTonapiTestBtn', 'TonAPI 연결 테스트')
+    );
+    var near = innerCard(
+      'NearBlocks',
+      'NearBlocks API 안내',
+      lbl('NearBlocks API Key') +
+      '<input type="text" class="form-control form-control-sm" name="nearblocksApiKey" autocomplete="off">' +
+      status('hqCryptoNearblocksKeyStatus') + testBtn('hqCryptoNearblocksTestBtn', 'NearBlocks 연결 테스트')
+    );
+
+    var grid =
+      '<div class="row g-3 mb-3">' + alchemyApi + alchemyWh + '</div>' +
+      '<div class="row g-3 mb-3">' + trongrid + helius + '</div>' +
+      '<div class="row g-3 mb-3">' + tonapi + near + '</div>';
+
+    var table =
+      '<table class="table table-sm table-bordered small mb-3">' +
+      '<caption class="caption-top ps-0 text-muted" data-pg-ui-t="네트워크별 자동 감시">' + escUi(L('네트워크별 자동 감시')) + '</caption>' +
+      '<thead class="table-light"><tr>' +
+      '<th data-pg-ui-t="제공자">' + escUi(L('제공자')) + '</th>' +
+      '<th data-pg-ui-t="네트워크">' + escUi(L('네트워크')) + '</th>' +
+      '<th data-pg-ui-t="비고">' + escUi(L('비고')) + '</th></tr></thead>' +
+      '<tbody id="hqCryptoChainAutoWatchBody"><tr><td colspan="3" class="text-muted">—</td></tr></tbody></table>';
+
+    var footer =
+      '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">' +
+      '<p class="small text-muted mb-0">' + escUi(L('발급·문서')) + ': ' +
+      '<a href="https://www.alchemy.com/" target="_blank" rel="noopener">alchemy.com</a> · ' +
+      '<a href="https://www.trongrid.io/" target="_blank" rel="noopener">trongrid.io</a> · ' +
+      '<a href="https://helius.dev/" target="_blank" rel="noopener">helius.dev</a> · ' +
+      '<a href="https://tonconsole.com/" target="_blank" rel="noopener">tonconsole.com</a> · ' +
+      '<a href="https://nearblocks.io/" target="_blank" rel="noopener">nearblocks.io</a><br>' +
+      '<span data-pg-ui-t="키·웹훅 값을 비우고 저장하면 본사 저장값을 지웁니다.">' + escUi(L('키·웹훅 값을 비우고 저장하면 본사 저장값을 지웁니다.')) + '</span></p>' +
+      '<button type="button" class="btn btn-primary btn-sm hq-crypto-chain-api-save-btn" data-pg-ui-t="감시 API 저장">' +
+      escUi(L('감시 API 저장')) + '</button></div>';
+
+    return top + grid + table + footer;
+  }
+
   /** 동일 id(paymentUrlDisplay) — 화면별 placeholder 키만 다름 */
   function merchantPaymentUrlRowHtml(placeholderKo) {
     var ph = placeholderKo || '가맹점 저장 후 조회';
@@ -9145,45 +9270,12 @@
           ]
         },
         {
-          title: '온체인 입금 감시 API',
+          title: '입금 감시',
           id: 'hqCryptoChainApiCard',
           cryptoCard: true,
-          notice: '자동 입금확정용 체인 조회 키입니다. Alchemy(Ethereum·Base 등 EVM)와 TronGrid(TRC20)를 본사에서 등록합니다. 한 Alchemy 키로 Ethereum·Base를 함께 사용합니다. 저장 시 Google OTP 필요. 비우면 서버 환경변수(ALCHEMY_API_KEY·TRONGRID_API_KEY)를 사용합니다.',
+          notice: '온체인 자동 입금확정 API·웹훅(선택)입니다. 제공자별 카드에 키를 넣고 「감시 API 저장」(Google OTP)하세요. 비우면 서버 환경변수를 사용합니다. 상태 <span class="text-success">녹색</span>=정상·설정됨, <span class="text-danger">빨강</span>=미설정·연결 실패.',
           rows: [
-            [{ label: '입금 감시', type: 'select', name: 'cryptoChainWatchEnabledYn', options: [
-              { v: 'Y', t: '사용(Y)' }, { v: 'N', t: '중지(N)' }
-            ], col: 3 },
-             { label: '', type: 'note', col: 9, text: '중지 시 자동 온체인 확정이 멈춥니다. 관리자 수동 확정(OTP 강제)만 가능합니다.' }],
-            [{ label: 'Alchemy API Key', type: 'text', name: 'alchemyApiKey', col: 8,
-               placeholder: 'Alchemy Dashboard API Key (Ethereum·Base 공통)' },
-             { type: 'customHtml', col: 4, html: function () {
-               return '<div class="form-field-block"><label class="form-label" data-pg-ui-t="상태">상태</label>' +
-                 '<div class="small text-muted pt-1" id="hqCryptoAlchemyKeyStatus">—</div>' +
-                 '<button type="button" class="btn btn-outline-secondary btn-sm mt-1" id="hqCryptoAlchemyTestBtn" data-pg-ui-t="Alchemy 연결 테스트">' +
-                 escUi(L('Alchemy 연결 테스트')) + '</button></div>';
-             } }],
-            [{ label: 'TronGrid API Key', type: 'text', name: 'trongridApiKey', col: 8,
-               placeholder: 'TronGrid API Key (TRC20 Mainnet)' },
-             { type: 'customHtml', col: 4, html: function () {
-               return '<div class="form-field-block"><label class="form-label" data-pg-ui-t="상태">상태</label>' +
-                 '<div class="small text-muted pt-1" id="hqCryptoTrongridKeyStatus">—</div>' +
-                 '<button type="button" class="btn btn-outline-secondary btn-sm mt-1" id="hqCryptoTrongridTestBtn" data-pg-ui-t="TronGrid 연결 테스트">' +
-                 escUi(L('TronGrid 연결 테스트')) + '</button></div>';
-             } }],
-            [{ type: 'customHtml', col: 10, html: function () {
-               return '<p class="small text-muted mb-0">' +
-                 escUi(L('발급·문서')) + ': ' +
-                 '<a href="https://www.alchemy.com/" target="_blank" rel="noopener">alchemy.com</a> · ' +
-                 '<a href="https://www.trongrid.io/" target="_blank" rel="noopener">trongrid.io</a> · ' +
-                 '<a href="https://developers.tron.network/reference/trongrid-v1-api-overview" target="_blank" rel="noopener">TronGrid V1 API</a>' +
-                 '<br>' + escUi(L('키를 비우고 저장하면 본사 저장값을 지우고 환경변수로 돌아갑니다.')) +
-                 '</p>';
-             } },
-             { type: 'customHtml', col: 2, html: function () {
-               return '<div class="form-field-block"><label class="form-label">&nbsp;</label>' +
-                 '<button type="button" class="btn btn-primary btn-sm w-100" id="hqCryptoChainApiSaveBtn" data-pg-ui-t="감시 API 저장">' +
-                 escUi(L('감시 API 저장')) + '</button></div>';
-             } }]
+            [{ type: 'customHtml', col: 12, html: function () { return hqCryptoChainWatchGridHtml(); } }]
           ]
         },
         {

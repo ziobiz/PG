@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pg.crypto.chain.CryptoChainCredentialsService;
 import com.pg.crypto.chain.CryptoChainVerifyOutcome;
 import com.pg.crypto.chain.CryptoChainVerifyService;
+import com.pg.crypto.chain.CryptoChainWatchRegistry;
+import com.pg.crypto.chain.CryptoHeliusSolanaClient;
+import com.pg.crypto.chain.CryptoNearBlocksClient;
+import com.pg.crypto.chain.CryptoTonApiClient;
 import com.pg.crypto.chain.CryptoTronGridClient;
 import com.pg.entity.CryptoCustodyAddress;
 import com.pg.entity.CryptoDepositTxn;
@@ -45,6 +49,9 @@ public class CryptoAdminService {
     private final CryptoChainVerifyService chainVerifyService;
     private final CryptoChainCredentialsService chainCredentialsService;
     private final CryptoTronGridClient tronGridClient;
+    private final CryptoHeliusSolanaClient heliusSolanaClient;
+    private final CryptoTonApiClient tonApiClient;
+    private final CryptoNearBlocksClient nearBlocksClient;
     private final CryptoReserveResolver reserveResolver;
     private final HqApiConfigRepository hqApiConfigRepository;
     private final CheckoutHeaderSubtitleCopyService checkoutHeaderSubtitleCopyService;
@@ -60,6 +67,9 @@ public class CryptoAdminService {
                               CryptoChainVerifyService chainVerifyService,
                               CryptoChainCredentialsService chainCredentialsService,
                               CryptoTronGridClient tronGridClient,
+                              CryptoHeliusSolanaClient heliusSolanaClient,
+                              CryptoTonApiClient tonApiClient,
+                              CryptoNearBlocksClient nearBlocksClient,
                               CryptoReserveResolver reserveResolver,
                               HqApiConfigRepository hqApiConfigRepository,
                               CheckoutHeaderSubtitleCopyService checkoutHeaderSubtitleCopyService) {
@@ -75,6 +85,9 @@ public class CryptoAdminService {
         this.chainVerifyService = chainVerifyService;
         this.chainCredentialsService = chainCredentialsService;
         this.tronGridClient = tronGridClient;
+        this.heliusSolanaClient = heliusSolanaClient;
+        this.tonApiClient = tonApiClient;
+        this.nearBlocksClient = nearBlocksClient;
         this.hqApiConfigRepository = hqApiConfigRepository;
         this.checkoutHeaderSubtitleCopyService = checkoutHeaderSubtitleCopyService;
     }
@@ -129,21 +142,77 @@ public class CryptoAdminService {
     private void putChainApiSettings(Map<String, Object> out) {
         String alchemyHq = chainCredentialsService.hqAlchemyApiKeyRaw();
         String tronHq = chainCredentialsService.hqTrongridApiKeyRaw();
+        String heliusHq = chainCredentialsService.hqHeliusApiKeyRaw();
+        String tonHq = chainCredentialsService.hqTonApiKeyRaw();
+        String nearHq = chainCredentialsService.hqNearBlocksApiKeyRaw();
         out.put("cryptoChainWatchEnabledYn", chainCredentialsService.hqWatchEnabledYn());
         out.put("alchemyApiKey", alchemyHq);
         out.put("trongridApiKey", tronHq);
+        out.put("heliusApiKey", heliusHq);
+        out.put("tonapiApiKey", tonHq);
+        out.put("nearblocksApiKey", nearHq);
         out.put("alchemyApiKeyConfigured", chainCredentialsService.hasAlchemyKey());
         out.put("trongridApiKeyConfigured", chainCredentialsService.hasTrongridKey());
+        out.put("heliusApiKeyConfigured", chainCredentialsService.hasHeliusKey());
+        out.put("tonapiApiKeyConfigured", chainCredentialsService.hasTonApiKey());
+        out.put("nearblocksApiKeyConfigured", chainCredentialsService.hasNearBlocksKey());
         out.put("alchemyApiKeyMasked", CryptoChainCredentialsService.maskKey(
                 alchemyHq.isBlank() ? chainCredentialsService.alchemyApiKey() : alchemyHq));
         out.put("trongridApiKeyMasked", CryptoChainCredentialsService.maskKey(
                 tronHq.isBlank() ? chainCredentialsService.trongridApiKey() : tronHq));
+        out.put("heliusApiKeyMasked", CryptoChainCredentialsService.maskKey(
+                heliusHq.isBlank() ? chainCredentialsService.heliusApiKey() : heliusHq));
+        out.put("tonapiApiKeyMasked", CryptoChainCredentialsService.maskKey(
+                tonHq.isBlank() ? chainCredentialsService.tonApiKey() : tonHq));
+        out.put("nearblocksApiKeyMasked", CryptoChainCredentialsService.maskKey(
+                nearHq.isBlank() ? chainCredentialsService.nearBlocksApiKey() : nearHq));
         out.put("alchemyKeySource", alchemyHq.isBlank()
                 ? (chainCredentialsService.hasAlchemyKey() ? "ENV" : "NONE")
                 : "HQ");
         out.put("trongridKeySource", tronHq.isBlank()
                 ? (chainCredentialsService.hasTrongridKey() ? "ENV" : "NONE")
                 : "HQ");
+        out.put("heliusKeySource", heliusHq.isBlank()
+                ? (chainCredentialsService.hasHeliusKey() ? "ENV" : "NONE")
+                : "HQ");
+        out.put("tonapiKeySource", tonHq.isBlank()
+                ? (chainCredentialsService.hasTonApiKey() ? "ENV" : "NONE")
+                : "HQ");
+        out.put("nearblocksKeySource", nearHq.isBlank()
+                ? (chainCredentialsService.hasNearBlocksKey() ? "ENV" : "NONE")
+                : "HQ");
+        out.put("chainAutoWatchProviders", CryptoChainWatchRegistry.summaryForAdmin());
+        HqApiConfig hq = hqApiConfigRepository.findAll().stream().findFirst().orElse(null);
+        String apiBase = "https://api.icopay.co.kr";
+        if (hq != null && hq.getPublicApiBaseUrl() != null && !hq.getPublicApiBaseUrl().isBlank()) {
+            apiBase = hq.getPublicApiBaseUrl().trim().replaceAll("/+$", "");
+        }
+        out.put("cryptoChainWebhookAlchemyUrl", apiBase + "/api/pay/crypto/chain-webhook/alchemy");
+        out.put("cryptoChainWebhookHeliusUrl", apiBase + "/api/pay/crypto/chain-webhook/helius");
+        if (hq != null) {
+            out.put("cryptoChainWebhookFastYn",
+                    hq.getCryptoChainWebhookFastYn() != null && !hq.getCryptoChainWebhookFastYn().isBlank()
+                            ? hq.getCryptoChainWebhookFastYn().trim().toUpperCase(Locale.ROOT)
+                            : "Y");
+            out.put("alchemyNotifyAuthToken", nz(hq.getCryptoAlchemyNotifyAuthToken()));
+            out.put("alchemyWebhookSigningKey", nz(hq.getCryptoAlchemyWebhookSigningKey()));
+            out.put("alchemyWebhookIdsJson",
+                    hq.getCryptoAlchemyWebhookIdsJson() != null ? hq.getCryptoAlchemyWebhookIdsJson().trim() : "");
+            out.put("heliusWebhookAuthSecret", nz(hq.getCryptoHeliusWebhookAuthSecret()));
+            out.put("alchemyNotifyAuthTokenMasked", CryptoChainCredentialsService.maskKey(hq.getCryptoAlchemyNotifyAuthToken()));
+            out.put("alchemyWebhookSigningKeyMasked", CryptoChainCredentialsService.maskKey(hq.getCryptoAlchemyWebhookSigningKey()));
+            out.put("heliusWebhookAuthSecretMasked", CryptoChainCredentialsService.maskKey(hq.getCryptoHeliusWebhookAuthSecret()));
+        } else {
+            out.put("cryptoChainWebhookFastYn", "Y");
+            out.put("alchemyNotifyAuthToken", "");
+            out.put("alchemyWebhookSigningKey", "");
+            out.put("alchemyWebhookIdsJson", "");
+            out.put("heliusWebhookAuthSecret", "");
+        }
+    }
+
+    private static String nz(String s) {
+        return s == null ? "" : s.trim();
     }
 
     /** Alchemy·TronGrid 연결 테스트 (키는 저장값·env 사용). */
@@ -153,6 +222,18 @@ public class CryptoAdminService {
         out.put("vendor", v);
         if ("ALCHEMY".equals(v) || "EVM".equals(v)) {
             out.putAll(testAlchemy());
+            return out;
+        }
+        if ("HELIUS".equals(v) || "SOL".equals(v) || "SOLANA".equals(v)) {
+            out.putAll(heliusSolanaClient.ping());
+            return out;
+        }
+        if ("TONAPI".equals(v) || "TON".equals(v)) {
+            out.putAll(tonApiClient.ping());
+            return out;
+        }
+        if ("NEARBLOCKS".equals(v) || "NEAR".equals(v)) {
+            out.putAll(nearBlocksClient.ping());
             return out;
         }
         out.putAll(tronGridClient.ping());
@@ -183,11 +264,31 @@ public class CryptoAdminService {
                     .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body))
                     .build();
             java.net.http.HttpResponse<String> resp = http.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
-            boolean ok = resp.statusCode() >= 200 && resp.statusCode() < 300
+            boolean ethOk = resp.statusCode() >= 200 && resp.statusCode() < 300
                     && resp.body() != null && resp.body().contains("result");
-            out.put("success", ok);
+            String bnbUrl = "https://bnb-mainnet.g.alchemy.com/v2/" + key.trim();
+            java.net.http.HttpRequest bnbReq = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(bnbUrl))
+                    .timeout(java.time.Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            java.net.http.HttpResponse<String> bnbResp = http.send(bnbReq, java.net.http.HttpResponse.BodyHandlers.ofString());
+            boolean bnbOk = bnbResp.statusCode() >= 200 && bnbResp.statusCode() < 300
+                    && bnbResp.body() != null && bnbResp.body().contains("result")
+                    && !bnbResp.body().contains("BNB_MAINNET is not enabled");
+            out.put("success", ethOk);
             out.put("httpStatus", resp.statusCode());
-            out.put("message", ok ? "Alchemy Ethereum Mainnet 연결 정상 (Base도 동일 키)" : "Alchemy 응답 실패");
+            out.put("bep20AlchemyEnabled", bnbOk);
+            StringBuilder msg = new StringBuilder();
+            msg.append(ethOk ? "Alchemy Ethereum 연결 정상" : "Alchemy Ethereum 응답 실패");
+            msg.append(" · BNB Smart Chain(BEP20): ");
+            if (bnbOk) {
+                msg.append("Alchemy 활성");
+            } else {
+                msg.append("Alchemy 미활성(대시보드 Networks에서 BNB Mainnet 추가 권장) — 입금 스캔은 공개 BSC RPC로 폴백");
+            }
+            out.put("message", msg.toString());
         } catch (Exception e) {
             out.put("success", false);
             out.put("message", "Alchemy 호출 실패: " + e.getMessage());
@@ -216,6 +317,54 @@ public class CryptoAdminService {
                     c.setCryptoTrongridApiKey(k.isBlank() ? null : k);
                 }
             }
+            if (body.containsKey("heliusApiKey")) {
+                String k = body.get("heliusApiKey") != null ? String.valueOf(body.get("heliusApiKey")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoHeliusApiKey(k.isBlank() ? null : k);
+                }
+            }
+            if (body.containsKey("tonapiApiKey")) {
+                String k = body.get("tonapiApiKey") != null ? String.valueOf(body.get("tonapiApiKey")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoTonapiApiKey(k.isBlank() ? null : k);
+                }
+            }
+            if (body.containsKey("nearblocksApiKey")) {
+                String k = body.get("nearblocksApiKey") != null ? String.valueOf(body.get("nearblocksApiKey")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoNearblocksApiKey(k.isBlank() ? null : k);
+                }
+            }
+            if (body.containsKey("cryptoChainWebhookFastYn")) {
+                String yn = String.valueOf(body.get("cryptoChainWebhookFastYn")).trim();
+                c.setCryptoChainWebhookFastYn("N".equalsIgnoreCase(yn) ? "N" : "Y");
+            }
+            if (body.containsKey("alchemyNotifyAuthToken")) {
+                String k = body.get("alchemyNotifyAuthToken") != null
+                        ? String.valueOf(body.get("alchemyNotifyAuthToken")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoAlchemyNotifyAuthToken(k.isBlank() ? null : k);
+                }
+            }
+            if (body.containsKey("alchemyWebhookSigningKey")) {
+                String k = body.get("alchemyWebhookSigningKey") != null
+                        ? String.valueOf(body.get("alchemyWebhookSigningKey")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoAlchemyWebhookSigningKey(k.isBlank() ? null : k);
+                }
+            }
+            if (body.containsKey("alchemyWebhookIdsJson")) {
+                String j = body.get("alchemyWebhookIdsJson") != null
+                        ? String.valueOf(body.get("alchemyWebhookIdsJson")).trim() : "";
+                c.setCryptoAlchemyWebhookIdsJson(j.isBlank() ? null : j);
+            }
+            if (body.containsKey("heliusWebhookAuthSecret")) {
+                String k = body.get("heliusWebhookAuthSecret") != null
+                        ? String.valueOf(body.get("heliusWebhookAuthSecret")).trim() : "";
+                if (!CryptoChainCredentialsService.looksLikeMaskedPlaceholder(k)) {
+                    c.setCryptoHeliusWebhookAuthSecret(k.isBlank() ? null : k);
+                }
+            }
             if (body.containsKey("clearAlchemyApiKey")
                     && "Y".equalsIgnoreCase(String.valueOf(body.get("clearAlchemyApiKey")))) {
                 c.setCryptoAlchemyApiKey(null);
@@ -223,6 +372,18 @@ public class CryptoAdminService {
             if (body.containsKey("clearTrongridApiKey")
                     && "Y".equalsIgnoreCase(String.valueOf(body.get("clearTrongridApiKey")))) {
                 c.setCryptoTrongridApiKey(null);
+            }
+            if (body.containsKey("clearHeliusApiKey")
+                    && "Y".equalsIgnoreCase(String.valueOf(body.get("clearHeliusApiKey")))) {
+                c.setCryptoHeliusApiKey(null);
+            }
+            if (body.containsKey("clearTonapiApiKey")
+                    && "Y".equalsIgnoreCase(String.valueOf(body.get("clearTonapiApiKey")))) {
+                c.setCryptoTonapiApiKey(null);
+            }
+            if (body.containsKey("clearNearblocksApiKey")
+                    && "Y".equalsIgnoreCase(String.valueOf(body.get("clearNearblocksApiKey")))) {
+                c.setCryptoNearblocksApiKey(null);
             }
         }
         hqApiConfigRepository.save(c);
@@ -726,9 +887,5 @@ public class CryptoAdminService {
 
     private static String str(Object o) {
         return o == null ? "" : o.toString().trim();
-    }
-
-    private static String nz(String s) {
-        return s == null ? "" : s.trim();
     }
 }

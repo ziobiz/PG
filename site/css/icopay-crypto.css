@@ -132,3 +132,87 @@ input.crypto-net-pastel,
 .crypto-merch-asset-block .crypto-merch-asset-title{font-size:.78rem;font-weight:650;margin:0 0 4px;color:#0f172a}
 .crypto-merch-asset-block .form-label{margin-bottom:.15rem;font-size:.72rem}
 .crypto-merch-asset-block .crypto-seller-addr{font-size:.72rem;padding:.25rem .5rem;min-height:1.85rem}
+
+/* crypto-pay — 결제 완료(확정) 패널 */
+#cryptoPayResult.ok{
+  display:block;
+  background:linear-gradient(180deg,#ecfdf3 0%,#d1e7dd 100%);
+  color:#0f5132;
+  border:1px solid #a3cfbb;
+  border-radius:12px;
+  margin-top:.5rem;
+  padding:0;
+  overflow:hidden;
+}
+#cryptoPayResult.pay-result-final.ic-crypto-finish-panel{
+  padding:0;
+  font-size:.9375rem;
+}
+.ic-crypto-finish-hero{
+  text-align:center;
+  padding:1.35rem 1.25rem 1rem;
+}
+.ic-crypto-finish-icon{
+  display:flex;
+  justify-content:center;
+  margin-bottom:.65rem;
+  filter:drop-shadow(0 4px 10px rgba(25,135,84,.25));
+}
+.ic-crypto-finish-badge{
+  display:inline-block;
+  font-size:.65rem;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  background:#198754;
+  color:#fff;
+  padding:.2rem .55rem;
+  border-radius:999px;
+  margin-bottom:.45rem;
+}
+.ic-crypto-finish-title{
+  font-size:1.125rem;
+  font-weight:700;
+  margin:0 0 .35rem;
+  color:#0f5132;
+  line-height:1.35;
+}
+.ic-crypto-finish-sub{
+  margin:0;
+  font-size:.875rem;
+  color:#146c43;
+  line-height:1.45;
+}
+.ic-crypto-finish-summary{
+  margin:0 1rem .25rem;
+  padding:.65rem .85rem;
+  background:rgba(255,255,255,.72);
+  border:1px solid rgba(15,81,50,.12);
+  border-radius:10px;
+}
+.ic-crypto-finish-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:.75rem;
+  padding:.35rem 0;
+  border-bottom:1px dashed rgba(15,81,50,.12);
+  font-size:.8125rem;
+}
+.ic-crypto-finish-row:last-child{border-bottom:0}
+.ic-crypto-finish-k{color:#5c6f65;font-weight:500;flex:0 0 auto}
+.ic-crypto-finish-v{
+  text-align:right;
+  font-weight:600;
+  color:#0f5132;
+  word-break:break-all;
+}
+.ic-crypto-finish-actions{padding:.85rem 1rem .35rem}
+.ic-crypto-finish-foot{
+  font-size:.75rem;
+  color:#3d5c4a;
+  padding:0 1.15rem 1.1rem;
+  margin:0;
+  line-height:1.45;
+  text-align:center;
+}

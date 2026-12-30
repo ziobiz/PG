@@ -101,6 +101,10 @@ public class CryptoDepositTxn {
     @Column(name = "fee_charged_yn", length = 1)
     private String feeChargedYn = "N";
 
+    /** 결제창 언어 — 거래명세서 메일 본문 (KOR/ENG/JPN/CHN/THA) */
+    @Column(name = "checkout_lang", length = 8)
+    private String checkoutLang;
+
     /** 결제내역 연동 pg_trnsctn.trn_id */
     @Column(name = "pay_trn_id", length = 20)
     private String payTrnId;
@@ -170,6 +174,8 @@ public class CryptoDepositTxn {
     public void setFeeAmt(BigDecimal feeAmt) { this.feeAmt = feeAmt; }
     public String getFeeChargedYn() { return feeChargedYn; }
     public void setFeeChargedYn(String feeChargedYn) { this.feeChargedYn = feeChargedYn; }
+    public String getCheckoutLang() { return checkoutLang; }
+    public void setCheckoutLang(String checkoutLang) { this.checkoutLang = checkoutLang; }
     public String getPayTrnId() { return payTrnId; }
     public void setPayTrnId(String payTrnId) { this.payTrnId = payTrnId; }
     public LocalDateTime getCreatedAt() { return createdAt; }

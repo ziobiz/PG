@@ -6,8 +6,8 @@
   <meta http-equiv="Cache-Control" content="no-store" />
   <title>ICOPAY</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-  <link href="/css/pay-inline.css?v=40" rel="stylesheet" />
-  <link href="/css/icopay-crypto.css?v=16" rel="stylesheet" />
+  <link href="/css/pay-inline.css?v=41" rel="stylesheet" />
+  <link href="/css/icopay-crypto.css?v=17" rel="stylesheet" />
   <script src="/js/blocked-customer-notice.js?v=2"></script>
 </head>
 <body class="pay-inline-body">
@@ -135,6 +135,8 @@
         <div class="alert alert-success small mt-3 mb-0" id="statusBox" role="status"></div>
       </div>
 
+      <div id="cryptoPayResult" class="pay-result" style="display:none;" hidden aria-live="polite"></div>
+
       <div class="alert alert-danger small mt-3 mb-0" id="err" hidden role="alert"></div>
     </div>
   </div>
@@ -163,7 +165,11 @@
       needEmail: '이메일을 입력하세요.', needPhone: '전화번호를 입력하세요.', needCountry: '국가코드를 선택하세요.',
       nameLatin: '성명은 영문만 입력할 수 있습니다.', emailLatin: '이메일은 영문만 입력할 수 있습니다.',
       emailInvalid: '이메일 형식이 올바르지 않습니다.', phoneDigits: '전화번호는 숫자만 입력할 수 있습니다.',
-      fxFail: '환율을 계산할 수 없습니다.'
+      fxFail: '환율을 계산할 수 없습니다.',
+      finishTitle: '결제가 완료되었습니다', finishSubtitle: '온체인 입금이 확인되어 결제가 확정되었습니다.',
+      finishBadge: '성공', finishTx: 'Tx 해시', finishBtn: '완료',
+      finishDisclaimer: '팝업으로 연 경우 「완료」를 누르면 창이 닫힙니다. 새 탭이면 결제 페이지로 돌아가거나 탭을 닫아 주세요.',
+      finishAlert: '결제가 완료되었습니다. 완료를 누르면 창을 닫거나 결제 페이지로 돌아갑니다.'
     },
     EN: {
       asset: 'Select asset', network: 'Network',
@@ -183,7 +189,11 @@
       needEmail: 'Enter your email.', needPhone: 'Enter your phone.', needCountry: 'Select country code.',
       nameLatin: 'Name must be English letters only.', emailLatin: 'Email must be ASCII/English only.',
       emailInvalid: 'Invalid email format.', phoneDigits: 'Phone must be digits only.',
-      fxFail: 'Could not calculate FX.'
+      fxFail: 'Could not calculate FX.',
+      finishTitle: 'Payment completed', finishSubtitle: 'Your on-chain deposit is confirmed.',
+      finishBadge: 'Success', finishTx: 'Tx hash', finishBtn: 'Done',
+      finishDisclaimer: 'If you opened a popup, press Done to close. In a new tab, return to checkout or close the tab.',
+      finishAlert: 'Payment completed. Press Done to close or return to checkout.'
     },
     JP: {
       asset: '資産を選択', network: 'ネットワーク',
@@ -203,7 +213,11 @@
       needEmail: 'メールを入力してください。', needPhone: '電話番号を入力してください。', needCountry: '国コードを選択してください。',
       nameLatin: '氏名は英字のみ入力できます。', emailLatin: 'メールは英字のみ入力できます。',
       emailInvalid: 'メール形式が正しくありません。', phoneDigits: '電話番号は数字のみ入力できます。',
-      fxFail: '為替を計算できません。'
+      fxFail: '為替を計算できません。',
+      finishTitle: 'お支払いが完了しました', finishSubtitle: 'オンチェーン入金が確認され、決済が確定しました。',
+      finishBadge: '成功', finishTx: 'Txハッシュ', finishBtn: '完了',
+      finishDisclaimer: 'ポップアップの場合「完了」で閉じます。新しいタブの場合は決済ページへ戻るかタブを閉じてください。',
+      finishAlert: 'お支払いが完了しました。「完了」で閉じるか決済ページへ戻ります。'
     },
     CH: {
       asset: '选择资产', network: '网络',
@@ -223,7 +237,11 @@
       needEmail: '请输入邮箱。', needPhone: '请输入电话。', needCountry: '请选择国家代码。',
       nameLatin: '姓名仅可输入英文。', emailLatin: '邮箱仅可输入英文/ASCII。',
       emailInvalid: '邮箱格式不正确。', phoneDigits: '电话仅可输入数字。',
-      fxFail: '无法计算汇率。'
+      fxFail: '无法计算汇率。',
+      finishTitle: '支付已完成', finishSubtitle: '链上入金已确认，支付已落定。',
+      finishBadge: '成功', finishTx: 'Tx 哈希', finishBtn: '完成',
+      finishDisclaimer: '若为弹出窗口，点「完成」可关闭；新标签页请返回结账页或关闭标签。',
+      finishAlert: '支付已完成。点完成关闭或返回结账页。'
     },
     TH: {
       asset: 'เลือกสินทรัพย์', network: 'เครือข่าย',
@@ -243,7 +261,11 @@
       needEmail: 'กรอกอีเมล', needPhone: 'กรอกโทรศัพท์', needCountry: 'เลือกรหัสประเทศ',
       nameLatin: 'ชื่อต้องเป็นภาษาอังกฤษเท่านั้น', emailLatin: 'อีเมลต้องเป็น ASCII/อังกฤษเท่านั้น',
       emailInvalid: 'รูปแบบอีเมลไม่ถูกต้อง', phoneDigits: 'โทรศัพท์ต้องเป็นตัวเลขเท่านั้น',
-      fxFail: 'คำนวณอัตราแลกเปลี่ยนไม่ได้'
+      fxFail: 'คำนวณอัตราแลกเปลี่ยนไม่ได้',
+      finishTitle: 'ชำระเงินเสร็จสมบูรณ์', finishSubtitle: 'ยืนยันฝากบนเชนแล้ว การชำระเสร็จสมบูรณ์',
+      finishBadge: 'สำเร็จ', finishTx: 'Tx hash', finishBtn: 'เสร็จสิ้น',
+      finishDisclaimer: 'ถ้าเปิดเป็นป๊อปอัป กดเสร็จสิ้นเพื่อปิด แท็บใหม่ให้กลับหน้าชำระหรือปิดแท็บ',
+      finishAlert: 'ชำระเงินเสร็จแล้ว กดเสร็จสิ้นเพื่อปิดหรือกลับหน้าชำระ'
     }
   };
 
@@ -265,7 +287,8 @@
     quoteCurrency: 'USD',
     estimateTimer: null,
     lastQuoteAmount: null,
-    estimateReqSeq: 0
+    estimateReqSeq: 0,
+    finishShown: false
   };
 
   if (!state.compId) {
@@ -382,7 +405,14 @@
     u.searchParams.set('lang', lang);
     history.replaceState(null, '', u.toString());
     applyUiPack();
-    if (H) H.paintLangBar(null, lang, setLang);
+    if (H) {
+      H.applySubtitle(headerCtx, 'crypto', lang);
+      H.paintLangBar(null, lang, setLang);
+    }
+    if (state.finishShown) {
+      state.finishShown = false;
+      showCryptoPayFinished();
+    }
   }
 
   function applyHeader(ctx) {
@@ -663,11 +693,130 @@
     }
   }
 
+  function escapeHtmlCr(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+
+  function runAfterReturnNotice(alertMsg, fn) {
+    if (fn == null) return;
+    try {
+      window.alert(alertMsg);
+      fn();
+      return;
+    } catch (eA) { /* ignore */ }
+    try {
+      window.confirm(alertMsg);
+      fn();
+      return;
+    } catch (eC) { /* ignore */ }
+    var toast = document.createElement('div');
+    toast.className = 'alert alert-info position-fixed bottom-0 start-50 translate-middle-x mb-3 px-4 py-3 shadow';
+    toast.style.zIndex = '20000';
+    toast.style.maxWidth = '92vw';
+    toast.setAttribute('role', 'status');
+    toast.textContent = alertMsg;
+    document.body.appendChild(toast);
+    window.setTimeout(function () {
+      try { toast.remove(); } catch (eR) { /* ignore */ }
+      fn();
+    }, 2600);
+  }
+
+  function navigateToCryptoEntry() {
+    var cid = state.compId || '';
+    if (cid) {
+      window.location.href = '/checkout-crypto/' + encodeURIComponent(cid)
+        + (lang ? ('?lang=' + encodeURIComponent(lang)) : '');
+      return;
+    }
+    window.location.href = '/crypto-pay.html' + (location.search || '');
+  }
+
+  function finishSummaryRows(data) {
+    if (!data) return '';
+    var rows = '';
+    function row(label, val) {
+      if (val == null || String(val).trim() === '' || val === '—') return;
+      rows += '<div class="ic-crypto-finish-row"><span class="ic-crypto-finish-k">' + escapeHtmlCr(label)
+        + '</span><span class="ic-crypto-finish-v">' + escapeHtmlCr(String(val)) + '</span></div>';
+    }
+    var dispCcy = data.displayCurrency || state.displayCurrency || 'USD';
+    var dispAmt = data.displayAmount != null ? data.displayAmount : data.amount;
+    var asset = data.assetCode || data.currency || '';
+    var remit = data.assetAmount != null ? data.assetAmount : data.remittanceAmount;
+    var amountLabel = (dispAmt != null && dispAmt !== '') ? (dispCcy + ' ' + dispAmt) : '';
+    var remitLabel = '';
+    if (remit != null && asset) remitLabel = asset + ' ' + remit;
+    row(pack.order, data.orderNo);
+    row(pack.product, data.productName);
+    if (amountLabel) row(pack.amount, amountLabel);
+    if (remitLabel) row(pack.remit, remitLabel);
+    if (data.networkCode) row(pack.network, data.networkCode);
+    var tx = data.depositTxHash || '';
+    if (tx) {
+      var shortTx = tx.length > 22 ? (tx.slice(0, 10) + '…' + tx.slice(-8)) : tx;
+      row(pack.finishTx || 'Tx', shortTx);
+    }
+    return rows;
+  }
+
+  function showCryptoPayFinished() {
+    if (state.finishShown) return;
+    state.finishShown = true;
+    ['startSection', 'assetSection', 'networkSection', 'selectGoWrap', 'depositSection', 'sessionSummary'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.hidden = true;
+    });
+    var errEl = document.getElementById('err');
+    if (errEl) errEl.hidden = true;
+    var el = document.getElementById('cryptoPayResult');
+    if (!el) return;
+    el.hidden = false;
+    el.style.display = 'block';
+    el.className = 'ok pay-result pay-result-final ic-crypto-finish-panel';
+    el.setAttribute('role', 'status');
+    var summaryHtml = finishSummaryRows(state.data);
+    var summaryBlock = summaryHtml
+      ? '<div class="ic-crypto-finish-summary" aria-label="payment summary">' + summaryHtml + '</div>'
+      : '';
+    el.innerHTML =
+      '<div class="ic-crypto-finish-hero">' +
+      '<div class="ic-crypto-finish-icon" aria-hidden="true">' +
+      '<svg viewBox="0 0 48 48" width="48" height="48" focusable="false">' +
+      '<circle cx="24" cy="24" r="22" fill="#198754"/>' +
+      '<path fill="#fff" d="M20 28.2 14.8 23l-1.9 1.9L20 32l16-16-1.9-1.9z"/></svg></div>' +
+      '<span class="ic-crypto-finish-badge">' + escapeHtmlCr(pack.finishBadge || 'OK') + '</span>' +
+      '<h2 class="ic-crypto-finish-title">' + escapeHtmlCr(pack.finishTitle || pack.confirmed) + '</h2>' +
+      '<p class="ic-crypto-finish-sub">' + escapeHtmlCr(pack.finishSubtitle || pack.confirmed) + '</p>' +
+      '</div>' +
+      summaryBlock +
+      '<div class="pay-result-btn-row ic-crypto-finish-actions">' +
+      '<button type="button" class="btn btn-primary btn-pay pay-result-confirm-btn" id="cryptoPayResultDoneBtn">' +
+      escapeHtmlCr(pack.finishBtn || 'OK') + '</button></div>' +
+      '<p class="ic-crypto-finish-foot">' + escapeHtmlCr(pack.finishDisclaimer || '') + '</p>';
+    var b = document.getElementById('cryptoPayResultDoneBtn');
+    if (b) {
+      b.addEventListener('click', function () {
+        runAfterReturnNotice(pack.finishAlert || pack.confirmed, function () {
+          try { window.close(); } catch (e0) { /* ignore */ }
+          window.setTimeout(navigateToCryptoEntry, 120);
+        });
+      });
+    }
+  }
+
   function updateStatus(st) {
     var box = document.getElementById('statusBox');
-    box.className = 'alert small mt-3 mb-0 ' + (st === 'CONFIRMED' ? 'alert-success' : (st === 'EXPIRED' ? 'alert-warning' : 'alert-info'));
-    if (st === 'CONFIRMED') box.textContent = pack.confirmed;
-    else if (st === 'EXPIRED') box.textContent = pack.expired;
+    if (!box) return;
+    var up = String(st || '').toUpperCase();
+    if (up === 'CONFIRMED') {
+      showCryptoPayFinished();
+      return;
+    }
+    box.className = 'alert small mt-3 mb-0 ' + (up === 'EXPIRED' ? 'alert-warning' : 'alert-info');
+    if (up === 'EXPIRED') box.textContent = pack.expired;
     else box.textContent = pack.waiting;
   }
 
@@ -768,7 +917,8 @@
         displayCurrency: state.displayCurrency || 'USD',
         productName: product,
         orderNo: 'cr' + Date.now(),
-        lang: lang,
+        lang: H ? H.toPayLang(lang) : 'KOR',
+        langCode: H ? H.toPayLang(lang) : 'KOR',
         firstName: fn,
         lastName: ln,
         buyerName: name,
@@ -893,9 +1043,34 @@
 
   document.getElementById('refreshBtn').addEventListener('click', function () { confirmSent(); });
 
-  setInterval(pollStatus, 5000);
+  /** UI 확인용 — 실제 세션 없이 완료 화면만 표시 (?previewFinish=1) */
+  function runFinishUiPreview() {
+    applyHeader({});
+    applyUiPack();
+    var brand = document.getElementById('cryptoBrand');
+    if (brand) brand.hidden = false;
+    state.data = {
+      orderNo: (q.get('orderNo') || 'cr1798564618563').trim(),
+      productName: (q.get('productName') || q.get('item') || 'Test product').trim(),
+      displayCurrency: (q.get('displayCurrency') || 'USD').trim(),
+      displayAmount: (q.get('displayAmount') || '10.00').trim(),
+      assetAmount: (q.get('assetAmount') || '10.00').trim(),
+      assetCode: (q.get('asset') || 'USDC').trim(),
+      currency: (q.get('asset') || 'USDC').trim(),
+      networkCode: (q.get('network') || 'BEP20').trim(),
+      depositTxHash: (q.get('tx') || '0x1234567890abcdef1234567890abcdef12345678').trim(),
+      status: 'CONFIRMED'
+    };
+    showCryptoPayFinished();
+  }
+
   loadCheckoutLogo();
-  loadSession();
+  if (q.get('previewFinish') === '1') {
+    runFinishUiPreview();
+  } else {
+    setInterval(pollStatus, 5000);
+    loadSession();
+  }
 })();
   </script>
 </body>

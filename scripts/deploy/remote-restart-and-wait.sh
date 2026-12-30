@@ -27,8 +27,17 @@ before_lines=${before_lines//[[:space:]]/}
 ./restart-pg-app.sh
 echo "waiting_for_started (before_lines=$before_lines)..."
 
+port_ready() {
+  ss -tlnp 2>/dev/null | grep -q ':8080'
+}
+
+http_ready() {
+  curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://127.0.0.1:8080/ 2>/dev/null | grep -qE '^(200|302|401|403)$'
+}
+
 ok=0
-for _i in $(seq 1 60); do
+# 라이브는 기동 2~3분 넘는 경우 있음(로그 수 GB 시 tail 검색 지연). 최대 약 10분.
+for _i in $(seq 1 120); do
   after_lines=$(wc -l < pg-app.log 2>/dev/null || echo 0)
   after_lines=${after_lines//[[:space:]]/}
   new_started=0
@@ -38,9 +47,9 @@ for _i in $(seq 1 60); do
       new_started=1
     fi
   fi
-  if [ "$new_started" = 1 ] && ss -tlnp 2>/dev/null | grep -q ':8080'; then
+  if port_ready && { [ "$new_started" = 1 ] || http_ready; }; then
     echo READY
-    grep "$GREP_MARK" pg-app.log | tail -3
+    grep "$GREP_MARK" pg-app.log | tail -3 || true
     ss -tlnp 2>/dev/null | grep 8080 || true
     ok=1
     break

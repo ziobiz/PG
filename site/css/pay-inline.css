@@ -453,7 +453,8 @@ html[data-pay-embed="1"] .pay-card {
   display: none;
 }
 
-#payResult.ok {
+#payResult.ok,
+#cryptoPayResult.ok {
   display: block;
   background: #d1e7dd;
   color: #0f5132;

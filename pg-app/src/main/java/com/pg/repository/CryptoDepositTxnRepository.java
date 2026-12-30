@@ -24,6 +24,18 @@ public interface CryptoDepositTxnRepository extends JpaRepository<CryptoDepositT
                                                @Param("now") LocalDateTime now,
                                                Pageable pageable);
 
+    @Query("SELECT t FROM CryptoDepositTxn t WHERE LOWER(t.custodyAddress) = LOWER(:custody) "
+            + "AND t.status IN :statuses AND (t.expireAt IS NULL OR t.expireAt > :now) ORDER BY t.id ASC")
+    List<CryptoDepositTxn> findOpenByCustodyAddress(@Param("custody") String custody,
+                                                    @Param("statuses") Collection<String> statuses,
+                                                    @Param("now") LocalDateTime now);
+
+    @Query("SELECT t FROM CryptoDepositTxn t WHERE UPPER(t.networkCode) = UPPER(:networkCode) "
+            + "AND t.status IN :statuses AND (t.expireAt IS NULL OR t.expireAt > :now) ORDER BY t.id ASC")
+    List<CryptoDepositTxn> findOpenByNetworkCode(@Param("networkCode") String networkCode,
+                                                 @Param("statuses") Collection<String> statuses,
+                                                 @Param("now") LocalDateTime now);
+
     @Query("SELECT t FROM CryptoDepositTxn t WHERE " +
             "(:compId IS NULL OR :compId = '' OR LOWER(t.compId) LIKE LOWER(CONCAT('%', :compId, '%'))) AND " +
             "(:status IS NULL OR :status = '' OR t.status = :status) " +

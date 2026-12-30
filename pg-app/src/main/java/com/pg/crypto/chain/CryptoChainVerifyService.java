@@ -24,6 +24,9 @@ public class CryptoChainVerifyService {
     private final CryptoTokenMetaService tokenMetaService;
     private final CryptoEvmJsonRpcClient evmClient;
     private final CryptoTronGridClient tronClient;
+    private final CryptoHeliusSolanaClient heliusClient;
+    private final CryptoTonApiClient tonApiClient;
+    private final CryptoNearBlocksClient nearBlocksClient;
 
     @Value("${pg.crypto.chain.amount-tolerance-abs:0.05}")
     private BigDecimal amountToleranceAbs;
@@ -39,10 +42,16 @@ public class CryptoChainVerifyService {
     public CryptoChainVerifyService(CryptoTokenMetaService tokenMetaService,
                                     CryptoEvmJsonRpcClient evmClient,
                                     CryptoTronGridClient tronClient,
+                                    CryptoHeliusSolanaClient heliusClient,
+                                    CryptoTonApiClient tonApiClient,
+                                    CryptoNearBlocksClient nearBlocksClient,
                                     CryptoChainCredentialsService credentials) {
         this.tokenMetaService = tokenMetaService;
         this.evmClient = evmClient;
         this.tronClient = tronClient;
+        this.heliusClient = heliusClient;
+        this.tonApiClient = tonApiClient;
+        this.nearBlocksClient = nearBlocksClient;
         this.credentials = credentials;
     }
 
@@ -68,13 +77,11 @@ public class CryptoChainVerifyService {
                     "이 네트워크는 아직 자동 입금확인을 지원하지 않습니다. 관리자 확인이 필요합니다.");
         }
         CryptoTokenMeta meta = metaOpt.get();
-        Optional<CryptoOnChainTransfer> found;
-        if (meta.tron()) {
-            found = tronClient.findTransferByTxHash(hash, txn.getCustodyAddress(), meta.contractAddress(), meta.decimals());
-        } else {
-            found = evmClient.findTransferByTxHash(
-                    meta.networkCode(), hash, txn.getCustodyAddress(), meta.contractAddress(), meta.decimals());
+        Optional<CryptoChainVerifyOutcome> gate = autoWatchGate(meta);
+        if (gate.isPresent()) {
+            return gate.get();
         }
+        Optional<CryptoOnChainTransfer> found = findByTxHash(meta, hash, txn.getCustodyAddress());
         if (found.isEmpty()) {
             return CryptoChainVerifyOutcome.fail("TX_NOT_FOUND",
                     "체인에서 해당 Tx의 입금을 찾지 못했습니다. 해시·네트워크를 확인해 주세요.");
@@ -93,15 +100,12 @@ public class CryptoChainVerifyService {
                     "이 네트워크는 아직 자동 입금확인을 지원하지 않습니다.");
         }
         CryptoTokenMeta meta = metaOpt.get();
-        Instant notBefore = createdInstant(txn).minusSeconds(120);
-        List<CryptoOnChainTransfer> list;
-        if (meta.tron()) {
-            list = tronClient.findIncomingTransfers(
-                    txn.getCustodyAddress(), meta.contractAddress(), meta.decimals(), notBefore);
-        } else {
-            list = evmClient.findIncomingTransfers(
-                    meta.networkCode(), txn.getCustodyAddress(), meta.contractAddress(), meta.decimals(), notBefore);
+        Optional<CryptoChainVerifyOutcome> gate = autoWatchGate(meta);
+        if (gate.isPresent()) {
+            return gate.get();
         }
+        Instant notBefore = createdInstant(txn).minusSeconds(120);
+        List<CryptoOnChainTransfer> list = scanIncoming(meta, txn.getCustodyAddress(), notBefore);
         if (list == null || list.isEmpty()) {
             return CryptoChainVerifyOutcome.fail("DEPOSIT_NOT_SEEN",
                     "아직 수탁 주소로 입금이 확인되지 않았습니다. 송금 후 잠시 뒤 다시 확인해 주세요.");
@@ -153,5 +157,71 @@ public class CryptoChainVerifyService {
     private static Instant createdInstant(CryptoDepositTxn txn) {
         LocalDateTime c = txn.getCreatedAt() != null ? txn.getCreatedAt() : LocalDateTime.now();
         return c.atZone(ZoneId.systemDefault()).toInstant();
+    }
+
+    private Optional<CryptoChainVerifyOutcome> autoWatchGate(CryptoTokenMeta meta) {
+        if (!CryptoChainWatchRegistry.isAutoWatchNetwork(meta.networkCode())) {
+            return Optional.of(CryptoChainVerifyOutcome.fail("NETWORK_MANUAL_ONLY",
+                    "이 네트워크는 자동 온체인 감시가 없습니다. Tx 제출 후 관리자 OTP 확정을 이용하세요."));
+        }
+        if (isSolana(meta) && !credentials.hasHeliusKey()) {
+            return Optional.of(CryptoChainVerifyOutcome.fail("HELIUS_KEY_MISSING",
+                    "Solana 자동 확인을 위해 본사 Helius API Key가 필요합니다."));
+        }
+        if (isTon(meta) && !credentials.hasTonApiKey()) {
+            return Optional.of(CryptoChainVerifyOutcome.fail("TONAPI_KEY_MISSING",
+                    "TON 자동 확인을 위해 본사 TonAPI Key가 필요합니다."));
+        }
+        if (isNear(meta) && !credentials.hasNearBlocksKey()) {
+            return Optional.of(CryptoChainVerifyOutcome.fail("NEARBLOCKS_KEY_MISSING",
+                    "NEAR 자동 확인을 위해 본사 NearBlocks API Key가 필요합니다."));
+        }
+        return Optional.empty();
+    }
+
+    private Optional<CryptoOnChainTransfer> findByTxHash(CryptoTokenMeta meta, String hash, String custody) {
+        if (meta.tron()) {
+            return tronClient.findTransferByTxHash(hash, custody, meta.contractAddress(), meta.decimals());
+        }
+        if (isSolana(meta)) {
+            return heliusClient.findTransferBySignature(hash, custody, meta.contractAddress(), meta.decimals());
+        }
+        if (isTon(meta)) {
+            return tonApiClient.findTransferByTxHash(hash, custody, meta.contractAddress(), meta.decimals());
+        }
+        if (isNear(meta)) {
+            return nearBlocksClient.findTransferByTxHash(hash, custody, meta.contractAddress(), meta.decimals());
+        }
+        return evmClient.findTransferByTxHash(
+                meta.networkCode(), hash, custody, meta.contractAddress(), meta.decimals());
+    }
+
+    private List<CryptoOnChainTransfer> scanIncoming(CryptoTokenMeta meta, String custody, Instant notBefore) {
+        if (meta.tron()) {
+            return tronClient.findIncomingTransfers(custody, meta.contractAddress(), meta.decimals(), notBefore);
+        }
+        if (isSolana(meta)) {
+            return heliusClient.findIncomingTransfers(custody, meta.contractAddress(), meta.decimals(), notBefore);
+        }
+        if (isTon(meta)) {
+            return tonApiClient.findIncomingTransfers(custody, meta.contractAddress(), meta.decimals(), notBefore);
+        }
+        if (isNear(meta)) {
+            return nearBlocksClient.findIncomingTransfers(custody, meta.contractAddress(), meta.decimals(), notBefore);
+        }
+        return evmClient.findIncomingTransfers(
+                meta.networkCode(), custody, meta.contractAddress(), meta.decimals(), notBefore);
+    }
+
+    private static boolean isSolana(CryptoTokenMeta meta) {
+        return "SOL".equalsIgnoreCase(meta.networkCode());
+    }
+
+    private static boolean isTon(CryptoTokenMeta meta) {
+        return "TON".equalsIgnoreCase(meta.networkCode());
+    }
+
+    private static boolean isNear(CryptoTokenMeta meta) {
+        return "NEAR".equalsIgnoreCase(meta.networkCode());
     }
 }
